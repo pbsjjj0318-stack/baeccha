@@ -69,6 +69,24 @@
   function weekDays(mon) {
     var out = []; for (var i = 0; i < 7; i++) out.push(addDays(mon, i)); return out;
   }
+  /* 몇 달 뒤 같은 일자 — 그 달에 없는 일자(31일 등)는 말일로 맞춘다 */
+  function addMonthsClamped(s, n) {
+    var a = String(s).split('-').map(Number);
+    var y = a[0], mo = a[1] - 1 + n, day = a[2];
+    var last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    return isoOf(new Date(Date.UTC(y, mo, Math.min(day, last))));
+  }
+  /* 그 주가 그 달의 몇째 주인지 — '12월 둘째 주' */
+  function weekOfMonth(s) {
+    var d = pdate(s);
+    var first = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    return Math.ceil((d.getUTCDate() + first.getUTCDay()) / 7);
+  }
+  function weekTitle(s) {
+    var ko = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'];
+    var n = weekOfMonth(s);
+    return (pdate(s).getUTCMonth() + 1) + '월 ' + (ko[n - 1] || (n + '째')) + ' 주 내 배차';
+  }
 
   /* ---------------- 데이터 ---------------- */
   function loadConfig() {
@@ -401,23 +419,24 @@
       '</span><span class="grange">' + esc(S.person) + ' 님</span></h2>';
     html += cardHtml(todayDate, { todayDate: todayDate });
 
-    /* 이번 달을 넘어가는 날짜는 보여 주지 않는다 */
-    var ym = today.slice(0, 7);
-    function inMonth(d) { return d.slice(0, 7) === ym; }
+    /* 오늘(첫 카드)부터 한 달 뒤까지 — 카페에 배차표가 올라온 날만 주 단위로 보여 준다 */
+    var from = todayDate > today ? todayDate : today;
+    var end = addMonthsClamped(today, 1);
+    var have = {};
+    S.index.forEach(function (x) { have[x.date] = true; });
 
     var mon = mondayOf(today);
-    var groups = [
-      { title: '이번 주 내 배차', days: weekDays(mon).filter(function (d) { return d > today; }) },
-      { title: '다음 주 내 배차', days: weekDays(addDays(mon, 7)) },
-      { title: '그다음 주 내 배차', days: weekDays(addDays(mon, 14)) }
-    ];
-    groups.forEach(function (g) {
-      var days = g.days.filter(inMonth);
-      if (!days.length) return;
-      html += '<h2 class="grouphead"><span>' + g.title + '</span><span class="grange">' +
+    var titles = ['이번 주 내 배차', '다음 주 내 배차', '그다음 주 내 배차'];
+    for (var w = 0; w < 6; w++) {
+      var monW = addDays(mon, w * 7);
+      if (monW > end) break;
+      var days = weekDays(monW).filter(function (d) { return d > from && d <= end && have[d]; });
+      if (!days.length) continue;   /* 표가 안 올라온 주는 제목도 그리지 않는다 */
+      html += '<h2 class="grouphead"><span>' + (w < titles.length ? titles[w] : weekTitle(monW)) +
+        '</span><span class="grange">' +
         dLabel(days[0]) + '~' + dLabel(days[days.length - 1]) + '</span></h2>';
       html += days.map(function (d) { return cardHtml(d, { todayDate: null }); }).join('');
-    });
+    }
     wrap.innerHTML = html;
 
     var first = S.index.length ? S.index[0].date : '';
