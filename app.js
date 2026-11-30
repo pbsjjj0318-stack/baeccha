@@ -347,9 +347,10 @@
   function cardHtml(ds, opts) {
     var info = resolveDay(ds, S.person);
     var isToday = (ds === opts.todayDate);
-    /* 당일 카드만: 그 날 교대가 모두 오전일 때 카드 전체를 연두색 계열로 (다른 날짜는 기존 그대로) */
+    /* 그 날 교대가 모두 오전일 때 카드 전체를 연두색 계열로.
+       내 배차 목록은 당일 카드만(opts.shiftTint 없음), 전체 조회 날짜 팝업은 그 날 카드 모두. */
     var shiftCls = '';
-    if (isToday && info.kind === 'ok' && info.items.length) {
+    if ((isToday || opts.shiftTint) && info.kind === 'ok' && info.items.length) {
       var sh0 = info.items[0].shift;
       var same = info.items.every(function (x) { return x.shift === sh0; });
       if (same && sh0 === 'am') shiftCls = ' am';
@@ -486,7 +487,7 @@
     if (key !== S.popupKey) {
       S.popupKey = key;
       $('#dayPopupBody').innerHTML = S.person
-        ? cardHtml(ds, { todayDate: kstToday() })
+        ? cardHtml(ds, { todayDate: kstToday(), shiftTint: true })
         : '<div class="emptybox">위의 <b>이름 고르기</b>로 내 이름을 고르면 내 배차가 팝업으로 보입니다.</div>';
     }
     wrap.hidden = false;
