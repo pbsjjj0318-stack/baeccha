@@ -93,6 +93,8 @@ button{font-family:inherit;cursor:pointer}
 .citem+.citem{margin-top:12px;padding-top:12px;border-top:1px dashed #d8e2f5}
 /* 오전 교대 날은 카드 전체를 연한 연두색 계열로 (오후는 기본 파란 카드 그대로) */
 .card.am{background:#f3fbe8;border-color:#d3eab6;border-left:5px solid #86c33a;padding-left:12px}
+/* 오후 교대 날도 전체 조회 날짜 팝업에서는 오늘 카드와 같은 파란 계열로 */
+.card.pm{background:linear-gradient(180deg,#eaf3ff 0%,#dbe9ff 100%);border-color:#9fbdf2;border-left:5px solid var(--blue);padding-left:12px}
 .card.today.am{background:linear-gradient(180deg,#f3fce8 0%,#e4f6cf 100%);border-color:#b9e08c;border-left:7px solid #7cb62f;box-shadow:0 4px 16px rgba(101,163,13,.20),0 0 0 2px rgba(101,163,13,.08)}
 .citem.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cbig{display:none;margin-top:9px;grid-template-columns:1fr 1fr;gap:8px}

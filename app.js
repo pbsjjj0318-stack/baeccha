@@ -347,13 +347,15 @@
   function cardHtml(ds, opts) {
     var info = resolveDay(ds, S.person);
     var isToday = (ds === opts.todayDate);
-    /* 그 날 교대가 모두 오전일 때 카드 전체를 연두색 계열로.
-       내 배차 목록은 당일 카드만(opts.shiftTint 없음), 전체 조회 날짜 팝업은 그 날 카드 모두. */
+    /* 그 날 교대가 모두 한 쪽일 때 카드 전체를 그 교대 색으로.
+       내 배차 목록은 당일 오전 카드만, 전체 조회 날짜 팝업은 그 날 카드 모두(오전 연두·오후 파랑). */
     var shiftCls = '';
     if ((isToday || opts.shiftTint) && info.kind === 'ok' && info.items.length) {
       var sh0 = info.items[0].shift;
       var same = info.items.every(function (x) { return x.shift === sh0; });
       if (same && sh0 === 'am') shiftCls = ' am';
+      /* 오후는 오늘 카드(.card.today)가 이미 파랑이라 오늘 아닌 팝업 카드에만 붙인다 */
+      else if (opts.shiftTint && !isToday && same && sh0 === 'pm') shiftCls = ' pm';
     }
     var cls = 'card' + (isToday ? ' today' : '') + shiftCls;
     var dateBit = '<span class="cdate">' + fullLabel(ds) + '</span>';
