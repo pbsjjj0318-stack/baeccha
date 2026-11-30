@@ -24,6 +24,8 @@
     menu: { data: null, loading: false, week: 0 },            // 식단표 화면
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
+    popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
+    popupKey: null,     // 팝업 본문을 다시 그릴 필요가 있는지 비교하는 값
     booted: false
   };
 
@@ -446,6 +448,61 @@
     if (first && last) foot += '<br><b>배차 데이터</b> ' + dLabel(first) + '~' + dLabel(last) +
       ' (' + S.index.length + '일치) · 휴무는 그 날 배차표의 휴무 명단을 근거로 표시합니다.';
     $('#mineFoot').innerHTML = foot;
+  }
+
+  /* ---------------- 날짜 팝업: 내 배차만 ---------------- */
+  /* 전체 조회 달력에서 날짜를 누를 때만 연다. 아래 배차표는 그대로 둔다. */
+  function popupDataKey(ds) {
+    return ds + '|' + (S.person || '') + '|' +
+      (S.loading[ds] ? 'L' : (Object.prototype.hasOwnProperty.call(S.data, ds) ? 'D' : 'N'));
+  }
+
+  function renderDayPopup() {
+    var wrap = $('#dayPopup');
+    if (!wrap) return;
+    var ds = S.popupDate;
+    if (!ds) {
+      wrap.hidden = true;
+      document.body.classList.remove('popopen');
+      S.popupKey = null;
+      return;
+    }
+    $('#dayPopupSub').textContent = fullLabel(ds) + (S.person ? ' · ' + S.person + ' 님' : '');
+    var key = popupDataKey(ds);
+    if (key !== S.popupKey) {
+      S.popupKey = key;
+      $('#dayPopupBody').innerHTML = S.person
+        ? cardHtml(ds, { todayDate: kstToday() })
+        : '<div class="emptybox">위의 <b>이름 고르기</b>로 내 이름을 고르면 내 배차가 팝업으로 보입니다.</div>';
+    }
+    wrap.hidden = false;
+    document.body.classList.add('popopen');
+  }
+
+  function openDayPopup(ds) {
+    if (!ds) return;
+    /* 내 이름을 아직 고르지 않았으면 띄울 내 배차가 없다 */
+    if (!S.person) { closeDayPopup(); return; }
+    S.popupDate = ds;
+    /* 그 날 배차표를 아직 안 받았으면 받아서 그린다 (자료가 있다고 표시된 날만) */
+    var inIndex = S.index.some(function (x) { return x.date === ds; });
+    if (inIndex && !Object.prototype.hasOwnProperty.call(S.data, ds) && !S.loading[ds]) {
+      S.loading[ds] = true;
+      loadDate(ds).then(function () {
+        delete S.loading[ds];
+        if (S.tab === 'lookup') renderLookup();
+        if (S.popupDate === ds) renderDayPopup();
+      });
+    }
+    renderDayPopup();
+    var btn = $('#dayPopupClose');
+    if (btn) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  function closeDayPopup() {
+    if (!S.popupDate) return;
+    S.popupDate = null;
+    renderDayPopup();
   }
 
   /* ---------------- 그리기: 조회 ---------------- */
@@ -1154,6 +1211,7 @@
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
     else renderAll();
+    if (S.popupDate) renderDayPopup();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === S.tab);
     });
@@ -1173,6 +1231,7 @@
     }
     S.tab = tab;
     storeSet('dj_tab_v1', tab);
+    closeDayPopup();
     render();
     window.scrollTo(0, 0);
   }
@@ -1201,6 +1260,33 @@
 
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
+    });
+
+    /* 내 배차 팝업: 닫기 버튼·배경·Escape 로 닫기, 회차 카드를 누르면 큰 글씨 */
+    var popWrap = $('#dayPopup');
+    if (popWrap) {
+      popWrap.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.getAttribute && t.getAttribute('data-mclose')) { closeDayPopup(); return; }
+      });
+    }
+    var popBody = $('#dayPopupBody');
+    if (popBody) {
+      popBody.addEventListener('click', function (e) {
+        var it = e.target.closest ? e.target.closest('.citem.tap') : null;
+        if (!it) return;
+        it.classList.toggle('open');
+      });
+      popBody.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var it = e.target.closest ? e.target.closest('.citem.tap') : null;
+        if (!it || e.target !== it) return;
+        e.preventDefault();
+        it.classList.toggle('open');
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && S.popupDate) { e.preventDefault(); closeDayPopup(); }
     });
 
     /* 달력 좌우 스와이프: 왼쪽으로 넘기면 다음 달, 오른쪽으로 넘기면 이전 달 */
@@ -1270,6 +1356,8 @@
       S.open = null;
       ensureLookup();
       renderLookup();
+      /* 달력에서 날짜를 직접 눌렀을 때만 내 배차 팝업을 띄운다 */
+      openDayPopup(S.lookup.date);
     });
 
     $('#routeChips').addEventListener('click', function (e) {
@@ -1475,7 +1563,8 @@
     },
     person: function (n) { S.person = n; render(); },
     resolveDay: resolveDay,
-    personSpot: personSpot
+    personSpot: personSpot,
+    popup: { open: openDayPopup, close: closeDayPopup }
   };
 
   /* 서비스 워커 (홈 화면 앱처럼 동작) */
