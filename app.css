@@ -332,7 +332,7 @@ body.popopen{overflow:hidden}
 .modalwrap{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
 .modalbackdrop{position:absolute;inset:0;background:rgba(15,23,42,.45)}
 .modal{
-  position:relative;width:calc(100% - 32px);max-width:420px;max-height:86vh;
+  position:relative;width:100%;max-width:420px;max-height:86vh;
   display:flex;flex-direction:column;
   background:#fff;border-radius:20px;
   padding:14px 14px calc(12px + env(safe-area-inset-bottom));
