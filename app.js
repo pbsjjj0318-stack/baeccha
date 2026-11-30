@@ -339,11 +339,9 @@
   function tripHtml(t, big) {
     var time = t.depart ? t.depart : (t.raw || '—');
     if (big) {
-      return '<span class="cell"><em>' + t.no + '회</em><strong>' + esc(time) + '</strong>' +
-        (t.depart && t.derived ? '<span class="approx">≈</span>' : '') + '</span>';
+      return '<span class="cell"><em>' + t.no + '회</em><strong>' + esc(time) + '</strong></span>';
     }
-    return '<span class="tr"><b>' + t.no + '회</b>' + esc(time) +
-      (t.depart && t.derived ? '<span class="approx">≈</span>' : '') + '</span>';
+    return '<span class="tr"><b>' + t.no + '회</b>' + esc(time) + '</span>';
   }
 
   function cardHtml(ds, opts) {
@@ -460,8 +458,7 @@
 
     var first = S.index.length ? S.index[0].date : '';
     var last = S.index.length ? S.index[S.index.length - 1].date : '';
-    var foot = '카드를 누르면 회차 시간이 크게 보입니다. 다시 누르면 원래대로 돌아갑니다.' +
-      '<br>≈ 표에 분(分)만 인쇄된 칸은 위 회차의 시(時)를 이어받아 복원한 시각입니다.';
+    var foot = '카드를 누르면 회차 시간이 크게 보입니다. 다시 누르면 원래대로 돌아갑니다.';
     if (first && last) foot += '<br><b>배차 데이터</b> ' + dLabel(first) + '~' + dLabel(last) +
       ' (' + S.index.length + '일치) · 휴무는 그 날 배차표의 휴무 명단을 근거로 표시합니다.';
     $('#mineFoot').innerHTML = foot;
@@ -679,23 +676,23 @@
 
     box.innerHTML = html || '<div class="emptybox">이 교대에 근무자가 없습니다.</div>';
 
-    var foot = '≈ 표에 분(分)만 인쇄된 칸은 위 회차의 시(時)를 이어받아 복원한 시각입니다.';
-    if (!BOUNDARY[route]) foot += '<br>이 노선은 표에 오전/오후 굵은 구분선이 없어 차량 전체 회차를 보여줍니다.';
+    var footLines = [];
+    if (!BOUNDARY[route]) footLines.push('이 노선은 표에 오전/오후 굵은 구분선이 없어 차량 전체 회차를 보여줍니다.');
     if (S.person && furloughHits(d, S.person).length) {
       note.className = 'personnote';
       note.innerHTML = esc(S.person) + ' 님은 이 날 <b>휴무</b>입니다.' +
         '<small>휴무일에도 소속 ' + esc(route || '') + '번 노선 표를 보여 드립니다.</small>';
       note.hidden = false;
-      foot += '<br>' + esc(S.person) + ' 님은 이 날 휴무입니다.';
+      footLines.push(esc(S.person) + ' 님은 이 날 휴무입니다.');
     } else if (S.person && !inRoute(ds, route, S.person) && ownRoute(S.person) &&
       ownRoute(S.person).route === route) {
       note.className = 'personnote off';
       note.innerHTML = esc(S.person) + ' 님은 이 날 표에 이름이 없습니다.' +
         '<small>소속 ' + esc(route || '') + '번 노선 표를 보여 드립니다.</small>';
       note.hidden = false;
-      foot += '<br>' + esc(S.person) + ' 님은 이 날 표에 이름이 없어 소속 ' + esc(route) + '번 노선으로 보여 드립니다.';
+      footLines.push(esc(S.person) + ' 님은 이 날 표에 이름이 없어 소속 ' + esc(route) + '번 노선으로 보여 드립니다.');
     }
-    $('#lookupFoot').innerHTML = foot;
+    $('#lookupFoot').innerHTML = footLines.join('<br>');
   }
 
   /* ---------------- 그리기: 전체시간표 ---------------- */
@@ -924,7 +921,7 @@
       }
       var mine = !!e.driver && norm(e.driver) === p;
       rows.push('<div class="arow' + (mine ? ' mine' : '') + '">' +
-        '<b class="atime">' + esc(e.time) + (e.derived ? '<span class="approx">≈</span>' : '') + '</b>' +
+        '<b class="atime">' + esc(e.time) + '</b>' +
         '<span class="aveh"><b class="vnum">' + esc(e.vehicle ? (e.vehicle + '번') : (e.company || '—')) + '</b>' +
         '<span class="aroute">' + esc(e.route) + '</span></span>' +
         '<span class="aname">' + (e.driver ? esc(e.driver) : '<span class="muted">이름 없음</span>') + '</span>' +
@@ -935,7 +932,6 @@
     box.innerHTML = rows.join('');
 
     $('#allFoot').innerHTML =
-      '≈ 표에 분(分)만 인쇄된 칸은 위 회차의 시(時)를 이어받아 복원한 시각입니다.<br>' +
       '내 이름(' + esc(S.person) + ')이 있는 회차는 파랗게 표시합니다.';
   }
 

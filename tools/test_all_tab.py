@@ -61,7 +61,8 @@ def main():
         ('노선 칩 전체', '>전체<' in routes),
         ('데이터 없는 노선 준비 중', '준비 중' in routes),
         ('내 배차 강조', 'arow mine' in rows),
-        ('각주 있음', '이어받아' in foot),
+        ('≈ 설명·표식 없음', '이어받아' not in foot and '≈' not in rows and '≈' not in foot),
+        ('각주에 내 이름 안내', '내 이름' in foot),
     ]
     ok = True
     for label, cond in checks:

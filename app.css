@@ -101,7 +101,6 @@ button{font-family:inherit;cursor:pointer}
 .tr b{font-weight:900;color:#1d4ed8;background:#dfe8fd;border:1px solid #c2d3f8;border-radius:7px;padding:1px 4px;font-size:.56em;margin-right:4px;letter-spacing:-.2px;white-space:nowrap}
 .ctrips::-webkit-scrollbar{display:none}
 .ctrips .tr{flex:0 0 auto}
-.approx{color:#9aa6b8;font-size:.78em;margin-left:2px;font-weight:700}
 
 .pill{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:800;background:#eaeef5;color:#5b6577;white-space:nowrap}
 .pill-am{background:#dbeafe;color:#1d4ed8}

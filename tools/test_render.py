@@ -114,7 +114,7 @@ def main():
         ('11/28 배차표 준비 중', '배차표 준비 중' in html),
         ('동료 실명이 화면에 새지 않음', not any(n in html for n in colleagues)),
         ('본인 이름 그대로 (박병수)', '박병수' in html),
-        ('≈ 표식', '≈' in html),
+        ('≈ 표식 없음', '≈' not in html),
         ('내 배차 pill', 'pill-today' in html),
     ]
     ok = True
