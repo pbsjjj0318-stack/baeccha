@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join('/workspace/downloads')
 EXE = '/workspace/.cache/chs/chrome-headless-shell-linux64/chrome-headless-shell'
 PORT = 8795
+BASE_URL = os.environ.get('DJ_URL', 'http://127.0.0.1:%d/' % PORT)   # DJ_URL 로 배포본도 검사
 
 os.makedirs(OUT, exist_ok=True)
 results = []
@@ -79,7 +80,7 @@ def is_sel(sh):
 
 
 def main():
-    httpd = serve()
+    httpd = None if os.environ.get('DJ_URL') else serve()
     errors = []
     page_png = {}
     with sync_playwright() as pw:
@@ -91,7 +92,7 @@ def main():
         page = ctx.new_page()
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
-        page.goto('http://127.0.0.1:%d/' % PORT, wait_until='networkidle')
+        page.goto(BASE_URL, wait_until='networkidle')
         page.wait_for_timeout(1500)
         page.get_by_role('button', name='🔎 전체 조회').click()
         page.wait_for_selector('.cald[data-date="2026-11-24"]', timeout=15000)
@@ -251,7 +252,8 @@ def main():
         check('콘솔 오류 0건', not errors, errors[:4])
         b.close()
 
-    httpd.shutdown()
+    if httpd:
+        httpd.shutdown()
     ok = all(c for _, c in results)
     print('RESULT:', 'PASS' if ok else 'FAIL', '(%d/%d)' % (sum(1 for _, c in results if c), len(results)))
     return 0 if ok else 1
