@@ -229,6 +229,23 @@
     return { kind: 'none' };
   }
 
+  /* 달력 날짜 칸에 칠할 교대: 'am' | 'pm' | 'off' | '' (중립)
+     오전과 오후에 같이 있는 날은 오후 색을 쓴다. */
+  function calShift(ds, person) {
+    if (!person) return '';
+    var r = resolveDay(ds, person);
+    if (r.kind === 'off') return 'off';
+    if (r.kind !== 'ok') return '';
+    var am = false, pm = false;
+    r.items.forEach(function (it) {
+      if (it.shift === 'pm') pm = true;
+      else if (it.shift === 'am') am = true;
+    });
+    if (pm) return 'pm';
+    if (am) return 'am';
+    return '';
+  }
+
   /* 이름 하나로 날짜·노선·교대를 함께 찾는다 (이름만 따로 놀지 않게) */
   function personSpot(ds, name) {
     var p = norm(name);
@@ -566,6 +583,7 @@
       dc.innerHTML = '<span class="hint">날짜를 불러오는 중…</span>';
     } else {
       dc.innerHTML = calendarHtml('lookup', S.lookup.date, today);
+      prefetchMonth('lookup');
     }
 
     /* 노선 칩 */
@@ -724,14 +742,29 @@
       var dt = ym + '-' + (d < 10 ? '0' : '') + d;
       var cls = 'cald';
       if (have[dt]) cls += ' has';
+      /* 고른 기사님의 그날 교대를 칸 색으로: 오전 연두 · 오후 파랑 · 휴무 빨강 */
+      var sh = calShift(dt, S.person);
+      if (sh) cls += ' ' + sh;
+      else if (S.person && have[dt] && !S.loading[dt] &&
+        Object.prototype.hasOwnProperty.call(S.data, dt) && S.data[dt]) cls += ' nos';
       if (dt === ds) cls += ' on';
       if (dt === today) cls += ' today';
-      cells.push('<button type="button" class="' + cls + '" data-date="' + dt + '">' +
+      var shName = { am: ' 오전', pm: ' 오후', off: ' 휴무' }[sh] || '';
+      cells.push('<button type="button" class="' + cls + '" data-date="' + dt + '"' +
+        ' aria-label="' + fullLabel(dt) + shName + '">' +
         '<span class="dn">' + d + '</span></button>');
     }
 
     var prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
     var next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+    var legend = S.person
+      ? '<div class="callegend"><span class="lg"><i class="sw am"></i>오전</span>' +
+        '<span class="lg"><i class="sw pm"></i>오후</span>' +
+        '<span class="lg"><i class="sw off"></i>휴무</span></div>'
+      : '';
+    var foot = S.person
+      ? '연두는 오전, 파랑은 오후, 빨강은 휴무입니다. 회색은 그 날 표에 내 이름이 없는 날이고, 점은 배차표가 있는 날이에요. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.'
+      : '파란 날은 배차표가 들어온 날입니다. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.';
     return '<div class="cal">' +
       '<div class="calhead">' +
       '<button type="button" class="calnav" data-cal="' + prev + '">◀</button>' +
@@ -739,8 +772,30 @@
       '<button type="button" class="calnav" data-cal="' + next + '">▶</button>' +
       '</div>' +
       '<div class="calgrid">' + cells.join('') + '</div>' +
-      '<div class="calfoot">파란 날은 배차표가 들어온 날입니다. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.</div>' +
+      legend +
+      '<div class="calfoot">' + foot + '</div>' +
       '</div>';
+  }
+
+  /* 그 달에 실제로 있는(index에 있는) 날짜만 미리 받아 칸 색을 칠한다.
+     표가 아직 없는 날은 요청하지 않는다(404 방지). */
+  function prefetchMonth(scope) {
+    if (!S.person || !S.index.length) return;
+    var ym = calMonth(scope);
+    var need = [];
+    S.index.forEach(function (x) {
+      if (x.date.slice(0, 7) !== ym) return;
+      if (Object.prototype.hasOwnProperty.call(S.data, x.date)) return;
+      if (S.loading[x.date]) return;
+      need.push(x.date);
+    });
+    if (!need.length) return;
+    need.forEach(function (ds) { S.loading[ds] = true; });
+    Promise.all(need.map(function (ds) {
+      return loadDate(ds).then(function () { delete S.loading[ds]; });
+    })).then(function () {
+      if (S.tab === 'lookup') renderLookup();
+    });
   }
 
   function ensureAll() {

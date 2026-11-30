@@ -286,9 +286,26 @@ button{font-family:inherit;cursor:pointer}
 .cald .dn{position:relative;z-index:1}
 .cald.has{background:#dfe9fd;color:#1444a8;font-weight:900;box-shadow:inset 0 0 0 1px #b9cdf5}
 .cald.has::after{content:'';position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:4.5px;height:4.5px;border-radius:50%;background:#1d4ed8;opacity:.85}
+/* 고른 기사님의 교대 색 — 오전 연두 · 오후 파랑 · 휴무 연분홍 */
+.cald.am{background:#dcfce7;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #86efac}
+.cald.am::after{background:#16a34a}
+.cald.pm{background:#dbeafe;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #93c5fd}
+.cald.pm::after{background:#2563eb}
+.cald.off{background:#fee2e2;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #fca5a5}
+.cald.off::after{background:#dc2626}
+.cald.nos{background:#f1f4fa;color:#69768f;box-shadow:none}
+.cald.nos::after{background:#b9c2d2;opacity:.9}
+/* 오늘 테두리와 고른 날짜가 교대 색보다 위에 보이게 (아래 두 줄이 우선) */
 .cald.today{box-shadow:inset 0 0 0 1.5px #9db8ee}
+.cald.am.today,.cald.pm.today,.cald.off.today,.cald.nos.today{box-shadow:inset 0 0 0 2px #3f6fcc}
 .cald.on{background:#1d4ed8;color:#fff;box-shadow:0 2px 8px rgba(29,78,216,.28)}
 .cald.on::after{display:none}
+.callegend{display:flex;align-items:center;justify-content:center;gap:13px;margin-top:7px;color:#5b6577;font-size:11.5px;font-weight:800}
+.callegend .lg{display:inline-flex;align-items:center;gap:4px}
+.callegend .sw{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(20,35,60,.14)}
+.callegend .sw.am{background:#86efac}
+.callegend .sw.pm{background:#93c5fd}
+.callegend .sw.off{background:#fca5a5}
 .calfoot{margin-top:7px;color:#8791a3;font-size:11.5px;font-weight:700;text-align:center}
 
 /* ---------------- 식단표 ---------------- */
