@@ -104,6 +104,9 @@ button{font-family:inherit;cursor:pointer}
 /* 내 배차 카드의 회차 번호 배지도 시간과 함께 한 단계 크게 (전체 조회 표·팝업은 그대로) */
 #mine .ctrips{gap:5px 4px}
 #mine .ctrips .tr b{font-size:.58em;margin-right:3px;padding:1px 3px}
+/* 오늘 카드(23px)도 간격만 좁혀 4회차가 잘리지 않고 한 줄에 들어오게 (글씨 크기는 그대로) */
+#mine .card.today .ctrips{letter-spacing:-.4px}
+#mine .card.today .ctrips .tr b{margin-right:2px;padding:2px 2px;border:0}
 
 .pill{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:800;background:#eaeef5;color:#5b6577;white-space:nowrap}
 .pill-am{background:#dbeafe;color:#1d4ed8}
