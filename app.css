@@ -293,11 +293,11 @@ button{font-family:inherit;cursor:pointer}
 .cald.pm::after{background:#2563eb}
 .cald.off{background:#fee2e2;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #fca5a5}
 .cald.off::after{background:#dc2626}
-.cald.nos{background:#f1f4fa;color:#69768f;box-shadow:none}
-.cald.nos::after{background:#b9c2d2;opacity:.9}
+/* 표는 있지만 내 이름이 없는 날 — 표 없는 날과 똑같은 바탕, 점만 남김 */
+.cald.noname{background:#f6f8fc;color:#43506a;font-weight:800;box-shadow:none}
 /* 오늘 테두리와 고른 날짜가 교대 색보다 위에 보이게 (아래 두 줄이 우선) */
 .cald.today{box-shadow:inset 0 0 0 1.5px #9db8ee}
-.cald.am.today,.cald.pm.today,.cald.off.today,.cald.nos.today{box-shadow:inset 0 0 0 2px #3f6fcc}
+.cald.am.today,.cald.pm.today,.cald.off.today,.cald.noname.today{box-shadow:inset 0 0 0 2px #3f6fcc}
 .cald.on{background:#1d4ed8;color:#fff;box-shadow:0 2px 8px rgba(29,78,216,.28)}
 .cald.on::after{display:none}
 .callegend{display:flex;align-items:center;justify-content:center;gap:13px;margin-top:7px;color:#5b6577;font-size:11.5px;font-weight:800}
