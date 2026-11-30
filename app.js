@@ -760,10 +760,10 @@
     var legend = S.person
       ? '<div class="callegend"><span class="lg"><i class="sw am"></i>오전</span>' +
         '<span class="lg"><i class="sw pm"></i>오후</span>' +
-        '<span class="lg"><i class="sw off"></i>휴무</span></div>'
+        '<span class="lg"><i class="sw off"></i>휴무·이름 없음</span></div>'
       : '';
     var foot = S.person
-      ? '연두는 오전, 파랑은 오후, 빨강은 휴무입니다. 표에 내 이름이 없는 날은 색 없이 보이고, 점은 배차표가 있는 날이에요. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.'
+      ? '연두는 오전, 파랑은 오후입니다. 빨강은 휴무이거나 그 날 표에 내 이름이 없는 날이에요. 점은 배차표가 있는 날입니다. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.'
       : '파란 날은 배차표가 들어온 날입니다. 날짜를 누르면 그 날 시간표를 봅니다. 달력은 좌우로 넘겨도 됩니다.';
     return '<div class="cal">' +
       '<div class="calhead">' +
