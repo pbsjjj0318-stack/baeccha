@@ -84,7 +84,7 @@ button{font-family:inherit;cursor:pointer}
 .cnote{margin-top:7px;color:#7b8699;font-size:14px;font-weight:600}
 .ctrips{
   margin-top:9px;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px 6px;padding-bottom:2px;scrollbar-width:none;
-  font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px;
+  font-size:21.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px;
 }
 .card.today .ctrips{font-size:23px;color:#0f1f38;font-weight:900;flex-wrap:nowrap;overflow-x:auto;gap:5px 6px;padding-bottom:2px;scrollbar-width:none}
 .card.today .ctrips::-webkit-scrollbar{display:none}
@@ -101,6 +101,9 @@ button{font-family:inherit;cursor:pointer}
 .tr b{font-weight:900;color:#1d4ed8;background:#dfe8fd;border:1px solid #c2d3f8;border-radius:7px;padding:1px 4px;font-size:.56em;margin-right:4px;letter-spacing:-.2px;white-space:nowrap}
 .ctrips::-webkit-scrollbar{display:none}
 .ctrips .tr{flex:0 0 auto}
+/* 내 배차 카드의 회차 번호 배지도 시간과 함께 한 단계 크게 (전체 조회 표·팝업은 그대로) */
+#mine .ctrips{gap:5px 4px}
+#mine .ctrips .tr b{font-size:.58em;margin-right:3px;padding:1px 3px}
 
 .pill{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:800;background:#eaeef5;color:#5b6577;white-space:nowrap}
 .pill-am{background:#dbeafe;color:#1d4ed8}
