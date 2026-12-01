@@ -1015,8 +1015,10 @@
     render();
   }
 
-  /* 고른 이름이 나오는 날짜·노선으로 전체 조회도 함께 맞춰 준다.
-     (내 배차에서 이름을 고르면 전체 조회도 그 사람 기준으로 보이게) */
+  /* 고른 이름의 노선·교대로 전체 조회도 함께 맞춰 준다.
+     (내 배차에서 이름을 고르면 전체 조회도 그 사람 기준으로 보이게)
+     다만 날짜는 옮기지 않는다 — 전체 조회의 선택 날짜는 오늘(또는 사용자가 직접 고른 날)
+     그대로 두고, 내 배차는 pickDate 가 그 사람의 가장 가까운 날을 따로 찾는다. */
   function focusPerson(name) {
     var p = norm(name);
     if (!p || !S.index.length) return;
@@ -1032,10 +1034,8 @@
         for (var v = 0; v < vs.length; v++) {
           if (norm(vs[v].am_driver) === p || norm(vs[v].pm_driver) === p) {
             var spot = personSpot(order[i], name);
-            S.lookup.date = order[i];
             S.lookup.route = d.routes[r].route;
             if (spot && spot.shift) S.lookup.shift = spot.shift;
-            S.all.date = order[i];
             S.all.route = d.routes[r].route;
             S.all.find = '';
             return;
