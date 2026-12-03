@@ -1,6 +1,6 @@
 /* 대진여객 배차 — 오프라인에서도 열리도록 최소 캐시만 둡니다. (네트워크 우선) */
-var CACHE = 'dj-baeccha-v111';
-var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=104', 'app.js?v=110', 'manifest.json',
+var CACHE = 'dj-baeccha-v112';
+var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=105', 'app.js?v=110', 'manifest.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
