@@ -66,12 +66,17 @@ def main():
         page.wait_for_timeout(1200)
         check('탭 진입만으로는 팝업 없음', page.locator('#dayPopup').is_hidden())
 
-        # 달 이동(▶)으로는 팝업이 뜨지 않는다
+        # 달 이동(▶)으로는 팝업이 뜨지 않는다 (오늘 날짜와 상관없이: 이동 뒤 원래 달로 돌아온다)
+        calmonth = page.locator('.calmonth').first
+        month0 = calmonth.inner_text()
+        check('12월 달력', '12월' in month0, month0)
         page.locator('.calnav').nth(1).click()
         page.wait_for_timeout(900)
         check('월 이동(▶)만으로는 팝업 없음', page.locator('#dayPopup').is_hidden())
-        check('12월 달력', '12월' in page.locator('.calmonth').first.inner_text(),
-              page.locator('.calmonth').first.inner_text())
+        check('월 이동(▶) 동작', calmonth.inner_text() != month0, calmonth.inner_text())
+        page.locator('.calnav').nth(0).click()
+        page.wait_for_timeout(900)
+        check('월 이동(◀)로 12월 복귀', calmonth.inner_text() == month0, calmonth.inner_text())
 
         # 노선/오전오후 칩 클릭은 팝업을 띄우지 않는다
         page.locator('#routeChips .chip:not([disabled])').first.click()
@@ -102,12 +107,23 @@ def main():
         page.screenshot(path=shot)
         print('saved', shot)
 
-        # 회차 카드 탭 → 큰 글씨
-        page.locator('#dayPopupBody .citem.tap').first.click()
-        page.wait_for_timeout(400)
-        check('팝업 회차 카드 큰 글씨 토글', page.locator('#dayPopupBody .citem.open').count() >= 1)
-        page.locator('#dayPopupBody .citem.tap').first.click()
-        page.wait_for_timeout(200)
+        # 날짜를 한 번 눌렀을 때 곧바로 큰 글씨로 펼쳐진 팝업 (작은 목록 단계 없음)
+        opened = page.locator('#dayPopupBody .citem.open')
+        check('팝업 여는 순간 회차 줄이 펼쳐짐(.citem.open)', opened.count() >= 1, opened.count())
+        check('팝업에 작은 목록(.ctrips) 없음', page.locator('#dayPopupBody .ctrips').count() == 0,
+              page.locator('#dayPopupBody .ctrips').count())
+        check('팝업에 접기 버튼(.citem.tap) 없음', page.locator('#dayPopupBody .citem.tap').count() == 0)
+        big = page.locator('#dayPopupBody .cbig').first
+        check('팝업 큰 글씨 회차 보임(.cbig)', big.is_visible())
+        big_txt = big.inner_text()
+        check('팝업 큰 글씨에 회차 시간', '회' in big_txt and ':' in big_txt, big_txt[:80])
+        fs = big.locator('strong').first.evaluate('el => getComputedStyle(el).fontSize')
+        check('팝업 회차 글씨 25px', fs == '25px', fs)
+        # 회차 줄을 다시 눌러도 작아지지 않는다
+        page.locator('#dayPopupBody .citem').first.click(position={'x': 20, 'y': 8})
+        page.wait_for_timeout(300)
+        check('다시 눌러도 펼친 채', page.locator('#dayPopupBody .citem.open').count() == opened.count()
+              and page.locator('#dayPopupBody .cbig').first.is_visible())
 
         # 닫기 버튼
         page.locator('#dayPopupClose').click()
@@ -159,6 +175,19 @@ def main():
         page.wait_for_timeout(900)
         check('내 배차 탭 정상', page.locator('#mine .card').count() > 0)
         page.screenshot(path=os.path.join(OUT, 'e_mine_back.png'))
+        # 내 배차 탭 카드의 기존 접기/펼치기는 그대로
+        mine_row = page.locator('#mine .citem.tap').first
+        check('내 배차 카드에 접기/펼치기(.citem.tap) 있음', page.locator('#mine .citem.tap').count() >= 1)
+        check('내 배차 카드는 처음엔 작은 목록', not mine_row.evaluate("el => el.classList.contains('open')"))
+        check('내 배차 카드 작은 목록(.ctrips) 있음', page.locator('#mine .citem.tap .ctrips').first.is_visible())
+        mine_row.click()
+        page.wait_for_timeout(300)
+        check('내 배차 카드 누르면 큰 글씨', mine_row.evaluate("el => el.classList.contains('open')")
+              and page.locator('#mine .citem.tap .cbig').first.is_visible())
+        mine_row.click()
+        page.wait_for_timeout(300)
+        check('내 배차 카드 다시 누르면 원래대로', not mine_row.evaluate("el => el.classList.contains('open')")
+              and page.locator('#mine .citem.tap .ctrips').first.is_visible())
 
         # 오늘(11/30, 오후)과 12/6(차량 다른 날) 팝업 화면
         page.get_by_role('button', name='🔎 전체 조회').click()

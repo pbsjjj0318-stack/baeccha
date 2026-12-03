@@ -391,6 +391,10 @@
       return (it.vno ? '<span class="pill pill-seq">순번 ' + it.vno + '</span>' : '') +
         '<span class="pill pill-shift ' + (it.shift === 'am' ? 'pill-am' : 'pill-pm') + '">' + (it.shift === 'am' ? '오전' : '오후') + '</span>';
     }).join('');
+    /* popupBig: 전체 조회 달력에서 날짜를 눌러 여는 팝업용.
+       회차 줄을 처음부터 큰 글씨(citem open)로 펼쳐 그리고, 작은 목록(.ctrips) 단계를 두지 않는다.
+       citem tap 이 없으므로 눌러도 접히지 않는다. 내 배차 탭·아래 배차표는 이 옵션 없이 그대로 그린다. */
+    var popBig = !!opts.popupBig;
     var body = info.items.map(function (it) {
       var meta = it.route + '번 · ' + (it.vno ? ('순번 ' + it.vno + ' · ') : '') + (it.vehicle ? ('차량 ' + it.vehicle + '번') : (it.company || '차량 정보 없음'));
       var trips = it.trips.length
@@ -406,10 +410,12 @@
       if (isUncertainRow(ds, it.route, it.vno, it.shift)) {
         extra += '<div class="cnote">이 줄은 이름 판독이 불확실합니다(다른 이름일 수 있음).</div>';
       }
-      return '<div class="citem' + (it.trips.length ? ' tap' : '') + '"' +
-        (it.trips.length ? ' role="button" tabindex="0"' : '') +
+      var clickable = it.trips.length && !popBig;
+      return '<div class="citem' + (it.trips.length ? (popBig ? ' open' : ' tap') : '') + '"' +
+        (clickable ? ' role="button" tabindex="0"' : '') +
         '><div class="cmeta">' + esc(meta) + '</div>' +
-        '<div class="ctrips">' + trips + '</div>' + bigTrips + extra + '</div>';
+        (popBig && it.trips.length ? '' : '<div class="ctrips">' + trips + '</div>') +
+        bigTrips + extra + '</div>';
     }).join('');
 
     return '<div class="' + cls + '"><div class="ctop">' + dateBit +
@@ -489,7 +495,7 @@
     if (key !== S.popupKey) {
       S.popupKey = key;
       $('#dayPopupBody').innerHTML = S.person
-        ? cardHtml(ds, { todayDate: kstToday(), shiftTint: true })
+        ? cardHtml(ds, { todayDate: kstToday(), shiftTint: true, popupBig: true })
         : '<div class="emptybox">위의 <b>이름 고르기</b>로 내 이름을 고르면 내 배차가 팝업으로 보입니다.</div>';
     }
     wrap.hidden = false;
@@ -1324,21 +1330,8 @@
         if (t && t.getAttribute && t.getAttribute('data-mclose')) { closeDayPopup(); return; }
       });
     }
-    var popBody = $('#dayPopupBody');
-    if (popBody) {
-      popBody.addEventListener('click', function (e) {
-        var it = e.target.closest ? e.target.closest('.citem.tap') : null;
-        if (!it) return;
-        it.classList.toggle('open');
-      });
-      popBody.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        var it = e.target.closest ? e.target.closest('.citem.tap') : null;
-        if (!it || e.target !== it) return;
-        e.preventDefault();
-        it.classList.toggle('open');
-      });
-    }
+    /* 팝업 본문의 회차 줄은 처음부터 큰 글씨로 펼쳐져 있고(.citem open) 접히는 단계가 없어
+       누르는 동작을 두지 않는다. 접기/펼치기는 내 배차 탭·아래 배차표에서만 그대로 쓴다. */
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && S.popupDate) { e.preventDefault(); closeDayPopup(); }
     });
