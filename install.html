@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>대진여객 배차 앱 설치</title>
+<meta name="description" content="대진여객 배차 조회 앱을 휴대폰에 설치합니다.">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="배차">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#eef1f6;--card:#fff;--line:#e4e9f2;--txt:#0b1220;--muted:#6b7688;
+    --blue:#1d4ed8;--blue-d:#1a3fb0;--blue-bg:#eaf1ff;--blue-line:#c7d8ff;--r:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+    font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%;
+    padding:calc(14px + env(safe-area-inset-top)) 16px calc(26px + env(safe-area-inset-bottom));
+  }
+  a{color:var(--blue)}
+  .wrap{max-width:520px;margin:0 auto}
+  .head{display:flex;align-items:center;gap:12px;margin:6px 2px 16px}
+  .head img{width:54px;height:54px;border-radius:13px;display:block;flex:0 0 auto;box-shadow:0 2px 8px rgba(29,78,216,.18)}
+  .head h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.6px}
+  .head p{margin:3px 0 0;color:var(--muted);font-size:14px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .note{background:#fff7ed;border:1.5px solid #fed7aa;border-left:5px solid #ea580c;border-radius:var(--r);padding:14px 15px;margin:0 0 12px}
+  .note b.nt{display:block;font-size:16px;color:#9a3412;margin-bottom:5px}
+  .note p{margin:0;font-size:15px;font-weight:600;color:#7c2d12;line-height:1.5}
+  .note .acts{margin-top:11px;display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    display:block;width:100%;border:0;border-radius:14px;padding:17px 16px;
+    font-size:19px;font-weight:800;letter-spacing:-.3px;background:var(--blue);color:#fff;
+    box-shadow:0 4px 14px rgba(29,78,216,.28);
+  }
+  .btn:active{background:var(--blue-d)}
+  .btn.sub{background:#fff;color:var(--blue);border:1.5px solid var(--blue-line);box-shadow:none;font-size:16px;padding:13px 16px}
+  .btn.small{width:auto;padding:9px 14px;font-size:14.5px;border-radius:11px;font-weight:800}
+  .stat{margin:12px 2px 0;font-size:14.5px;font-weight:700;color:var(--muted);text-align:center}
+  .ok{background:var(--blue-bg);border:1px solid var(--blue-line);border-radius:var(--r);padding:16px;margin:0 0 12px;text-align:center}
+  .ok b.ot{display:block;font-size:18px;font-weight:800;color:#0b2f7a;margin-bottom:4px}
+  .ok p{margin:0 0 12px;font-size:14.5px;font-weight:700;color:#1a3f7d}
+  .steps{margin:0;padding:0;list-style:none}
+  .steps li{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:700;padding:7px 0;border-top:1px dashed var(--line)}
+  .steps li:first-child{border-top:0;padding-top:0}
+  .steps b{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:0;margin:0 0 12px;overflow:hidden}
+  details>summary{cursor:pointer;padding:14px 16px;font-size:15px;font-weight:800;color:var(--muted);list-style:none}
+  details>summary::-webkit-details-marker{display:none}
+  details>summary::after{content:'▾';float:right;color:var(--muted)}
+  details[open]>summary::after{content:'▴'}
+  details .body{padding:0 16px 16px;font-size:14.5px;font-weight:600;color:#46536a;line-height:1.6}
+  details .body b{color:var(--txt)}
+  details .body p{margin:0 0 9px}
+  details .body p:last-child{margin-bottom:0}
+  .foot{margin:16px 2px 0;font-size:13.5px;font-weight:700;color:var(--muted);text-align:center;line-height:1.6}
+  .foot a{font-weight:800}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0b1220;color:#fff;font-size:14.5px;font-weight:800;padding:11px 18px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <img src="icons/icon-192.png" alt="">
+    <div>
+      <h1>대진여객 배차 앱 설치</h1>
+      <p>휴대폰 홈 화면에 앱처럼 설치합니다</p>
+    </div>
+  </div>
+
+  <!-- 인앱 브라우저(카톡·네이버 등) 안내 -->
+  <div class="note" id="inappNote" hidden>
+    <b class="nt">지금은 카톡 안 브라우저예요</b>
+    <p>이 화면에서는 설치가 열리지 않습니다. 오른쪽 위 <b>점 세 개 메뉴</b>에서 <b>'다른 브라우저로 열기'</b>(크롬)를 누른 뒤 설치해 주세요.</p>
+    <div class="acts">
+      <button class="btn small" id="copyBtn2" type="button">주소 복사</button>
+    </div>
+  </div>
+
+  <!-- 이미 설치된 상태 -->
+  <div class="ok" id="installedBox" hidden>
+    <b class="ot">이미 설치되어 있습니다</b>
+    <p>홈 화면의 <b>배차</b> 아이콘을 눌러 열어 주세요.</p>
+    <a class="btn" href="./" style="text-decoration:none;text-align:center">앱 열기</a>
+  </div>
+
+  <!-- 설치 -->
+  <div id="installer">
+    <button class="btn" id="installBtn" type="button" hidden>앱 설치하기</button>
+    <p class="stat" id="installStat"></p>
+
+    <div class="card" id="whyBox">
+      <ul class="steps">
+        <li><b>1</b><span>할 일 배차와 시간표를 앱처럼 바로 엽니다</span></li>
+        <li><b>2</b><span>홈 화면 아이콘으로 한 번에 열립니다</span></li>
+        <li><b>3</b><span>매일 아침 새 배차표로 자동 업데이트됩니다</span></li>
+      </ul>
+    </div>
+
+    <details id="manual" open>
+      <summary>설치 버튼이 안 보이면 (직접 설치하기)</summary>
+      <div class="body">
+        <p><b>크롬</b> — 오른쪽 위 <b>점 세 개 메뉴</b> → <b>'앱 설치'</b> 또는 <b>'홈 화면에 추가'</b></p>
+        <p><b>삼성 인터넷</b> — 아래 <b>메뉴</b> 버튼 → <b>'페이지 추가'</b> → <b>'홈 화면'</b></p>
+        <p><b>아이폰(사파리)</b> — 아래 <b>공유</b> → <b>‘홈 화면에 추가’</b></p>
+      </div>
+    </details>
+
+    <button class="btn sub" id="copyBtn" type="button">주소 복사</button>
+
+    <p class="foot">
+      설치한 뒤에는 <a href="./">앱 열기</a>로 바로 확인할 수 있습니다.<br>
+      대진여객 · 배차시간 및 식단표
+    </p>
+  </div>
+
+  <div class="toast" id="toast">주소를 복사했어요</div>
+</div>
+
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var inapp = /KAKAOTALK|NAVER\(inapp|NAVER|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|Daum|everytime|Twitter/i.test(ua);
+  var standalone = false;
+  try {
+    standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  } catch (e) {}
+  var isIOS = /iPad|iPhone|iPod/.test(ua);
+
+  var note = document.getElementById('inappNote');
+  var installed = document.getElementById('installedBox');
+  var installer = document.getElementById('installer');
+  var installBtn = document.getElementById('installBtn');
+  var stat = document.getElementById('installStat');
+  var manual = document.getElementById('manual');
+  var toast = document.getElementById('toast');
+  var deferred = null;
+  var promptSeen = false;
+
+  if (inapp) note.hidden = false;
+
+  if (standalone) {
+    installed.hidden = false;
+    installer.hidden = true;
+  } else if (isIOS) {
+    /* 아이폰은 설치 프롬프트가 없어 안내를 펴 둔다 */
+    stat.textContent = '아래 방법으로 홈 화면에 추가해 주세요.';
+    manual.open = true;
+  } else {
+    manual.open = false;
+    stat.textContent = '설치 준비 중…';
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    promptSeen = true;
+    if (standalone) return;
+    installBtn.hidden = false;
+    manual.open = false;
+    stat.textContent = '';
+  });
+
+  installBtn.addEventListener('click', function () {
+    if (!deferred) return;
+    var p = deferred;
+    deferred = null;
+    installBtn.hidden = true;
+    try { p.prompt(); } catch (err) {
+      installBtn.hidden = false;
+      manual.open = true;
+      stat.textContent = '설치를 시작하지 못했습니다. 아래 방법으로 설치해 주세요.';
+      return;
+    }
+    p.userChoice.then(function (c) {
+      if (c && c.outcome === 'accepted') {
+        stat.textContent = '설치되었습니다. 홈 화면에서 열어 주세요.';
+        manual.open = false;
+      } else {
+        installBtn.hidden = false;
+        stat.textContent = '설치를 취소하셨어요. 다시 누르면 설치할 수 있습니다.';
+      }
+    }).catch(function () {
+      installBtn.hidden = false;
+      manual.open = true;
+      stat.textContent = '설치를 시작하지 못했습니다. 아래 방법으로 설치해 주세요.';
+    });
+  });
+
+  window.addEventListener('appinstalled', function () {
+    installBtn.hidden = true;
+    stat.textContent = '설치되었습니다. 홈 화면에서 열어 주세요.';
+    note.hidden = true;
+  });
+
+  /* 설치 프롬프트가 없는 브라우저: 2초 뒤 직접 설치 안내를 펴 둔다 */
+  if (!standalone && !isIOS) {
+    setTimeout(function () {
+      if (deferred || promptSeen) return;
+      manual.open = true;
+      stat.textContent = '이 브라우저에서는 아래 방법으로 설치해 주세요.';
+    }, 2000);
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('on');
+    setTimeout(function () { toast.classList.remove('on'); }, 1800);
+  }
+
+  function copyUrl() {
+    var url = location.href.split('#')[0];
+    function done() { showToast('주소를 복사했어요'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+    function fallback() {
+      try {
+        var t = document.createElement('textarea');
+        t.value = url;
+        t.setAttribute('readonly', '');
+        t.style.position = 'fixed';
+        t.style.opacity = '0';
+        document.body.appendChild(t);
+        t.select();
+        document.execCommand('copy');
+        document.body.removeChild(t);
+        done();
+      } catch (e) {
+        showToast('주소: ' + url);
+      }
+    }
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', copyUrl);
+  document.getElementById('copyBtn2').addEventListener('click', copyUrl);
+
+  /* 오프라인에서도 이 안내가 열리도록 서비스 워커 등록 */
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

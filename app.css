@@ -172,7 +172,7 @@ button{font-family:inherit;cursor:pointer}
 .rowline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .rowname{font-size:20px;font-weight:800;letter-spacing:-.3px}
 .rowname.muted{color:#98a2b3;font-size:17px;font-weight:700}
-.rowveh{color:var(--blue);font-size:15px;font-weight:700}
+.rowveh{margin-left:auto;color:var(--blue);font-size:16px;font-weight:700}
 .rowveh.warn{color:#b45309}
 .badge{background:var(--blue);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
 .qmark{color:#c2410c;font-weight:900}
