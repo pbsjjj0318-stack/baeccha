@@ -70,7 +70,7 @@ button{font-family:inherit;cursor:pointer}
   box-shadow:0 4px 16px rgba(29,78,216,.20),0 0 0 2px rgba(29,78,216,.08);
 }
 .card.today .cdate{font-size:22px;color:#0b2f7a}
-.card.today .cmeta{color:#1a3f7d;font-size:15.5px}
+.card.today .cmeta{color:var(--blue);font-size:16px}
 .pill-today{background:var(--blue);color:#fff}
 .card.today .pill-today{font-size:13.5px;padding:4px 12px;box-shadow:0 1px 4px rgba(29,78,216,.35)}
 .pill-seq{background:#e8eefb;color:#1d4ed8;border:1px solid #cfdcf5}
@@ -80,7 +80,7 @@ button{font-family:inherit;cursor:pointer}
 .ctop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cspacer{flex:1 1 auto}
 .cdate{font-size:19px;font-weight:800;letter-spacing:-.3px}
-.cmeta{margin-top:7px;color:#46536a;font-size:15px;font-weight:800}
+.cmeta{margin-top:7px;color:var(--blue);font-size:16px;font-weight:800}
 .cnote{margin-top:7px;color:#7b8699;font-size:14px;font-weight:600}
 .ctrips{
   margin-top:9px;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:5px 6px;padding-bottom:2px;scrollbar-width:none;
@@ -172,7 +172,7 @@ button{font-family:inherit;cursor:pointer}
 .rowline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .rowname{font-size:20px;font-weight:800;letter-spacing:-.3px}
 .rowname.muted{color:#98a2b3;font-size:17px;font-weight:700}
-.rowveh{color:var(--muted);font-size:14px;font-weight:700}
+.rowveh{color:var(--blue);font-size:15px;font-weight:700}
 .rowveh.warn{color:#b45309}
 .badge{background:var(--blue);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
 .qmark{color:#c2410c;font-weight:900}

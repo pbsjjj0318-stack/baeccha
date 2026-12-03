@@ -38,6 +38,26 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='🔎 전체 조회').click()
     page.wait_for_timeout(1500)
     shot(page, '1_before_click.png')
+
+    # 전체 조회 배차표: 순번·차량 번호(.rowveh) 글씨 크기와 줄바꿈 확인
+    page.evaluate("document.querySelector('#listHead').scrollIntoView({block:'start'})")
+    page.wait_for_timeout(500)
+    shot(page, '1b_rows.png')
+    info = page.evaluate('''() => {
+      const rows = Array.from(document.querySelectorAll('#rows .row'));
+      const veh = document.querySelector('#rows .rowveh');
+      const heights = rows.map(r => Math.round(r.querySelector('.rowline').getBoundingClientRect().height));
+      return {
+        rows: rows.length,
+        fs: veh ? getComputedStyle(veh).fontSize : null,
+        color: veh ? getComputedStyle(veh).color : null,
+        weight: veh ? getComputedStyle(veh).fontWeight : null,
+        text: veh ? veh.textContent : null,
+        lineHeights: heights,
+        twoLineRows: heights.filter(h => h > 40).length,
+      };
+    }''')
+    print('ROWS', info)
     cell = page.locator('.cald[data-date="%s"]' % DAY)
     if cell.count() == 0:
         page.locator('.calnav').first.click()
