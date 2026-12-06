@@ -554,3 +554,17 @@ body.popopen{overflow:hidden}
 .exportbtn{border:0;background:#eaf1ff;color:var(--blue);border-radius:11px;padding:9px 14px;font-size:13.5px;font-weight:800}
 .exportmsg{font-size:12.5px;font-weight:800;color:#0f766e}
 .exportbox{width:100%;margin-top:9px;min-height:110px;border:1px solid var(--line);border-radius:11px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#3b4757;background:#fff;resize:vertical}
+
+/* ===== 관리 · 개인일정 — 구글 캘린더 연결 ===== */
+.gcarcard .gcarmsg{margin:0 0 8px;font-size:13.5px;font-weight:700;color:#3b4757;line-height:1.5;word-break:keep-all}
+.gcarcard .gcarmsg b{font-weight:900}
+.gcarcard .gcarmsg.ok{color:#0f766e}
+.gcarcard .gcarsub{margin:6px 0 0;font-size:12.5px;font-weight:700;color:#6b7688;line-height:1.45;word-break:keep-all}
+.gcalbtn{display:block;width:100%;margin:2px 0 0;padding:12px 14px;font-size:14px}
+.gcarerr{margin:8px 0 0;padding:9px 11px;border-radius:11px;background:#fff5f5;border:1px solid #f3c6c6;color:#b91c1c;font-size:13px;font-weight:800;line-height:1.45;word-break:keep-all}
+.gcallink{display:inline-block;margin:8px 0 0;font-size:13px;font-weight:900;color:#1d4ed8;text-decoration:none;border:1px solid var(--blue-line);background:#eaf1ff;border-radius:10px;padding:8px 12px}
+.pevtop{display:flex;align-items:center;gap:6px}
+.pevtop b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pevtag{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#6b7688;background:#eef1f6;border-radius:999px;padding:2px 7px;letter-spacing:0}
+.pevtag.gc{color:#174ea6;background:#e8f0fe}
+.pevtime{margin-top:3px;font-size:12.5px;font-weight:900;color:#1d4ed8}

@@ -1536,7 +1536,7 @@
           '<span class="adtocmain"><b>' + m.name + '</b><small>' + m.sub + '</small></span>' +
           '<span class="adtocarrow" aria-hidden="true">›</span></button>';
       }).join('') + '</div>' +
-      '<p class="adtocnote">고친 배차·식단과 개인일정은 이 기기에만 저장되고, 다른 기사님 폰에는 보이지 않습니다.</p>';
+      '<p class="adtocnote">고친 배차·식단은 이 기기에만 저장되고 다른 기사님 폰에는 보이지 않습니다. 개인일정은 구글 캘린더와 연결해 함께 쓸 수 있습니다.</p>';
   }
 
   /* ---- 목차 1) 월배차 ---- */
@@ -2089,9 +2089,521 @@
     render();
   }
 
-  /* ---- 목차 4) 개인일정 — 이 기기에만 저장되고 일반 화면에는 나오지 않는다 ---- */
+  /* ---- 목차 4) 개인일정 — 이 기기에 저장하고, 연결하면 구글 캘린더와 양방향으로 주고받는다 ---- */
   var PEV_KEY = 'dj_personal_events_v1';   // { 'YYYY-MM-DD': [{id,title,memo}] }
 
+  /* 구글 캘린더 연동 — 가족 앱과 같은 파이어베이스 프로젝트를 쓴다.
+     일반 탭에서는 아무것도 뜨지 않고, 관리 → 개인일정에서만 이 코드가 돈다. */
+  var GCAL_EMAIL = 'pbsjjj0318@gmail.com';
+  var GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+  var GCAL_FB_VERSION = '10.12.2';
+  var GCAL_FB = {
+    apiKey: 'AIzaSyDRZSA1Jx5XVyE_ZYJs5ZO0y9qyrR3c-XY',
+    authDomain: 'famaily-app.firebaseapp.com',
+    projectId: 'famaily-app',
+    storageBucket: 'famaily-app.firebasestorage.app',
+    messagingSenderId: '384872248553',
+    appId: '1:384872248553:web:49c1f1756177968f53ac78'
+  };
+  var GCAL_BASE = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  var GCAL_SETUP_URL = 'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com?project=famaily-app';
+  var GCAL_TOKEN_KEY = 'dj_gcal_token_v1';   // sessionStorage — 창을 닫으면 사라진다
+  var GCAL_EXP_KEY = 'dj_gcal_exp_v1';
+  var GCAL_MAIL_KEY = 'dj_gcal_mail_v1';
+
+  var gcal = {
+    status: 'idle',      // idle | connecting | loading | ready | error
+    token: '',
+    email: '',
+    error: '',
+    setup: false,        // Calendar API 사용 설정 안내가 필요한 상태
+    expired: false,      // 연결 시간이 지나 다시 연결이 필요한 상태
+    pending: false,      // 저장·수정·삭제가 진행 중
+    fbPromise: null,
+    fb: null,
+    fbFailed: false,
+    byDate: {},          // 'YYYY-MM-DD' -> [item]
+    byId: {},
+    range: null,
+    loadKey: '',
+    loadingPromise: null,
+    syncedAt: '',
+    count: 0
+  };
+
+  function gcalIds() { return ['dj_gcal_token_v1', 'dj_gcal_exp_v1', 'dj_gcal_mail_v1']; }
+
+  function gcalTokenClear() {
+    ssSet(GCAL_TOKEN_KEY, null); ssSet(GCAL_EXP_KEY, null); ssSet(GCAL_MAIL_KEY, null);
+    gcal.token = ''; gcal.email = '';
+  }
+  function gcalTokenSet(token, email) {
+    gcal.token = token;
+    gcal.email = email || GCAL_EMAIL;
+    gcal.expired = false;
+    ssSet(GCAL_TOKEN_KEY, token);
+    ssSet(GCAL_MAIL_KEY, gcal.email);
+    ssSet(GCAL_EXP_KEY, String(nowMs() + 50 * 60 * 1000));   // 구글 토큰은 1시간 — 여유를 두고 50분
+  }
+  function gcalTokenGet() {
+    var t = ssGet(GCAL_TOKEN_KEY) || '';
+    if (!t) return '';
+    var exp = parseInt(ssGet(GCAL_EXP_KEY) || '0', 10) || 0;
+    if (exp && nowMs() > exp) { gcalTokenClear(); gcal.expired = true; return ''; }
+    return t;
+  }
+  function gcalRestore() {
+    if (gcal.token) return;
+    var t = gcalTokenGet();
+    if (t) { gcal.token = t; gcal.email = ssGet(GCAL_MAIL_KEY) || GCAL_EMAIL; }
+  }
+
+  /* ---------------- 구글 캘린더: 파이어베이스 로그인 ---------------- */
+  function gcalFbInit(force) {
+    if (gcal.fbPromise) return gcal.fbPromise;
+    if (gcal.fbFailed && !force) return Promise.reject({ code: 'fb-load' });
+    gcal.fbPromise = Promise.all([
+      import('https://www.gstatic.com/firebasejs/' + GCAL_FB_VERSION + '/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/' + GCAL_FB_VERSION + '/firebase-auth.js')
+    ]).then(function (mods) {
+      var appMod = mods[0], authMod = mods[1];
+      var app;
+      try { app = appMod.initializeApp(GCAL_FB, 'baeccha-gcal'); }
+      catch (e) { app = appMod.getApp('baeccha-gcal'); }
+      var auth = authMod.getAuth(app);
+      gcal.fb = { appMod: appMod, authMod: authMod, app: app, auth: auth };
+      gcal.fbFailed = false;
+      /* 리디렉션 로그인으로 돌아온 경우 결과를 여기서 받는다 */
+      return authMod.getRedirectResult(auth).catch(function () { return null; }).then(function (res) {
+        if (res && res.user) {
+          gcal.status = 'loading';
+          gcalRangeRender();
+          gcalAcceptResult(res).catch(function (err) {
+            gcal.status = 'idle';
+            gcal.error = gcalErrText(err);
+            gcal.setup = gcalIsSetup(err);
+            gcalRangeRender();
+          });
+        }
+        return gcal.fb;
+      });
+    }).catch(function (err) {
+      gcal.fbPromise = null;
+      gcal.fbFailed = true;
+      var e = new Error('fb-load'); e.code = 'fb-load'; e.orig = err;
+      throw e;
+    });
+    return gcal.fbPromise;
+  }
+
+  function gcalAcceptResult(result) {
+    if (!result || !result.user) {
+      var e0 = new Error('no-result'); e0.code = 'no-result'; throw e0;
+    }
+    var email = String(result.user.email || '').toLowerCase();
+    var cred = null;
+    try { cred = gcal.fb.authMod.GoogleAuthProvider.credentialFromResult(result); } catch (err) {}
+    var tr = result._tokenResponse || {};
+    var token = (cred && cred.accessToken) || tr.oauthAccessToken || '';
+    if (email !== GCAL_EMAIL) {
+      return gcal.fb.authMod.signOut(gcal.fb.auth).then(function () {
+        gcalTokenClear();
+        var e = new Error('wrong-account'); e.code = 'wrong-account'; e.email = email;
+        throw e;
+      });
+    }
+    if (!token) {
+      var e2 = new Error('no-token'); e2.code = 'no-token'; throw e2;
+    }
+    gcalTokenSet(token, email);
+    gcal.error = ''; gcal.setup = false;
+    gcal.status = 'loading';
+    var r = gcalWantRange();
+    gcal.loadKey = '';
+    return gcalLoad(r);
+  }
+
+  function gcalConnect() {
+    if (gcal.status === 'connecting') return;
+    gcal.status = 'connecting';
+    gcal.error = ''; gcal.setup = false; gcal.expired = false;
+    gcalRangeRender();
+    gcalFbInit(true).then(function (fb) {
+      var provider = new fb.authMod.GoogleAuthProvider();
+      provider.addScope(GCAL_SCOPE);
+      /* 팝업이 가장 확실한 길 — 막히면 리디렉션으로 넘어간다 */
+      return fb.authMod.signInWithPopup(fb.auth, provider).then(function (result) {
+        return gcalAcceptResult(result);
+      }).catch(function (err) {
+        var code = err && err.code;
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' ||
+            code === 'auth/cancelled-popup-request') {
+          return fb.authMod.signInWithRedirect(fb.auth, provider);
+        }
+        throw err;
+      });
+    }).then(function () {
+      if (gcal.status === 'connecting') gcal.status = gcal.token ? 'loading' : 'idle';
+      if (gcal.status === 'loading') gcalEnsureFor(true);
+      gcalRangeRender();
+    }).catch(function (err) {
+      gcal.status = 'idle';
+      gcal.error = gcalErrText(err);
+      gcal.setup = gcalIsSetup(err);
+      gcalRangeRender();
+    });
+  }
+
+  function gcalDisconnect() {
+    var fb = gcal.fb;
+    gcalTokenClear();
+    gcal.byDate = {}; gcal.byId = {}; gcal.count = 0;
+    gcal.range = null; gcal.loadKey = ''; gcal.loadingPromise = null;
+    gcal.status = 'idle'; gcal.error = ''; gcal.setup = false; gcal.expired = false;
+    gcal.syncedAt = ''; gcal.pending = false;
+    S.admin.msg = '구글 캘린더 연결을 끊었습니다. 일정은 구글 캘린더에 그대로 남아 있어요.';
+    gcalRangeRender();
+    if (fb) { try { fb.authMod.signOut(fb.auth); } catch (e) {} }
+  }
+
+  /* ---------------- 구글 캘린더: API ---------------- */
+  function gcalApi(qs, opts) {
+    opts = opts || {};
+    var headers = { 'Authorization': 'Bearer ' + gcal.token };
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    var init = {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    };
+    return new Promise(function (resolve, reject) {
+      var req;
+      try { req = fetch(GCAL_BASE + (qs || ''), init); }
+      catch (e0) { var eN = new Error('network'); eN.code = 'network'; reject(eN); return; }
+      resolve(req);
+    }).then(function (res) {
+      if (res.status === 401) {
+        gcalTokenClear(); gcal.expired = true; gcal.status = 'idle';
+        var e = new Error('expired'); e.code = 'expired'; throw e;
+      }
+      return res.text().then(function (txt) {
+        var data = null;
+        if (txt) { try { data = JSON.parse(txt); } catch (err) { data = null; } }
+        if (!res.ok) {
+          var e2 = new Error('api'); e2.status = res.status; e2.data = data; e2.text = txt; throw e2;
+        }
+        return data;
+      });
+    }, function () {
+      var e3 = new Error('network'); e3.code = 'network'; throw e3;
+    });
+  }
+
+  function gcalIsSetup(err) {
+    if (!err || err.status !== 403) return false;
+    var s = '';
+    try { s = JSON.stringify(err.data || {}) + ' ' + (err.text || ''); } catch (e) {}
+    return /accessNotConfigured|has not been used in project|SERVICE_DISABLED|calendar-json\.googleapis\.com/i.test(s);
+  }
+
+  function gcalErrText(err) {
+    if (!err) return '알 수 없는 문제가 생겼습니다. 다시 해 주세요.';
+    if (err.code === 'expired') return '구글 캘린더 연결 시간이 지났어요. 아래 버튼을 눌러 다시 연결해 주세요.';
+    if (err.code === 'wrong-account') return '병수 님 계정(' + GCAL_EMAIL + ')으로 로그인해 주세요.' + (err.email ? ' (지금 고른 계정: ' + err.email + ')' : '');
+    if (err.code === 'no-token') return '구글에서 권한을 받지 못했어요. 다시 연결해 주세요.';
+    if (err.code === 'no-result') return '구글 로그인 결과를 받지 못했어요. 다시 연결해 주세요.';
+    if (err.code === 'fb-load') return '구글 연결 준비를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 연결해 주세요.';
+    if (err.code === 'network') return '인터넷에 연결되지 않았어요. 연결을 확인한 뒤 다시 해 주세요.';
+    if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return '연결을 취소했습니다.';
+    if (err.code === 'auth/popup-blocked') return '로그인 창이 막혔어요. 다시 눌러 주세요.';
+    if (err.code === 'auth/unauthorized-domain') return '이 주소에서는 구글 로그인이 막혀 있어요. 파이어베이스에 승인된 도메인(pbsjjj0318-stack.github.io)을 추가해 주세요.';
+    if (err.code === 'auth/operation-not-allowed') return '파이어베이스에서 Google 로그인이 꺼져 있어요. 콘솔에서 켜 주세요.';
+    if (err.code === 'auth/network-request-failed') return '구글 로그인 창에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
+    if (gcalIsSetup(err)) return 'Google Cloud에서 Calendar API 사용 설정이 필요해요.';
+    if (err.status === 403) return '구글 캘린더에 접근할 권한이 없어요. 다시 연결해 주세요.';
+    if (err.status === 404) return '구글 캘린더에서 그 일정을 찾지 못했어요. 새로고침해 주세요.';
+    if (err.status === 429) return '구글 요청이 잠시 몰렸어요. 1분쯤 뒤 다시 해 주세요.';
+    if (err.status >= 500) return '구글 캘린더가 잠시 응답하지 않아요. 조금 뒤 다시 해 주세요.';
+    return '구글 캘린더와 주고받지 못했어요. 다시 해 주세요.';
+  }
+
+  function gcalFail(err) {
+    gcal.pending = false;
+    if (err && err.code === 'expired') { gcal.status = 'idle'; gcal.expired = true; }
+    else gcal.status = gcal.token ? 'error' : 'idle';
+    gcal.error = gcalErrText(err);
+    gcal.setup = gcalIsSetup(err);
+    S.admin.msg = '';
+    gcalRangeRender();
+  }
+
+  /* 화면(관리 → 개인일정)이 지금 보이고 있을 때만 다시 그린다 */
+  function gcalRangeRender() {
+    if (S.tab !== 'admin' || S.admin.sub !== 'personal' || !adminAuthed()) return;
+    renderAdminPersonal();
+  }
+
+  function gcalClock() {
+    try {
+      return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    } catch (e) {
+      var d = new Date();
+      return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
+  }
+  function kstDateOf(iso) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date(iso));
+    } catch (e) { return String(iso).slice(0, 10); }
+  }
+  function shiftIsoDate(iso, delta) {
+    var s = String(iso || '');
+    if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+    return addDays(s.slice(0, 10), delta) + s.slice(10);
+  }
+
+  /* 일정이 걸친 날짜들 (여러 날 일정은 그 사이 날에도 점이 찍힌다) */
+  function gcalDatesOf(ev) {
+    var s = ev.start || {}, e = ev.end || {};
+    var out = [], i, n;
+    if (s.date) {
+      var d0 = s.date, d1 = e.date || addDays(d0, 1);
+      n = Math.round((pdate(d1) - pdate(d0)) / 86400000);
+      if (!(n > 0)) n = 1;
+      if (n > 31) n = 31;
+      for (i = 0; i < n; i++) out.push(addDays(d0, i));
+    } else if (s.dateTime) {
+      out.push(kstDateOf(s.dateTime));
+    }
+    return out;
+  }
+  function gcalTimeLabel(ev) {
+    if (!ev || !ev.start || !ev.start.dateTime) return '';
+    var m = /T(\d{2}):(\d{2})/.exec(String(ev.start.dateTime));
+    if (!m) return '';
+    var hh = parseInt(m[1], 10), mm = m[2];
+    var ap = hh < 12 ? '오전' : '오후';
+    var h12 = hh % 12; if (!h12) h12 = 12;
+    return ap + ' ' + h12 + ':' + mm;
+  }
+  function gcalTimeSort(ev) {
+    if (!ev || !ev.start || !ev.start.dateTime) return -1;
+    var m = /T(\d{2}):(\d{2})/.exec(String(ev.start.dateTime));
+    if (!m) return -1;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+
+  function gcalAddEvent(ev) {
+    if (!ev || !ev.id || ev.status === 'cancelled') return;
+    var dates = gcalDatesOf(ev);
+    var id = 'g:' + ev.id;
+    if (gcal.byId[id]) gcalDropEvent(id);
+    if (!dates.length) return;
+    var item = {
+      id: id, gcal: true, raw: ev,
+      title: ev.summary || '(제목 없음)',
+      memo: ev.description || '',
+      date: dates[0],
+      time: gcalTimeLabel(ev),
+      timeSort: gcalTimeSort(ev)
+    };
+    gcal.byId[id] = item;
+    dates.forEach(function (ds) { (gcal.byDate[ds] = gcal.byDate[ds] || []).push(item); });
+    gcal.count += 1;
+  }
+  function gcalDropEvent(id) {
+    if (!gcal.byId[id]) return;
+    Object.keys(gcal.byDate).forEach(function (ds) {
+      gcal.byDate[ds] = gcal.byDate[ds].filter(function (x) { return x.id !== id; });
+      if (!gcal.byDate[ds].length) delete gcal.byDate[ds];
+    });
+    delete gcal.byId[id];
+    gcal.count = Math.max(0, gcal.count - 1);
+  }
+  function gcalById(id) { return gcal.byId[id] || null; }
+
+  /* 지금 화면에 필요한 범위 — 보고 있는 달 + 오늘부터 120일 뒤까지 */
+  function gcalWantRange() {
+    var st = S.admin.pev || {};
+    var today = kstToday();
+    var month = st.month || today.slice(0, 7);
+    var y = parseInt(month.slice(0, 4), 10), mo = parseInt(month.slice(5, 7), 10);
+    var mStart = month + '-01';
+    var mEnd = isoOf(new Date(Date.UTC(y, mo, 0)));
+    var min = mStart < today ? mStart : today;
+    var max = addDays(today, 120);
+    if (mEnd > max) max = mEnd;
+    return { min: min, max: max };
+  }
+
+  function gcalLoad(range) {
+    if (!gcal.token) return Promise.resolve();
+    range = range || gcalWantRange();
+    var key = range.min + '~' + range.max;
+    if (gcal.loadKey === key && gcal.status === 'loading' && gcal.loadingPromise) return gcal.loadingPromise;
+    gcal.status = 'loading';
+    gcal.error = ''; gcal.setup = false;
+    gcal.loadKey = key;
+    gcalRangeRender();
+
+    var items = [], pageToken = '', pages = 0;
+    function page() {
+      var qs = '?timeMin=' + encodeURIComponent(addDays(range.min, -1) + 'T00:00:00+09:00') +
+        '&timeMax=' + encodeURIComponent(addDays(range.max, 2) + 'T00:00:00+09:00') +
+        '&singleEvents=true&orderBy=startTime&maxResults=250' +
+        (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      return gcalApi(qs, { method: 'GET' }).then(function (data) {
+        items = items.concat((data && data.items) || []);
+        pages += 1;
+        pageToken = (data && data.nextPageToken) || '';
+        if (pageToken && pages < 5) return page();
+        return items;
+      });
+    }
+    gcal.loadingPromise = page().then(function (list) {
+      gcal.loadingPromise = null;
+      gcal.byDate = {}; gcal.byId = {}; gcal.count = 0;
+      list.forEach(gcalAddEvent);
+      gcal.range = range;
+      gcal.status = 'ready';
+      gcal.syncedAt = gcalClock();
+      gcalRangeRender();
+      return list;
+    }).catch(function (err) {
+      gcal.loadingPromise = null;
+      gcalFail(err);
+    });
+    return gcal.loadingPromise;
+  }
+
+  function gcalEnsureFor(force) {
+    if (!gcal.token) return;
+    if (gcal.status === 'connecting' || gcal.status === 'loading') return;
+    if (gcal.status === 'error' && !force) return;
+    var r = gcalWantRange();
+    if (!force && gcal.range && gcal.range.min <= r.min && gcal.range.max >= r.max) return;
+    gcalLoad(r);
+  }
+
+  function gcalRefresh() {
+    if (!gcal.token) return;
+    gcal.error = ''; gcal.setup = false;
+    S.admin.msg = '';
+    gcal.loadKey = '';
+    gcalLoad(gcalWantRange());
+  }
+
+  /* ---------------- 구글 캘린더: 일정 적기·고치기·지우기 ---------------- */
+  function gcalCreate(date, title, memo) {
+    if (gcal.pending) return;
+    gcal.pending = true;
+    S.admin.msg = '구글 캘린더에 적는 중…';
+    gcalRangeRender();
+    gcalApi('', { method: 'POST', body: {
+      summary: title,
+      description: memo || '',
+      start: { date: date },
+      end: { date: addDays(date, 1) }
+    } }).then(function (data) {
+      gcal.pending = false;
+      var st = S.admin.pev;
+      if (data && data.id) gcalAddEvent(data);
+      if (st) {
+        st.editId = null; st.editDate = null; st.delId = null;
+        st.date = date; st.month = date.slice(0, 7); st.draft = { date: date };
+      }
+      S.admin.msg = mLabel(date) + ' (' + wdOf(date) + ') 일정을 구글 캘린더에 추가했습니다.';
+      gcalRangeRender();
+      gcal.loadKey = '';
+      gcalLoad(gcalWantRange());
+    }).catch(gcalFail);
+  }
+
+  function gcalEditBody(raw, date, title, memo) {
+    raw = raw || {};
+    var s = raw.start || {}, e = raw.end || {};
+    var body = { summary: title, description: memo || '' };
+    if (s.date) {
+      var days = 1;
+      if (e.date) {
+        days = Math.round((pdate(e.date) - pdate(s.date)) / 86400000);
+        if (!(days > 0)) days = 1;
+      }
+      body.start = { date: date };
+      body.end = { date: addDays(date, days) };
+    } else if (s.dateTime) {
+      var delta = Math.round((pdate(date) - pdate(String(s.dateTime).slice(0, 10))) / 86400000);
+      body.start = { dateTime: shiftIsoDate(s.dateTime, delta) };
+      body.end = { dateTime: shiftIsoDate(e.dateTime || s.dateTime, delta) };
+      if (s.timeZone) body.start.timeZone = s.timeZone;
+      if (e.timeZone) body.end.timeZone = e.timeZone;
+    } else {
+      body.start = { date: date };
+      body.end = { date: addDays(date, 1) };
+    }
+    return body;
+  }
+
+  function gcalSaveEdit(item, date, title, memo) {
+    if (gcal.pending) return;
+    gcal.pending = true;
+    S.admin.msg = '구글 캘린더에 고치는 중…';
+    gcalRangeRender();
+    var body = gcalEditBody(item.raw, date, title, memo);
+    gcalApi('/' + encodeURIComponent(item.raw.id), { method: 'PATCH', body: body }).then(function (data) {
+      gcal.pending = false;
+      var st = S.admin.pev;
+      gcalDropEvent(item.id);
+      if (data && data.id) gcalAddEvent(data);
+      if (st) {
+        st.editId = null; st.editDate = null; st.delId = null;
+        st.date = date; st.month = date.slice(0, 7); st.draft = { date: date };
+      }
+      S.admin.msg = '구글 캘린더 일정을 고쳤습니다.';
+      gcalRangeRender();
+      gcal.loadKey = '';
+      gcalLoad(gcalWantRange());
+    }).catch(gcalFail);
+  }
+
+  function gcalDelete(item) {
+    if (gcal.pending) return;
+    gcal.pending = true;
+    S.admin.msg = '구글 캘린더에서 지우는 중…';
+    gcalRangeRender();
+    gcalApi('/' + encodeURIComponent(item.raw.id), { method: 'DELETE' }).then(function () {
+      gcal.pending = false;
+      var st = S.admin.pev;
+      gcalDropEvent(item.id);
+      if (st) {
+        st.delId = null;
+        if (st.editId === item.id) { st.editId = null; st.editDate = null; st.draft = {}; }
+      }
+      S.admin.msg = '구글 캘린더 일정을 지웠습니다.';
+      gcalRangeRender();
+      gcal.loadKey = '';
+      gcalLoad(gcalWantRange());
+    }).catch(function (err) {
+      if (err && err.status === 404) {
+        gcal.pending = false;
+        var st2 = S.admin.pev;
+        gcalDropEvent(item.id);
+        if (st2) {
+          st2.delId = null;
+          if (st2.editId === item.id) { st2.editId = null; st2.editDate = null; st2.draft = {}; }
+        }
+        S.admin.msg = '구글 캘린더에 이미 없던 일정이에요. 목록에서 지웠습니다.';
+        gcalRangeRender();
+        return;
+      }
+      gcalFail(err);
+    });
+  }
+
+  /* ---------------- 개인일정 화면 ---------------- */
   function pevAll() {
     var o = storeJson(PEV_KEY, {});
     return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
@@ -2109,6 +2621,66 @@
     st.month = y + '-' + ('0' + mo).slice(-2);
   }
 
+  /* 이 기기 일정 + 구글 캘린더 일정을 한 장으로 합친다 */
+  function pevDisplayMap() {
+    var local = pevAll();
+    var out = {};
+    Object.keys(local).forEach(function (ds) {
+      out[ds] = pevList(local, ds).map(function (e) {
+        return { id: e.id, title: e.title, memo: e.memo, local: true, time: '', timeSort: -1 };
+      });
+    });
+    if (gcal.token) {
+      Object.keys(gcal.byDate).forEach(function (ds) {
+        out[ds] = (out[ds] || []).concat(gcal.byDate[ds]);
+      });
+    }
+    Object.keys(out).forEach(function (ds) {
+      out[ds].sort(function (a, b) {
+        if (a.timeSort !== b.timeSort) return a.timeSort - b.timeSort;
+        return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
+      });
+    });
+    return out;
+  }
+
+  function gcalCardHtml() {
+    var on = !!gcal.token;
+    var h = '<div class="adcard gcarcard">' +
+      '<div class="adcardhead"><b>📅 구글 캘린더</b><span class="adsub">' +
+        (on ? esc(gcal.email || GCAL_EMAIL) : '이 기기 저장') + '</span></div>';
+
+    if (gcal.status === 'connecting') {
+      h += '<p class="gcarmsg">구글 로그인 창을 여는 중이에요. 병수 님 계정(' + esc(GCAL_EMAIL) + ')을 골라 주세요.</p>';
+    } else if (on) {
+      h += '<p class="gcarmsg ok">✅ 연결됐어요. 여기서 적거나 고친 일정이 구글 캘린더에 바로 저장됩니다.</p>';
+      if (gcal.status === 'loading') h += '<p class="gcarsub">일정을 불러오는 중…</p>';
+      else if (gcal.status === 'error') h += '<p class="gcarsub">' +
+        (gcal.syncedAt ? gcal.syncedAt + '에 받은 일정을 보여 주고 있어요.' : '일정을 불러오지 못했어요. 아래 안내를 확인해 주세요.') + '</p>';
+      else h += '<p class="gcarsub">' + (gcal.syncedAt ? gcal.syncedAt + ' 기준 · ' : '') +
+        (gcal.count ? '불러온 일정 ' + gcal.count + '건' : '불러온 일정 없음') + '</p>';
+      h += '<div class="adrowacts">' +
+        '<button type="button" class="adbtn" data-gcalrefresh="1">🔄 새로고침</button>' +
+        '<button type="button" class="adbtn danger" data-gcalout="1">연결 해제</button></div>';
+    } else {
+      h += '<p class="gcarmsg">지금은 <b>이 기기에만</b> 저장돼요. 연결하면 폰·PC 어디서든 같은 일정이 보이고 구글 캘린더 앱에도 나옵니다.</p>' +
+        '<button type="button" class="adbtn primary gcalbtn" data-gcalconnect="1">' +
+        (gcal.expired || gcal.error ? '🔄 구글 캘린더 다시 연결' : '🔗 구글 캘린더 연결') +
+        ' (' + esc(GCAL_EMAIL) + ')</button>' +
+        '<p class="gcarsub">처음 연결할 때 구글 화면에서 병수 님 계정을 고르고 <b>계속</b>·<b>허용</b>을 눌러 주세요.</p>';
+    }
+
+    if (gcal.error) {
+      h += '<p class="gcarerr">' + esc(gcal.error) + '</p>';
+      if (gcal.setup) {
+        h += '<a class="gcallink" href="' + esc(GCAL_SETUP_URL) + '" target="_blank" rel="noopener">' +
+          'Google Cloud에서 Calendar API 켜기 →</a>';
+      }
+    }
+    h += '</div>';
+    return h;
+  }
+
   function renderAdminPersonal() {
     var box = $('#adminPersonal');
     if (!box) return;
@@ -2118,11 +2690,20 @@
     if (!st.month) st.month = today.slice(0, 7);
     if (!st.date) st.date = today;
     var draft = st.draft || {};
-    var map = pevAll();
+
+    gcalRestore();
+    if (!gcal.fbFailed) { try { gcalFbInit(false).catch(function () {}); } catch (e) {} }
+    gcalEnsureFor(false);
+
+    var map = pevDisplayMap();
     var list = pevList(map, st.date);
 
     var editing = null;
     list.forEach(function (e) { if (st.editId && e.id === st.editId) editing = e; });
+    if (!editing && st.editId) {
+      /* 다른 날에 걸친 구글 일정을 고칠 때도 값을 채운다 */
+      editing = gcalById(st.editId);
+    }
     var dateVal = draft.date != null ? draft.date : (st.editId && st.editDate ? st.editDate : st.date);
     var titleVal = draft.title != null ? draft.title : (editing ? (editing.title || '') : '');
     var memoVal = draft.memo != null ? draft.memo : (editing ? (editing.memo || '') : '');
@@ -2146,8 +2727,12 @@
     /* 고른 날 일정 */
     var items = list.length ? list.map(function (e) {
       var del = st.delId === e.id;
+      var badge = e.gcal
+        ? '<span class="pevtag gc">구글</span>'
+        : (gcal.token ? '<span class="pevtag">기기</span>' : '');
       return '<div class="pevitem' + (st.editId === e.id ? ' editing' : '') + '">' +
-        '<div class="pevtop"><b>' + esc(e.title || '제목 없음') + '</b></div>' +
+        '<div class="pevtop"><b>' + esc(e.title || '제목 없음') + '</b>' + badge + '</div>' +
+        (e.time ? '<div class="pevtime">🕘 ' + esc(e.time) + '</div>' : '') +
         (e.memo ? '<div class="pevsub">' + esc(e.memo).replace(/\n/g, '<br>') + '</div>' : '') +
         (del
           ? '<div class="nitemacts"><span class="nask">정말 삭제할까요?</span>' +
@@ -2160,12 +2745,19 @@
     }).join('') : '<div class="emptybox pevempty">이 날은 적어 둔 일정이 없습니다.</div>';
 
     /* 예정된 일정 */
-    var up = [];
+    var up = [], seenUp = {};
     Object.keys(map).forEach(function (k) {
       if (String(k) < today) return;
-      pevList(map, k).forEach(function (e) { up.push({ d: String(k), e: e }); });
+      pevList(map, k).forEach(function (e) {
+        /* 여러 날에 걸친 구글 일정은 첫날에 한 번만 보여 준다 */
+        if (e.gcal) { if (seenUp[e.id]) return; seenUp[e.id] = 1; }
+        up.push({ d: String(k), e: e });
+      });
     });
-    up.sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); });
+    up.sort(function (a, b) {
+      if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+      return (a.e.timeSort || -1) - (b.e.timeSort || -1);
+    });
     var upHtml = up.length ? up.slice(0, 30).map(function (x) {
       var away = Math.round((pdate(x.d) - pdate(today)) / 86400000);
       var when = away === 0 ? '오늘' : (away === 1 ? '내일' : away + '일 뒤');
@@ -2175,11 +2767,16 @@
         '<span class="upwhen">' + when + '</span></button>';
     }).join('') : '<div class="emptybox pevempty">앞으로 적어 둔 일정이 없습니다.</div>';
 
+    var helpTxt = gcal.token
+      ? '구글 캘린더에 연결돼 있어서 여기서 적은 일정은 폰·PC의 구글 캘린더에도 나옵니다. <b>기기</b> 표시가 붙은 일정은 연결 전에 이 기기에만 적어 둔 것입니다.'
+      : '개인일정은 이 기기에만 저장되고 <b>내 배차</b>·<b>전체 조회</b> 같은 화면에는 나오지 않습니다.';
+
     box.innerHTML = adminMsgHtml() +
       '<div class="adtochead">📝 개인일정 <span class="adtocpriv">나만 보기</span></div>' +
+      gcalCardHtml() +
       '<div class="adcard">' +
-        '<div class="adcardhead"><b>' + (st.editId ? '일정 수정' : '일정 적기') + '</b>' +
-        (st.editId ? '<span class="adsub">수정 중</span>' : '') + '</div>' +
+        '<div class="adcardhead"><b>' + (st.editId ? (editing && editing.gcal ? '구글 일정 수정' : '일정 수정') : '일정 적기') + '</b>' +
+        (st.editId ? '<span class="adsub">수정 중</span>' : (gcal.token ? '<span class="adsub">구글 캘린더로 저장</span>' : '')) + '</div>' +
         '<label class="adin"><span>날짜</span><input id="pDate" type="date" value="' + esc(dateVal) + '"></label>' +
         '<label class="adin"><span>제목</span><input id="pTitle" type="text" value="' + esc(titleVal) + '" placeholder="예: 모임, 병원, 휴무" autocomplete="off"></label>' +
         '<label class="adin"><span>메모 (선택)</span><textarea id="pMemo" rows="2" placeholder="시간·장소 같은 것을 적어 두세요">' + esc(memoVal) + '</textarea></label>' +
@@ -2200,7 +2797,7 @@
       items +
       '<div class="adcard"><div class="adcardhead"><b>예정된 일정</b><span class="adsub">' + up.length + '건</span></div>' +
         upHtml + '</div>' +
-      '<p class="adhelp">개인일정은 이 기기에만 저장되고 <b>내 배차</b>·<b>전체 조회</b> 같은 화면에는 나오지 않습니다.</p>';
+      '<p class="adhelp">' + helpTxt + '</p>';
   }
 
   function pevSave() {
@@ -2212,6 +2809,16 @@
     var memo = ((me && me.value) || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setPanelMsg('날짜를 골라 주세요.'); return; }
     if (!title) { setPanelMsg('일정 제목을 적어 주세요.'); return; }
+    st.draft = { date: date, title: title, memo: memo };
+
+    var gEditing = (st.editId && String(st.editId).indexOf('g:') === 0) ? gcalById(st.editId) : null;
+
+    /* 연결돼 있으면 구글 일정은 구글로, 새로 적는 일정도 구글로 보낸다 */
+    if (gcal.token) {
+      if (gEditing) { gcalSaveEdit(gEditing, date, title, memo); return; }
+      if (!st.editId) { gcalCreate(date, title, memo); return; }
+    }
+
     var map = pevAll();
     if (st.editId && st.editDate) {
       var arr = pevList(map, st.editDate).filter(function (e) { return e.id !== st.editId; });
@@ -2232,6 +2839,10 @@
   function pevSaveAll(map) { storeJsonSet(PEV_KEY, map); }
 
   function pevDelete(date, id) {
+    if (String(id).indexOf('g:') === 0) {
+      var g = gcalById(id);
+      if (g) { gcalDelete(g); return; }
+    }
     var map = pevAll();
     var arr = pevList(map, date).filter(function (e) { return e.id !== id; });
     if (arr.length) map[date] = arr; else delete map[date];
@@ -2591,6 +3202,12 @@
     $('#adminPersonal').addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
+
+      /* 구글 캘린더 연결 카드 */
+      if (t.closest('[data-gcalconnect]')) { gcalConnect(); return; }
+      if (t.closest('[data-gcalrefresh]')) { gcalRefresh(); return; }
+      if (t.closest('[data-gcalout]')) { gcalDisconnect(); return; }
+
       var st = S.admin.pev;
       if (!st) return;
 
@@ -2630,8 +3247,10 @@
       }
       var ed = t.closest('[data-pedit]');
       if (ed) {
-        st.editId = ed.getAttribute('data-pedit');
-        st.editDate = st.date;
+        var eid = ed.getAttribute('data-pedit');
+        var git = gcalById(eid);
+        st.editId = eid;
+        st.editDate = git ? git.date : st.date;
         st.delId = null;
         st.draft = {};
         renderAdmin();
