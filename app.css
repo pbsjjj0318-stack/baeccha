@@ -472,30 +472,6 @@ body.popopen{overflow:hidden}
 .mwrap.big img{width:260%;max-width:none}
 .macts{margin-top:10px}
 
-/* ===== 관리 · 개인일정 ===== */
-.pcal{margin:14px 0 4px}
-.pevitem{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin:0 0 8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
-.pevitem.editing{border-color:var(--blue-line);box-shadow:0 0 0 3px rgba(29,78,216,.08)}
-.pevtop b{font-size:16px;font-weight:900;letter-spacing:-.3px;word-break:keep-all}
-.pevsub{margin-top:3px;color:#5b6577;font-size:14px;font-weight:600;line-height:1.5;word-break:keep-all}
-.pevempty{padding:20px 14px;font-size:13.5px}
-.upev{
-  display:flex;align-items:center;gap:9px;width:100%;text-align:left;
-  border:0;background:#fff;border-bottom:1px solid #f0f3f8;padding:11px 2px;
-}
-.upev:last-of-type{border-bottom:0}
-.update{flex:0 0 auto;font-size:13px;font-weight:900;color:var(--blue);font-variant-numeric:tabular-nums}
-.update i{font-style:normal;margin-left:3px;font-size:11.5px;font-weight:800;color:var(--muted)}
-.uptitle{flex:1 1 auto;min-width:0;font-size:15.5px;font-weight:800;color:#1c2b45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.upwhen{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#6b7688;background:#eef1f6;border-radius:999px;padding:3px 9px}
-
-/* 개인일정 달력은 교대 색 없이 오늘·고른 날·일정 있는 날만 */
-/* 일정이 거의 매일 있어도 고른 날이 한눈에 보이도록, 있는 날은 점만 찍고 바탕은 아주 옅게 둔다 */
-.pcal .cald{background:#f7f9fd}
-.pcal .cald.has{background:#f2f6ff;box-shadow:none;color:#3a4a6b;font-weight:800}
-.pcal .cald.has::after{background:var(--blue);opacity:.75}
-.pcal .cald.on{background:#dbe8ff;color:#1444a8;font-weight:900;box-shadow:inset 0 0 0 2px var(--blue),0 0 0 2px rgba(29,78,216,.16)}
-.pcal .cald.on::after{display:block;opacity:1}
 .adminmsg{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#eaf1ff;border:1px solid var(--blue-line);color:#1a3fb0;font-size:13.5px;font-weight:800;line-height:1.45}
 .adcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin:0 0 10px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .adcardhead{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px}
@@ -557,32 +533,6 @@ body.popopen{overflow:hidden}
 .exportbtn{border:0;background:#eaf1ff;color:var(--blue);border-radius:11px;padding:9px 14px;font-size:13.5px;font-weight:800}
 .exportmsg{font-size:12.5px;font-weight:800;color:#0f766e}
 .exportbox{width:100%;margin-top:9px;min-height:110px;border:1px solid var(--line);border-radius:11px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#3b4757;background:#fff;resize:vertical}
-
-/* ===== 관리 · 개인일정 — 구글 캘린더 일정 보기 전용 ===== */
-.pcalbanner{display:flex;flex-direction:column;gap:3px;background:#eef4ff;border:1px solid var(--blue-line);border-radius:14px;padding:9px 12px;margin:0 0 10px}
-.pcalbtop{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.pcalbtop b{font-size:13px;font-weight:900;color:#1e3a8a;letter-spacing:-.2px;word-break:keep-all}
-.pcalbcnt{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#2f56c8;background:#fff;border:1px solid var(--blue-line);border-radius:999px;padding:2px 8px;white-space:nowrap}
-.pcalbanner small{font-size:11.5px;font-weight:700;color:#5a6b83;line-height:1.45;word-break:keep-all}
-.pcalbanner.live{background:#eefaf4;border-color:#b9e6cf}
-.pcalbanner.live .pcalbtop b{color:#0f766e}
-.pcalbanner.live .pcalbcnt{color:#0f766e;border-color:#b9e6cf}
-.pcalbanner.live small{color:#3f6b5c}
-.pcalbanner.err{background:#fff5f5;border-color:#f3c6c6}
-.pcalbanner.err .pcalbtop b,.pcalbanner.err .pcalbcnt,.pcalbanner.err small{color:#b91c1c}
-.pcalbanner.err .pcalbcnt{border-color:#f3c6c6}
-.gcarcard .gcarmsg{margin:0 0 8px;font-size:13.5px;font-weight:700;color:#3b4757;line-height:1.5;word-break:keep-all}
-.gcarcard .gcarmsg b{font-weight:900}
-.gcarcard .gcarmsg.ok{color:#0f766e}
-.gcarcard .gcarsub{margin:6px 0 0;font-size:12.5px;font-weight:700;color:#6b7688;line-height:1.45;word-break:keep-all}
-.gcalbtn{display:block;width:100%;margin:2px 0 0;padding:12px 14px;font-size:14px}
-.gcarerr{margin:8px 0 0;padding:9px 11px;border-radius:11px;background:#fff5f5;border:1px solid #f3c6c6;color:#b91c1c;font-size:13px;font-weight:800;line-height:1.45;word-break:keep-all}
-.gcallink{display:inline-block;margin:8px 0 0;font-size:13px;font-weight:900;color:#1d4ed8;text-decoration:none;border:1px solid var(--blue-line);background:#eaf1ff;border-radius:10px;padding:8px 12px}
-.pevtop{display:flex;align-items:center;gap:6px}
-.pevtop b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.pevtag{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#6b7688;background:#eef1f6;border-radius:999px;padding:2px 7px;letter-spacing:0}
-.pevtag.gc{color:#174ea6;background:#e8f0fe}
-.pevtime{margin-top:3px;font-size:12.5px;font-weight:900;color:#1d4ed8}
 
 /* ===== 월배차 계산기 (휴무·오전/오후 일수) ===== */
 .mcalc-head{margin-top:20px}
@@ -745,13 +695,6 @@ body.popopen{overflow:hidden}
 #viewAdmin .nstate{font-size:12.5px}
 #viewAdmin .nask{font-size:14px}
 #viewAdmin .nitemacts{margin-top:9px}
-#viewAdmin .pevtop b{font-size:17.5px}
-#viewAdmin .pevsub{font-size:15px}
-#viewAdmin .pevtime{font-size:14px}
-#viewAdmin .upev{padding:13px 2px}
-#viewAdmin .uptitle{font-size:16.5px}
-#viewAdmin .upwhen{font-size:12.5px}
-#viewAdmin .update{font-size:14px}
 #viewAdmin .moffline{font-size:16px}
 #viewAdmin .moffline b{font-size:17.5px}
 #viewAdmin .mstartseg button{font-size:15px;padding:11px 4px}
@@ -767,11 +710,6 @@ body.popopen{overflow:hidden}
 #viewAdmin .mcalc-cal .calmonth{font-size:16px}
 #viewAdmin .mcallegend{font-size:12px}
 #viewAdmin .mcalcbox{padding:15px 15px 12px}
-#viewAdmin .pcalbanner{padding:11px 14px}
-#viewAdmin .pcalbtop b{font-size:14.5px}
-#viewAdmin .pcalbanner small{font-size:12.5px}
-#viewAdmin .gcarcard .gcarmsg{font-size:14.5px}
-#viewAdmin .gcalbtn{font-size:15.5px;padding:13px 14px}
 #viewAdmin .cald{font-size:15px;height:40px}
 #viewAdmin .calmonth{font-size:17px}
 #viewAdmin .calfoot{font-size:12.5px}
@@ -781,9 +719,48 @@ body.popopen{overflow:hidden}
 #viewAdmin .mzoom{font-size:14px;padding:9px 14px}
 #viewAdmin .mtitle{font-size:17px}
 #viewAdmin .mbadge{font-size:11.5px}
-#viewAdmin .pevempty{font-size:14.5px}
 #viewAdmin .exportbox{font-size:13px}
 #viewAdmin .mcalnote.mbasis{margin:0 1px 10px;padding:9px 11px;background:#f7faff;border:1px solid #e2ebfa;border-radius:12px;color:#3b4a66}
+/* ===== 관리 · 배차 및 식단표 수정 전환 탭 (2026-12-07) ===== */
+.edittabs{display:flex;gap:8px;background:#e3e9f3;border-radius:16px;padding:5px;margin:0 2px 16px}
+.edittabs .edittab{flex:1 1 0;appearance:none;-webkit-appearance:none;border:0;background:transparent;color:#46536b;font:inherit;font-weight:900;font-size:16px;letter-spacing:-.3px;padding:12px 6px;border-radius:12px;cursor:pointer;line-height:1.2;word-break:keep-all}
+.edittabs .edittab.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(16,24,40,.14)}
+#viewAdmin .edittabs .edittab{font-size:18px;padding:14px 6px}
+
+/* ===== 관리 · 노선별 운행시간표 (2026-12-07) ===== */
+.rtroutes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:2px 1px 4px}
+.rtroutes .chip{padding:12px 2px;font-size:16px;text-align:center;border-radius:12px}
+.rtdaytypes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:2px 1px 4px}
+.rtdaytypes .chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;font-size:14.5px;line-height:1.2;border-radius:12px;white-space:normal;word-break:keep-all;text-align:center}
+.rtdaytypes .chip i{font-style:normal;font-size:11.5px;font-weight:800;opacity:.7;font-variant-numeric:tabular-nums}
+.rtdaytypes .chip.on i{opacity:.9}
+.rtdatecard{margin:0 0 12px}
+.rtlegend{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 2px 8px}
+.rtlg{font-size:11.5px;font-weight:900;border-radius:999px;padding:3px 9px;letter-spacing:0}
+.rtlg.am{color:#0f766e;background:#eefaf4;border:1px solid #b9e6cf}
+.rtlg.pm{color:#1444a8;background:#eef4ff;border:1px solid #cfdcff}
+.rtlgnote{font-size:11.5px;font-weight:700;color:var(--muted);word-break:keep-all}
+.rtwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.rttable{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-variant-numeric:tabular-nums}
+.rttable th,.rttable td{padding:9px 5px;font-size:14.5px;font-weight:800;color:#1c2b45;text-align:center;white-space:nowrap;border-bottom:1px solid #eef1f6}
+.rttable thead th{background:#f4f7fc;font-size:13px;font-weight:900;color:#46536b;border-bottom:1px solid var(--line)}
+.rttable .rtno{position:sticky;left:0;z-index:2;width:38px;min-width:38px;background:#f4f7fc;color:#1c2b45;font-weight:900}
+.rttable .rtveh{position:sticky;left:38px;z-index:2;width:56px;min-width:56px;background:#f4f7fc;color:#1c2b45;font-weight:900;border-right:1px solid var(--line)}
+.rttable tbody .rtno,.rttable tbody .rtveh{background:#fff}
+.rttable tbody tr:nth-child(even) .rtno,.rttable tbody tr:nth-child(even) .rtveh{background:#fafcff}
+.rttable .rtam{background:#fbfefc}
+.rttable .rtpm{background:#f8fbff}
+.rttable tbody tr:nth-child(even) .rtam{background:#f5fcf8}
+.rttable tbody tr:nth-child(even) .rtpm{background:#f2f7ff}
+.rttable .rtpfirst{border-left:3px solid #b9c8e4}
+.rttable .rtblank{color:#c3cbd8}
+.rttable tbody tr:last-child th,.rttable tbody tr:last-child td{border-bottom:0}
+#viewAdmin .rttable th,#viewAdmin .rttable td{font-size:15px;padding:10px 5px}
+#viewAdmin .rttable thead th{font-size:14px}
+#viewAdmin .rtroutes .chip{font-size:17px;padding:13px 2px}
+#viewAdmin .rtdaytypes .chip{font-size:15.5px;padding:12px 4px}
+#viewAdmin .rtdaytypes .chip i{font-size:12.5px}
+
 /* 비상연락망 — 이름·번호 한 단계 더 크게 (2026-12-07 오후 요청) */
 .ctsearchrow .ctico{font-size:19px;left:16px}
 .ctrows{padding:0 0 6px}
