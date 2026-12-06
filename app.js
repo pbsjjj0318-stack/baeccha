@@ -11,17 +11,27 @@
   var STORE_KEY = 'dj_person_v1';   // 마지막으로 고른 이름 (앱을 끄면 사라짐)
   var ME_KEY = 'dj_me_v1';          // 이 기기 사용자 본인 이름 (앱을 열 때 기준)
   var FALLBACK_PERSON = '박병수';
+  /* 관리자 탭 — 비밀번호는 평문으로 두지 않고 SHA-256 해시로만 비교한다 */
+  var ADMIN_PW_HASH = 'f723386d3487b4a2dab0c775fb5dc403460417fba98906052c345fd1029433e5';
+  var ADMIN_AUTH_KEY = 'dj_admin_auth_v1';      // sessionStorage: 이번에 연 동안만 관리자
+  var OVERRIDE_KEY = 'dj_admin_overrides_v1';   // 배차표 수정 내역 (날짜→노선→차량)
+  var MENU_EDIT_KEY = 'dj_admin_menu_v1';       // 식단표 수정 내역 (날짜→점심/저녁)
+  var NOTICE_KEY = 'dj_admin_notices_v1';       // 공지사항 목록
+  var NOTICE_SEEN_KEY = 'dj_notice_seen_v1';    // 접은 공지 표시
 
   var S = {
     person: null,
     tab: 'mine',
     index: [],          // [{date, weekday, routes}]
-    data: {},           // date -> 배차 JSON | null
+    data: {},           // date -> 배차 JSON (관리자 수정을 덮어쓴 것) | null
+    raw: {},            // date -> 카페 원본 배차 JSON (수정 되돌리기용)
     loading: {},
     config: null,
     lookup: { date: null, route: null, shift: 'am' },
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
-    menu: { data: null, loading: false, week: 0 },            // 식단표 화면
+    menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
+    admin: { sub: 'notice', date: null, route: null, edit: null, week: 0,
+      noticeEdit: null, del: null, msg: '' },                    // 관리 탭
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
     popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
@@ -40,6 +50,17 @@
 
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function ssGet(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) {
+    try { if (v == null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); } catch (e) {}
+  }
+  function storeJson(k, def) {
+    var s = storeGet(k);
+    if (!s) return def;
+    try { var v = JSON.parse(s); return (v && typeof v === 'object') ? v : def; } catch (e) { return def; }
+  }
+  function storeJsonSet(k, v) { storeSet(k, JSON.stringify(v)); }
+  function nowMs() { return new Date().getTime(); }
 
   function kstToday() {
     try {
@@ -90,6 +111,150 @@
     return (pdate(s).getUTCMonth() + 1) + '월 ' + (ko[n - 1] || (n + '째')) + ' 주 내 배차';
   }
 
+  /* ---------------- 관리자 저장소·해시 ---------------- */
+  /* SHA-256 (동기). HTTP·로컬 파일에서도 crypto.subtle 없이 쓸 수 있게 직접 계산한다. */
+  var SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  function sha256Hex(str) {
+    var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+    var bytes = [], i, code;
+    str = String(str == null ? '' : str);
+    for (i = 0; i < str.length; i++) {
+      code = str.charCodeAt(i);
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+      else if (code < 0xd800 || code >= 0xe000) {
+        bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+      } else {
+        i++;
+        var cp = 0x10000 + ((code - 0xd800) << 10) + (str.charCodeAt(i) - 0xdc00);
+        bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+      }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    for (var off = 0; off < bytes.length; off += 64) {
+      var w = [], t;
+      for (i = 0; i < 16; i++) {
+        t = off + i * 4;
+        w[i] = (((bytes[t] << 24) | (bytes[t + 1] << 16) | (bytes[t + 2] << 8) | bytes[t + 3]) >>> 0);
+      }
+      for (i = 16; i < 64; i++) {
+        var x = w[i - 15], y = w[i - 2];
+        var s0 = (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) >>> 0;
+        var s1 = (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10)) >>> 0;
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+        var ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        var t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+        var S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+        var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var hex = '';
+    for (i = 0; i < 8; i++) hex += ('00000000' + H[i].toString(16)).slice(-8);
+    return hex;
+  }
+
+  /* 배차표 수정 내역: {날짜: {노선: {차량키: {am, pm, trips:{회차:시각}}}}} */
+  function overridesAll() { return storeJson(OVERRIDE_KEY, {}); }
+  function vehKey(v) { return v && v.vehicle ? String(v.vehicle) : ('no' + (v ? v.no : '')); }
+
+  /* 원본 위에 수정 내역을 덮어쓴다 (원본 JSON은 그대로 둔다) */
+  function applyOverrides(ds, raw) {
+    if (!raw) return raw;
+    var day = overridesAll()[ds];
+    if (!day) return raw;
+    var out; try { out = JSON.parse(JSON.stringify(raw)); } catch (e) { return raw; }
+    (out.routes || []).forEach(function (r) {
+      var routeOv = day[r.route];
+      if (!routeOv) return;
+      (r.vehicles || []).forEach(function (v) {
+        var o = routeOv[vehKey(v)];
+        if (!o) return;
+        if (o.am != null) v.am_driver = o.am || null;
+        if (o.pm != null) v.pm_driver = o.pm || null;
+        if (o.trips) {
+          (v.trips || []).forEach(function (t) {
+            var tv = o.trips[String(t.no)];
+            if (tv != null && tv !== '') { t.depart = tv; t.derived = false; }
+          });
+        }
+      });
+    });
+    return out;
+  }
+
+  /* 수정 내역을 바꾼 뒤 그 날 화면용 데이터를 다시 만든다 */
+  function reapplyDay(ds) {
+    if (!ds) return;
+    if (Object.prototype.hasOwnProperty.call(S.raw, ds)) {
+      S.data[ds] = applyOverrides(ds, S.raw[ds]);
+    }
+    S._prSig = null;   // 이름→노선 계산을 다시 한다
+    S.popupKey = null; // 팝업도 다시 그린다
+  }
+
+  /* 공지사항 */
+  function noticesAll() {
+    var v = storeJson(NOTICE_KEY, []);
+    return Object.prototype.toString.call(v) === '[object Array]' ? v : [];
+  }
+  function activeNotice() {
+    var list = noticesAll().filter(function (n) { return n && n.active && (n.title || n.body); });
+    list.sort(function (a, b) { return (b.stamp || 0) - (a.stamp || 0); });
+    return list[0] || null;
+  }
+  function noticeBannerHtml() {
+    var n = activeNotice();
+    if (!n) return '';
+    if (String(n.stamp || '') === (storeGet(NOTICE_SEEN_KEY) || '')) return '';
+    return '<div class="noticecard" data-notice="' + esc(n.stamp || '') + '">' +
+      '<div class="nhead"><span class="nico" aria-hidden="true">📢</span><span>공지사항</span>' +
+      '<button class="nclose" type="button" data-nclose="1" aria-label="공지 접기">×</button></div>' +
+      (n.title ? '<div class="ntitle">' + esc(n.title) + '</div>' : '') +
+      (n.body ? '<div class="nbody">' + esc(n.body).replace(/\n/g, '<br>') + '</div>' : '') +
+      '</div>';
+  }
+
+  /* 식단표 수정 내역을 입힌 주차 목록 */
+  function menuWeeks() {
+    var weeks = S.menu.raw || [];
+    var edits = storeJson(MENU_EDIT_KEY, {});
+    if (!Object.keys(edits).length) return weeks;
+    return weeks.map(function (w) {
+      var days = (w.days || []).map(function (d) {
+        var e = edits[d.date];
+        if (!e) return d;
+        var nd = { date: d.date, dow: d.dow, breakfast: d.breakfast, lunch: d.lunch, dinner: d.dinner };
+        if (Object.prototype.toString.call(e.lunch) === '[object Array]') nd.lunch = e.lunch;
+        if (Object.prototype.toString.call(e.dinner) === '[object Array]') nd.dinner = e.dinner;
+        return nd;
+      });
+      return { start: w.start, end: w.end, days: days };
+    });
+  }
+
   /* ---------------- 데이터 ---------------- */
   function loadConfig() {
     return fetch('data/app-config.json', { cache: 'no-store' })
@@ -135,7 +300,11 @@
     return fetch('data/' + ds + '.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
       .catch(function () { return null; })
-      .then(function (j) { S.data[ds] = j; return j; });
+      .then(function (j) {
+        S.raw[ds] = j;                       // 카페 원본은 따로 둔다
+        S.data[ds] = applyOverrides(ds, j);  // 관리자 수정을 덮운 화면용 데이터
+        return S.data[ds];
+      });
   }
 
   /* 표 판독이 불확실한 줄인지 (이름 대신 노선·연번·교대로 표시) */
@@ -425,9 +594,10 @@
 
   function renderMine() {
     var wrap = $('#mine');
+    var notice = noticeBannerHtml();
     /* 아직 이 기기의 내 이름을 고르지 않았다면 배차 대신 안내만 */
     if (!S.person) {
-      wrap.innerHTML = '<div class="emptybox">위의 <b>이름 고르기</b>를 눌러 내 이름을 골라 주세요.' +
+      wrap.innerHTML = notice + '<div class="emptybox">위의 <b>이름 고르기</b>를 눌러 내 이름을 골라 주세요.' +
         '<br>고르면 내 배차가 여기에 나옵니다.</div>';
       $('#mineFoot').innerHTML = '';
       return;
@@ -435,11 +605,11 @@
     var today = kstToday();
     var todayDate = pickDate(today);
     if (!todayDate) {
-      wrap.innerHTML = '<div class="loading">배차 데이터를 불러오는 중…</div>';
+      wrap.innerHTML = notice + '<div class="loading">배차 데이터를 불러오는 중…</div>';
       $('#mineFoot').innerHTML = '';
       return;
     }
-    var html = '';
+    var html = notice;
     html += '<h2 class="grouphead"><span>' +
       (todayDate === today ? '오늘 내 배차' : '가장 가까운 날 내 배차') +
       '</span><span class="grange">' + esc(S.person) + ' 님</span></h2>';
@@ -1189,8 +1359,11 @@
     S.menu.loading = true;
     return fetch('data/menu.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
-      .then(function (j) { S.menu.data = (j && j.weeks) || []; })
-      .catch(function () { S.menu.data = S.menu.data || []; })
+      .then(function (j) {
+        S.menu.raw = (j && j.weeks) || [];   // 카페 원본
+        S.menu.data = S.menu.raw;            // 예전 이름으로 보는 곳도 그대로 쓰게 둔다
+      })
+      .catch(function () { if (!S.menu.raw) { S.menu.raw = []; S.menu.data = []; } })
       .then(function () { S.menu.loading = false; });
   }
 
@@ -1207,7 +1380,7 @@
   function renderMenu() {
     var box = $('#weekChips');
     var today = kstToday();
-    var rawWeeks = S.menu.data || [];
+    var rawWeeks = menuWeeks();
     var weeks = rawWeeks.filter(function (w) {
       return (w.days || []).some(function (d) { return d.date >= today; });
     });
@@ -1267,9 +1440,11 @@
     $('#viewLookup').hidden = tab !== 'lookup';
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
+    $('#viewAdmin').hidden = tab !== 'admin';
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
+    else if (tab === 'admin') renderAdmin();
     else renderAll();
     if (S.popupDate) renderDayPopup();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
@@ -1278,7 +1453,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu') return;
+    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu' && tab !== 'admin') return;
     /* 화면을 옮겨 갈 때도 지금 날짜에서 내 이름이 있는 노선·교대로 맞춰 준다 */
     if (tab === 'all') {
       ensureAll();
@@ -1294,6 +1469,439 @@
     closeDayPopup();
     render();
     window.scrollTo(0, 0);
+  }
+
+  /* ---------------- 관리 탭 ---------------- */
+  function adminAuthed() { return ssGet(ADMIN_AUTH_KEY) === '1'; }
+
+  function adminMsgHtml() {
+    return '<p class="adminmsg"' + (S.admin.msg ? '' : ' hidden') + '>' + esc(S.admin.msg || '') + '</p>';
+  }
+  /* 다시 그리지 않고 지금 보이는 패널의 안내줄만 바꾼다 (입력하던 값을 잃지 않게) */
+  function setPanelMsg(txt) {
+    var el = document.querySelector('#adminPanel .apanel:not([hidden]) .adminmsg');
+    if (!el) return;
+    el.textContent = txt || '';
+    el.hidden = !txt;
+  }
+
+  function renderAdmin() {
+    var lock = $('#adminLock'), panel = $('#adminPanel');
+    if (!lock || !panel) return;
+    var on = adminAuthed();
+    lock.hidden = on;
+    panel.hidden = !on;
+    if (!on) {
+      var err = $('#adminErr');
+      if (err) err.hidden = true;
+      return;
+    }
+    Array.prototype.forEach.call($('#adminTabs').querySelectorAll('[data-atab]'), function (b) {
+      var sel = b.getAttribute('data-atab') === S.admin.sub;
+      b.classList.toggle('on', sel);
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+    });
+    $('#adminNotice').hidden = S.admin.sub !== 'notice';
+    $('#adminDispatch').hidden = S.admin.sub !== 'dispatch';
+    $('#adminMenu').hidden = S.admin.sub !== 'menu';
+    if (S.admin.sub === 'notice') renderAdminNotice();
+    else if (S.admin.sub === 'dispatch') renderAdminDispatch();
+    else renderAdminMenu();
+  }
+
+  function adminTryUnlock() {
+    var input = $('#adminPw'), err = $('#adminErr'), card = $('#lockCard');
+    var v = input ? input.value : '';
+    if (sha256Hex(v) === ADMIN_PW_HASH) {
+      ssSet(ADMIN_AUTH_KEY, '1');
+      if (input) input.value = '';
+      if (err) err.hidden = true;
+      S.admin.msg = '';
+      renderAdmin();
+      return true;
+    }
+    if (err) err.hidden = false;
+    if (card) {
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+    }
+    if (input) {
+      input.value = '';
+      try { input.focus(); } catch (e) {}
+    }
+    return false;
+  }
+
+  function adminLockNow() {
+    ssSet(ADMIN_AUTH_KEY, null);
+    S.admin.edit = null;
+    S.admin.noticeEdit = null;
+    S.admin.del = null;
+    S.admin.draft = {};
+    S.admin.msg = '';
+    var err = $('#adminErr');
+    if (err) err.hidden = true;
+    var box = $('#adminExportBox');
+    if (box) { box.hidden = true; box.value = ''; }
+    var msg = $('#adminExportMsg');
+    if (msg) msg.hidden = true;
+    renderAdmin();
+  }
+
+  /* ---- 공지사항 ---- */
+  function renderAdminNotice() {
+    var box = $('#adminNotice');
+    if (!box) return;
+    var list = noticesAll().slice().sort(function (a, b) { return (b.stamp || 0) - (a.stamp || 0); });
+    var editing = null;
+    list.forEach(function (n) { if (n.id && n.id === S.admin.noticeEdit) editing = n; });
+    var draft = S.admin.draft || {};
+    var title = draft.title != null ? draft.title : (editing ? (editing.title || '') : '');
+    var body = draft.body != null ? draft.body : (editing ? (editing.body || '') : '');
+
+    var itemsHtml = list.length ? list.map(function (n) {
+      var on = !!n.active;
+      var del = S.admin.del === n.id;
+      return '<div class="nitem' + (on ? '' : ' off') + '">' +
+        '<div class="nitemtop"><b>' + esc(n.title || '제목 없음') + '</b>' +
+        '<span class="nstate' + (on ? ' on' : '') + '">' + (on ? '보임' : '숨김') + '</span></div>' +
+        (n.body ? '<div class="nitemsub">' + esc(n.body).replace(/\n/g, '<br>') + '</div>' : '') +
+        (del
+          ? '<div class="nitemacts"><span class="nask">정말 삭제할까요?</span>' +
+            '<button type="button" class="adbtn danger" data-ndelok="' + esc(n.id) + '">삭제</button>' +
+            '<button type="button" class="adbtn" data-ndelno="1">취소</button></div>'
+          : '<div class="nitemacts">' +
+            '<button type="button" class="adbtn" data-ntog="' + esc(n.id) + '">' + (on ? '숨기기' : '다시 보이기') + '</button>' +
+            '<button type="button" class="adbtn" data-nedit="' + esc(n.id) + '">수정</button>' +
+            '<button type="button" class="adbtn danger" data-ndel="' + esc(n.id) + '">삭제</button></div>') +
+        '</div>';
+    }).join('') : '<div class="emptybox">아직 올린 공지가 없습니다.<br>위에서 첫 공지를 등록해 보세요.</div>';
+
+    box.innerHTML = adminMsgHtml() +
+      '<div class="adcard">' +
+      '<div class="adcardhead"><b>' + (editing ? '공지 수정' : '새 공지 올리기') + '</b>' +
+      (editing ? '<span class="adsub">수정 중</span>' : '') + '</div>' +
+      '<label class="adin"><span>제목</span><input id="adNTitle" type="text" value="' + esc(title) + '" placeholder="예: 내일 64번 차량 교체" autocomplete="off"></label>' +
+      '<label class="adin"><span>내용</span><textarea id="adNBody" rows="3" placeholder="기사님들께 알릴 내용을 적어 주세요">' + esc(body) + '</textarea></label>' +
+      '<div class="adrowacts">' +
+      '<button type="button" class="adbtn primary" data-nsave="1">' + (editing ? '수정 저장' : '등록') + '</button>' +
+      (editing ? '<button type="button" class="adbtn" data-ncancel="1">취소</button>' : '') +
+      '</div></div>' +
+      '<div class="adcard"><div class="adcardhead"><b>올린 공지</b><span class="adsub">' + list.length + '건</span></div>' +
+      itemsHtml + '</div>' +
+      '<p class="adhelp">보이는 공지는 <b>내 배차</b> 탭 맨 위에 뜹니다. 새 공지를 올리거나 다시 보이게 하면 기사님 화면에 다시 나타나고, ×를 누르면 접힙니다.</p>';
+  }
+
+  function noticeSave() {
+    var title = (($('#adNTitle') || {}).value || '').trim();
+    var body = (($('#adNBody') || {}).value || '').trim();
+    if (!title && !body) { setPanelMsg('제목이나 내용을 적어 주세요.'); return; }
+    var stamp = nowMs();
+    var list = noticesAll();
+    if (S.admin.noticeEdit) {
+      list = list.map(function (n) {
+        if (n.id !== S.admin.noticeEdit) return n;
+        return { id: n.id, title: title, body: body, active: true, stamp: stamp };
+      });
+      S.admin.msg = '공지를 수정했습니다.';
+    } else {
+      list.push({ id: 'n' + stamp, title: title, body: body, active: true, stamp: stamp });
+      S.admin.msg = '공지를 등록했습니다. 내 배차 탭 맨 위에 보입니다.';
+    }
+    storeJsonSet(NOTICE_KEY, list);
+    S.admin.noticeEdit = null;
+    S.admin.draft = {};
+    S.admin.del = null;
+    render();
+  }
+
+  /* ---- 배차표 수정 ---- */
+  function ensureAdminDate() {
+    if (!S.index.length) return;
+    var dates = S.index.map(function (x) { return x.date; });
+    if (S.admin.date && dates.indexOf(S.admin.date) >= 0) return;
+    var today = kstToday(), pick = null, i;
+    for (i = 0; i < dates.length; i++) if (dates[i] === today) { pick = today; break; }
+    if (!pick) for (i = 0; i < dates.length; i++) if (dates[i] > today) { pick = dates[i]; break; }
+    S.admin.date = pick || dates[dates.length - 1] || dates[0];
+    S.admin.route = null;
+    S.admin.edit = null;
+  }
+
+  function renderAdminDispatch() {
+    var box = $('#adminDispatch');
+    if (!box) return;
+    ensureAdminDate();
+    if (!S.index.length) {
+      box.innerHTML = adminMsgHtml() + '<div class="emptybox">배차 데이터를 불러오는 중…</div>';
+      return;
+    }
+    var ds = S.admin.date;
+    var loaded = Object.prototype.hasOwnProperty.call(S.data, ds);
+    if (!loaded && !S.loading[ds]) {
+      S.loading[ds] = true;
+      loadDate(ds).then(function () {
+        delete S.loading[ds];
+        if (S.tab === 'admin' && S.admin.sub === 'dispatch') renderAdmin();
+      });
+    }
+    var ovAll = overridesAll();
+    var dateOpts = S.index.map(function (x) {
+      return '<option value="' + esc(x.date) + '"' + (x.date === ds ? ' selected' : '') + '>' +
+        fullLabel(x.date) + (ovAll[x.date] ? ' · 수정' : '') + '</option>';
+    }).join('');
+    var head = adminMsgHtml() +
+      '<div class="adcard">' +
+      '<label class="adin"><span>날짜</span><select id="adDate" class="adselect">' + dateOpts + '</select></label>' +
+      '</div>';
+
+    var d = S.data[ds];
+    if (!d) {
+      box.innerHTML = head + '<div class="emptybox">' + (S.loading[ds]
+        ? '배차표를 불러오는 중…'
+        : '이 날짜 배차표가 아직 없습니다.<br>다른 날짜를 골라 주세요.') + '</div>';
+      return;
+    }
+
+    var have = (d.routes || []).map(function (r) { return r.route; });
+    if (!S.admin.route || have.indexOf(S.admin.route) < 0) {
+      S.admin.route = have[0] || ROUTES[0];
+      S.admin.edit = null;
+    }
+    var route = S.admin.route;
+    var r = null;
+    (d.routes || []).forEach(function (x) { if (x.route === route) r = x; });
+
+    var chips = ROUTES.map(function (rt) {
+      var ok = have.indexOf(rt) >= 0;
+      return '<button type="button" class="chip' + (rt === route ? ' on' : '') + (ok ? '' : ' off') + '"' +
+        ' data-aroute="' + rt + '"' + (ok ? '' : ' disabled aria-disabled="true"') + '>' + rt + '</button>';
+    }).join('');
+
+    var routeOv = (ovAll[ds] || {})[route] || {};
+    var hasOv = Object.keys(routeOv).length > 0;
+    var rows = [];
+    if (r) {
+      (r.vehicles || []).slice().sort(function (a, b) { return a.no - b.no; }).forEach(function (v) {
+        rows.push(adminRowHtml(ds, route, v, routeOv, hasOv));
+      });
+    }
+
+    box.innerHTML = head +
+      '<div class="field"><div class="label">노선</div><div class="chips adroutes">' + chips + '</div></div>' +
+      '<div class="adhead"><b>' + fullLabel(ds) + ' · ' + esc(route) + '번</b>' +
+      '<span class="cnt">' + (r ? (r.vehicles || []).length + '대' : '준비 중') + '</span></div>' +
+      (r ? rows.join('') : '<div class="emptybox">이 날짜 표에 ' + esc(route) + '번은 아직 없습니다.</div>') +
+      (hasOv ? '<button type="button" class="adbtn wide" data-arevert="1">이 날짜·노선 원본으로 되돌리기</button>' : '') +
+      '<p class="adhelp">오전·오후 기사 이름과 회차 시각을 고칠 수 있습니다. 저장하면 이 기기의 <b>내 배차</b>·<b>전체 조회</b>에 바로 반영됩니다.</p>';
+  }
+
+  function adminRowHtml(ds, route, v, routeOv, hasOv) {
+    var key = vehKey(v);
+    var edited = !!(routeOv && routeOv[key]);
+    var editing = S.admin.edit === key;
+    var tripsTxt = (v.trips || []).map(function (t) { return esc(t.depart || t.raw || '—'); }).join(' · ');
+    var top = '<div class="adrowtop"><b>순번 ' + esc(v.no) + '</b>' +
+      '<span class="adveh">차량 ' + esc(v.vehicle || '—') + '번</span>' +
+      (edited ? '<span class="adbadge">수정됨</span>' : '') +
+      '<button type="button" class="adbtn small" data-aedit="' + esc(key) + '">' + (editing ? '닫기' : '수정') + '</button></div>';
+    if (!editing) {
+      return '<div class="adrow" data-veh="' + esc(key) + '">' + top +
+        '<div class="adnames">오전 ' + (v.am_driver ? esc(v.am_driver) : '<i>이름 없음</i>') +
+        '<span class="sep">·</span>오후 ' + (v.pm_driver ? esc(v.pm_driver) : '<i>이름 없음</i>') + '</div>' +
+        '<div class="adtrips">' + tripsTxt + '</div></div>';
+    }
+    var tripInputs = (v.trips || []).map(function (t) {
+      return '<label class="tripin"><span>' + esc(t.no) + '회</span>' +
+        '<input type="text" inputmode="text" data-trip="' + esc(t.no) + '" value="' + esc(t.depart || '') + '" placeholder="04:40" maxlength="5"></label>';
+    }).join('');
+    return '<div class="adrow editing" data-veh="' + esc(key) + '">' + top +
+      '<div class="adform">' +
+      '<label class="adin"><span>오전 기사</span><input type="text" data-f="am" value="' + esc(v.am_driver || '') + '" placeholder="이름"></label>' +
+      '<label class="adin"><span>오후 기사</span><input type="text" data-f="pm" value="' + esc(v.pm_driver || '') + '" placeholder="이름"></label>' +
+      '<div class="adtripwrap">' + tripInputs + '</div>' +
+      '<div class="adrowacts"><button type="button" class="adbtn primary" data-asave="' + esc(key) + '">저장</button>' +
+      '<button type="button" class="adbtn" data-acancel="1">취소</button></div>' +
+      '</div></div>';
+  }
+
+  function saveDispatchRow(row) {
+    if (!row) return;
+    var ds = S.admin.date, route = S.admin.route;
+    var amEl = row.querySelector('[data-f="am"]'), pmEl = row.querySelector('[data-f="pm"]');
+    var am = amEl ? amEl.value.trim() : '';
+    var pm = pmEl ? pmEl.value.trim() : '';
+    var trips = {}, bad = '';
+    Array.prototype.forEach.call(row.querySelectorAll('[data-trip]'), function (inp) {
+      var no = inp.getAttribute('data-trip');
+      var v = (inp.value || '').trim();
+      if (!v) return;
+      var m = v.match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) { bad = v; return; }
+      trips[no] = ('0' + m[1]).slice(-2) + ':' + m[2];
+    });
+    if (bad) { setPanelMsg('회차 시각은 04:40 처럼 적어 주세요. (' + bad + ')'); return; }
+    var key = row.getAttribute('data-veh');
+    var all = overridesAll();
+    all[ds] = all[ds] || {};
+    all[ds][route] = all[ds][route] || {};
+    all[ds][route][key] = { am: am, pm: pm, trips: trips };
+    storeJsonSet(OVERRIDE_KEY, all);
+    reapplyDay(ds);
+    S.admin.edit = null;
+    S.admin.msg = '배차표를 저장했습니다. 내 배차·전체 조회에 바로 반영됩니다.';
+    render();
+  }
+
+  function revertRouteOverrides() {
+    var ds = S.admin.date, route = S.admin.route;
+    var all = overridesAll();
+    if (all[ds] && all[ds][route]) {
+      delete all[ds][route];
+      if (!Object.keys(all[ds]).length) delete all[ds];
+      storeJsonSet(OVERRIDE_KEY, all);
+      reapplyDay(ds);
+      S.admin.msg = fullLabel(ds) + ' ' + route + '번을 원본으로 되돌렸습니다.';
+    }
+    S.admin.edit = null;
+    render();
+  }
+
+  /* ---- 식단표 수정 ---- */
+  function splitMenu(txt) {
+    return String(txt || '').split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function renderAdminMenu() {
+    var box = $('#adminMenu');
+    if (!box) return;
+    if (!S.menu.data) {
+      loadMenu().then(function () { if (S.tab === 'admin' && S.admin.sub === 'menu') renderAdmin(); });
+    }
+    var weeks = menuWeeks().slice().sort(function (a, b) {
+      return String(a.start) < String(b.start) ? -1 : (String(a.start) > String(b.start) ? 1 : 0);
+    });
+    if (!weeks.length) {
+      box.innerHTML = adminMsgHtml() + '<div class="emptybox">' + (S.menu.loading
+        ? '식단표를 불러오는 중…' : '아직 식단표가 없습니다.<br>카페에 주간식단표가 올라오면 여기서 고칠 수 있습니다.') + '</div>';
+      return;
+    }
+    /* 처음 열면 이번 주(오늘이 낀 주)부터 보여 준다 */
+    if (!S.admin.weekInit) {
+      var todayDs = kstToday(), idx = -1;
+      weeks.forEach(function (w, i) {
+        if (idx < 0 && todayDs >= String(w.start) && todayDs <= String(w.end)) idx = i;
+      });
+      S.admin.week = idx >= 0 ? idx : weeks.length - 1;
+      S.admin.weekInit = true;
+    }
+    if (!(S.admin.week >= 0 && S.admin.week < weeks.length)) S.admin.week = 0;
+    var edits = storeJson(MENU_EDIT_KEY, {});
+    var chips = weeks.map(function (w, i) {
+      return '<button type="button" class="chip' + (i === S.admin.week ? ' on' : '') + '" data-mweek="' + i + '">' + weekLabel(w) + '</button>';
+    }).join('');
+    var w = weeks[S.admin.week];
+    var daysHtml = (w.days || []).map(function (dd) {
+      var e = edits[dd.date] || {};
+      var isEdit = !!edits[dd.date];
+      return '<div class="mday' + (isEdit ? ' edited' : '') + '" data-date="' + esc(dd.date) + '">' +
+        '<div class="mdaytop"><b>' + fullLabel(dd.date) + '</b>' +
+        (isEdit ? '<span class="adbadge">수정됨</span>' : '') + '</div>' +
+        '<label class="adin"><span>점심</span><textarea data-mlunch rows="2">' +
+        esc((e.lunch || dd.lunch || []).join(', ')) + '</textarea></label>' +
+        '<label class="adin"><span>저녁</span><textarea data-mdinner rows="2">' +
+        esc((e.dinner || dd.dinner || []).join(', ')) + '</textarea></label>' +
+        '<div class="adrowacts"><button type="button" class="adbtn primary" data-msave="' + esc(dd.date) + '">저장</button></div>' +
+        '</div>';
+    }).join('');
+    var weekHasEdit = (w.days || []).some(function (dd) { return !!edits[dd.date]; });
+    box.innerHTML = adminMsgHtml() +
+      '<div class="field"><div class="label">주</div><div class="chips">' + chips + '</div></div>' +
+      '<div class="adhead"><b>' + esc(String(w.start)) + ' ~ ' + esc(String(w.end)) + '</b><span class="cnt">' + (w.days || []).length + '일</span></div>' +
+      daysHtml +
+      (weekHasEdit ? '<button type="button" class="adbtn wide" data-mrevert="1">이 주 원본으로 되돌리기</button>' : '') +
+      '<p class="adhelp">메뉴는 쉼표나 줄바꿈으로 나눠 적으면 됩니다. 저장하면 <b>주간 식단표</b> 탭에 바로 반영됩니다.</p>';
+  }
+
+  function saveMenuDay(date) {
+    var day = document.querySelector('.mday[data-date="' + date + '"]');
+    if (!day) return;
+    var lunch = splitMenu((day.querySelector('[data-mlunch]') || {}).value);
+    var dinner = splitMenu((day.querySelector('[data-mdinner]') || {}).value);
+    var edits = storeJson(MENU_EDIT_KEY, {});
+    edits[date] = { lunch: lunch, dinner: dinner };
+    storeJsonSet(MENU_EDIT_KEY, edits);
+    pruneMenuEdit(date);
+    S.admin.msg = fullLabel(date) + ' 식단을 저장했습니다. 주간 식단표에 바로 반영됩니다.';
+    render();
+  }
+
+  /* 원본과 똑같아지면 수정 내역에서 지운다 */
+  function pruneMenuEdit(date) {
+    var rawDay = null;
+    (S.menu.raw || []).forEach(function (w) {
+      (w.days || []).forEach(function (d) { if (d.date === date) rawDay = d; });
+    });
+    if (!rawDay) return;
+    var edits = storeJson(MENU_EDIT_KEY, {});
+    var e = edits[date];
+    if (!e) return;
+    if (JSON.stringify(e.lunch || []) === JSON.stringify(rawDay.lunch || []) &&
+      JSON.stringify(e.dinner || []) === JSON.stringify(rawDay.dinner || [])) {
+      delete edits[date];
+      storeJsonSet(MENU_EDIT_KEY, edits);
+    }
+  }
+
+  function revertMenuWeek() {
+    var weeks = menuWeeks().slice().sort(function (a, b) {
+      return String(a.start) < String(b.start) ? -1 : (String(a.start) > String(b.start) ? 1 : 0);
+    });
+    var w = weeks[S.admin.week];
+    if (!w) return;
+    var edits = storeJson(MENU_EDIT_KEY, {});
+    (w.days || []).forEach(function (d) { delete edits[d.date]; });
+    storeJsonSet(MENU_EDIT_KEY, edits);
+    S.admin.msg = weekLabel(w) + ' 주를 원본으로 되돌렸습니다.';
+    render();
+  }
+
+  /* ---- 내보내기 ---- */
+  function adminExportText() {
+    return JSON.stringify({
+      app: '대진여객 배차 앱 관리자 수정 내역',
+      exportedAt: new Date().toISOString(),
+      overrides: overridesAll(),
+      menu: storeJson(MENU_EDIT_KEY, {}),
+      notices: noticesAll()
+    }, null, 2);
+  }
+
+  function adminCopyExport() {
+    var txt = adminExportText();
+    var box = $('#adminExportBox'), msg = $('#adminExportMsg');
+    function done(ok) {
+      if (msg) {
+        msg.hidden = false;
+        msg.textContent = ok ? '복사했습니다. 다른 기기로 옮길 때 붙여넣어 주세요.'
+          : '자동 복사가 안 됩니다. 아래 내용을 길게 눌러 복사해 주세요.';
+      }
+      if (box) { box.value = txt; box.hidden = !!ok; }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { done(true); }).catch(function () { done(false); });
+      return;
+    }
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      done(!!ok);
+    } catch (e) { done(false); }
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -1509,6 +2117,119 @@
       S.open = (S.open === key) ? null : key;
       renderRows();
     });
+
+    /* 공지 배너 접기 — 접은 공지는 새 공지가 올라올 때 다시 보인다 */
+    $('#mine').addEventListener('click', function (e) {
+      var x = e.target.closest ? e.target.closest('[data-nclose]') : null;
+      if (!x) return;
+      e.preventDefault();
+      var card = x.closest('.noticecard');
+      storeSet(NOTICE_SEEN_KEY, card ? card.getAttribute('data-notice') : '');
+      renderMine();
+    });
+
+    /* ---------------- 관리 탭 이벤트 ---------------- */
+    $('#adminGo').addEventListener('click', adminTryUnlock);
+    $('#adminPw').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); adminTryUnlock(); }
+    });
+    $('#adminPw').addEventListener('input', function () {
+      var err = $('#adminErr');
+      if (err) err.hidden = true;
+    });
+    $('#adminLockBtn').addEventListener('click', adminLockNow);
+
+    $('#adminTabs').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-atab]') : null;
+      if (!b) return;
+      S.admin.sub = b.getAttribute('data-atab');
+      S.admin.msg = '';
+      renderAdmin();
+    });
+
+    $('#adminNotice').addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || (t.id !== 'adNTitle' && t.id !== 'adNBody')) return;
+      S.admin.draft = {
+        title: ($('#adNTitle') || {}).value || '',
+        body: ($('#adNBody') || {}).value || ''
+      };
+    });
+    $('#adminNotice').addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-nsave]')) { noticeSave(); return; }
+      if (t.closest('[data-ncancel]')) {
+        S.admin.noticeEdit = null; S.admin.draft = {}; S.admin.msg = ''; renderAdmin(); return;
+      }
+      var ed = t.closest('[data-nedit]');
+      if (ed) { S.admin.noticeEdit = ed.getAttribute('data-nedit'); S.admin.draft = {}; S.admin.del = null; renderAdmin(); return; }
+      var tg = t.closest('[data-ntog]');
+      if (tg) {
+        var id = tg.getAttribute('data-ntog');
+        var stamp = nowMs();
+        var list = noticesAll().map(function (n) {
+          if (n.id !== id) return n;
+          var on = !n.active;
+          return { id: n.id, title: n.title, body: n.body, active: on, stamp: on ? stamp : (n.stamp || 0) };
+        });
+        storeJsonSet(NOTICE_KEY, list);
+        S.admin.msg = '공지 상태를 바꿨습니다.';
+        render();
+        return;
+      }
+      var del = t.closest('[data-ndel]');
+      if (del) { S.admin.del = del.getAttribute('data-ndel'); renderAdmin(); return; }
+      if (t.closest('[data-ndelno]')) { S.admin.del = null; renderAdmin(); return; }
+      var delOk = t.closest('[data-ndelok]');
+      if (delOk) {
+        var did = delOk.getAttribute('data-ndelok');
+        storeJsonSet(NOTICE_KEY, noticesAll().filter(function (n) { return n.id !== did; }));
+        S.admin.del = null;
+        S.admin.msg = '공지를 삭제했습니다.';
+        render();
+      }
+    });
+
+    $('#adminDispatch').addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.id === 'adDate') {
+        S.admin.date = t.value;
+        S.admin.route = null;
+        S.admin.edit = null;
+        S.admin.msg = '';
+        renderAdmin();
+      }
+    });
+    $('#adminDispatch').addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var rb = t.closest('[data-aroute]');
+      if (rb && !rb.disabled) { S.admin.route = rb.getAttribute('data-aroute'); S.admin.edit = null; S.admin.msg = ''; renderAdmin(); return; }
+      var eb = t.closest('[data-aedit]');
+      if (eb) {
+        var k = eb.getAttribute('data-aedit');
+        S.admin.edit = S.admin.edit === k ? null : k;
+        renderAdmin();
+        return;
+      }
+      if (t.closest('[data-acancel]')) { S.admin.edit = null; renderAdmin(); return; }
+      var sb = t.closest('[data-asave]');
+      if (sb) { saveDispatchRow(sb.closest('.adrow')); return; }
+      if (t.closest('[data-arevert]')) { revertRouteOverrides(); return; }
+    });
+
+    $('#adminMenu').addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var wb = t.closest('[data-mweek]');
+      if (wb) { S.admin.week = parseInt(wb.getAttribute('data-mweek'), 10) || 0; S.admin.msg = ''; renderAdmin(); return; }
+      var sb = t.closest('[data-msave]');
+      if (sb) { saveMenuDay(sb.getAttribute('data-msave')); return; }
+      if (t.closest('[data-mrevert]')) { revertMenuWeek(); return; }
+    });
+
+    $('#adminExport').addEventListener('click', adminCopyExport);
   }
 
   /* ---------------- 시작 ---------------- */
@@ -1611,7 +2332,17 @@
     person: function (n) { S.person = n; render(); },
     resolveDay: resolveDay,
     personSpot: personSpot,
-    popup: { open: openDayPopup, close: closeDayPopup }
+    popup: { open: openDayPopup, close: closeDayPopup },
+    admin: {
+      authed: adminAuthed,
+      unlock: function (pw) { var i = $('#adminPw'); if (i) i.value = String(pw == null ? '' : pw); return adminTryUnlock(); },
+      lock: adminLockNow,
+      render: renderAdmin,
+      overrides: overridesAll,
+      menuEdits: function () { return storeJson(MENU_EDIT_KEY, {}); },
+      notices: noticesAll,
+      exportText: adminExportText
+    }
   };
 
   /* 서비스 워커 (홈 화면 앱처럼 동작) */
