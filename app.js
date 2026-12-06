@@ -14,6 +14,7 @@
   /* 관리자 탭 — 비밀번호는 평문으로 두지 않고 SHA-256 해시로만 비교한다 */
   var ADMIN_PW_HASH = 'f723386d3487b4a2dab0c775fb5dc403460417fba98906052c345fd1029433e5';
   var ADMIN_AUTH_KEY = 'dj_admin_auth_v1';      // sessionStorage: 이번에 연 동안만 관리자
+  var adminPwMem = '';                          // 이번 화면에서 쓸 관리자 비밀번호 (저장 안 함)
   var OVERRIDE_KEY = 'dj_admin_overrides_v1';   // 배차표 수정 내역 (날짜→노선→차량)
   var MENU_EDIT_KEY = 'dj_admin_menu_v1';       // 식단표 수정 내역 (날짜→점심/저녁)
   var NOTICE_KEY = 'dj_admin_notices_v1';       // 공지사항 목록
@@ -33,6 +34,7 @@
     admin: { sub: 'home', date: null, route: null, edit: null, week: 0,
       noticeEdit: null, del: null, msg: '',                      // 관리 탭
       mroute: null, mZoom: false,                                // 월배차
+      mveh: {}, mstart: '',                                      // 월배차 계산기 (노선별 차량·시작 교대)
       pev: null },                                               // 개인일정
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
@@ -1470,6 +1472,10 @@
     if (tab === 'admin' && S.tab !== 'admin') { S.admin.sub = 'home'; S.admin.msg = ''; }
     S.tab = tab;
     storeSet('dj_tab_v1', tab);
+    if (tab !== 'admin') {
+      var cel = $('#adminContacts');
+      if (cel && cel.innerHTML) cel.innerHTML = '';
+    }
     closeDayPopup();
     render();
     window.scrollTo(0, 0);
@@ -1489,15 +1495,16 @@
     el.hidden = !txt;
   }
 
-  /* 관리 목차 — 병수 님이 정한 4개만 노출한다 */
+  /* 관리 목차 — 병수 님이 정한 5개만 노출한다 */
   var ADMIN_MENU = [
     { key: 'monthly', ico: '📅', name: '월배차', sub: '노선별 월간 배차표 보기·교체' },
     { key: 'timetable', ico: '🕒', name: '운행시간표 · 배차 수정', sub: '날짜·노선별 운행시간표 조회 및 수정' },
     { key: 'menu', ico: '🍚', name: '식단표 수정', sub: '주간 식단표 점심·저녁 메뉴 수정' },
-    { key: 'personal', ico: '📝', name: '개인일정', sub: '나만 보는 개인 일정·메모 관리' }
+    { key: 'personal', ico: '📝', name: '개인일정', sub: '나만 보는 개인 일정·메모 관리' },
+    { key: 'contacts', ico: '📞', name: '비상연락망', sub: '주요 연락처·조합원 211명 전화번호' }
   ];
   var ADMIN_PANELS = { home: '#adminHome', monthly: '#adminMonthly', timetable: '#adminDispatch',
-    menu: '#adminMenu', personal: '#adminPersonal', notice: '#adminNotice' };
+    menu: '#adminMenu', personal: '#adminPersonal', notice: '#adminNotice', contacts: '#adminContacts' };
 
   function renderAdmin() {
     var lock = $('#adminLock'), panel = $('#adminPanel');
@@ -1515,6 +1522,11 @@
       var el = $(ADMIN_PANELS[k]);
       if (el) el.hidden = (k !== sub);
     });
+    /* 비상연락망은 그 화면을 열 때만 그려 두고, 다른 화면으로 옮기면 바로 지운다 */
+    if (sub !== 'contacts') {
+      var cel = $('#adminContacts');
+      if (cel && cel.innerHTML) cel.innerHTML = '';
+    }
     var back = $('#adminHomeBtn');
     if (back) back.hidden = (sub === 'home');
     if (sub === 'home') renderAdminHome();
@@ -1523,6 +1535,7 @@
     else if (sub === 'menu') renderAdminMenu();
     else if (sub === 'personal') renderAdminPersonal();
     else if (sub === 'notice') renderAdminNotice();
+    else if (sub === 'contacts') renderAdminContacts();
   }
 
   function renderAdminHome() {
@@ -1578,12 +1591,365 @@
         (custom ? '<button type="button" class="adbtn danger" data-mreset="1">원본으로 되돌리기</button>' : '') +
       '</div>' +
       '<input id="mFile" type="file" accept="image/*" hidden>' +
-      '<p class="adhelp">순번과 <b>휴</b> 표시만 있는 12월 배차표입니다. 글씨가 작으면 <b>크게 보기</b>를 눌러 옆으로 밀어 보세요. 사진을 바꾸면 이 기기에만 저장되고 언제든 원본으로 되돌릴 수 있습니다.</p>';
+      '<p class="adhelp">순번과 <b>휴</b> 표시만 있는 12월 배차표입니다. 글씨가 작으면 <b>크게 보기</b>를 눌러 옆으로 밀어 보세요. 사진을 바꾸면 이 기기에만 저장되고 언제든 원본으로 되돌릴 수 있습니다.</p>' +
+      mcalcHtml(route);
     var im = $('#mImg');
     if (im) im.addEventListener('error', function () {
       var wrap = $('#mWrap');
       if (wrap) wrap.innerHTML = '<div class="emptybox">배차표 사진을 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
     });
+  }
+
+  /* ---- 목차 1-2) 월배차 계산: 차량(순번)별 휴무일과 오전(A)/오후(P) 일수 ----
+     · 표에서 읽은 '휴' 칸은 data/monthly-2026-12.json 에 있다.
+     · 규칙: 휴무일 다음 날마다 오전(A) ↔ 오후(P)가 바뀐다.
+     · 12/1 시작 교대는 12월 1~11일 실제 배차표(data/2026-12-DD.json)의 그 차량·기사 교대와
+       가장 많이 맞는 쪽으로 잡고, 사용자가 [오전 시작]/[오후 시작]을 눌러 바꿔 볼 수 있다. ---- */
+  var MCAL_URL = 'data/monthly-2026-12.json';
+  var MCAL_MONTH = '2026-12';
+  var MDRV_DAYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
+  var mcal = { status: 'idle', data: null, error: '' };
+  var mdrvCache = {};
+  var mdrvInfo = { route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am' };
+
+  function mcalLoad() {
+    if (mcal.status === 'loading' || mcal.status === 'ready') return;
+    mcal.status = 'loading'; mcal.error = '';
+    fetch(MCAL_URL + '?t=' + nowMs(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) { mcal.data = j; mcal.status = 'ready'; mcalRerender(); })
+      .catch(function () { mcal.status = 'error'; mcal.error = '계산 자료를 불러오지 못했습니다.'; mcalRerender(); });
+  }
+  function mcalRerender() {
+    if (S.tab === 'admin' && S.admin.sub === 'monthly' && adminAuthed()) renderAdminMonthly();
+  }
+  function mcalRouteData(route) {
+    var rs = (mcal.data && mcal.data.routes) || [], i;
+    for (i = 0; i < rs.length; i++) if (rs[i].route === route) return rs[i];
+    return null;
+  }
+  /* 휴무일 다음 근무일마다 교대가 바뀌는 1~31일 교대표 */
+  function mcalSeq(off, start) {
+    var isOff = {}, seq = [], cur = start, prevOff = false, started = false, d;
+    (off || []).forEach(function (x) { isOff[x] = true; });
+    for (d = 1; d <= 31; d++) {
+      if (isOff[d]) { seq.push('off'); prevOff = true; continue; }
+      if (started && prevOff) cur = (cur === 'am' ? 'pm' : 'am');
+      started = true; prevOff = false;
+      seq.push(cur);
+    }
+    return seq;
+  }
+  function mcalFirstWork(off) {
+    var isOff = {};
+    (off || []).forEach(function (x) { isOff[x] = true; });
+    for (var d = 1; d <= 31; d++) if (!isOff[d]) return d;
+    return 1;
+  }
+  function mdrvDay(ds) {
+    if (mdrvCache[ds]) return mdrvCache[ds];
+    mdrvCache[ds] = fetch('data/' + ds + '.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+    return mdrvCache[ds];
+  }
+  /* 표의 순번(예: 64, 770, 05)과 배차 자료의 차량번호(예: 64, 2770, 1805)를 같은 차로 본다 */
+  function mdrvMatch(val, no) {
+    var a = parseInt(String(val == null ? '' : val).replace(/[^0-9]/g, ''), 10);
+    var b = parseInt(String(no == null ? '' : no).replace(/[^0-9]/g, ''), 10);
+    if (!a || !b) return false;
+    return a === b || a === 1800 + b || a === 2000 + b;
+  }
+  /* 12월 1~11일 배차표를 읽어 그 차량의 두 기사와, 실제와 가장 잘 맞는 시작 교대를 찾는다 */
+  function mdrvLoad(route, no, off) {
+    mdrvInfo = { route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am' };
+    Promise.all(MDRV_DAYS.map(function (d) { return mdrvDay(MCAL_MONTH + '-' + d); })).then(function (list) {
+      var days = [], pairs = {}, best = '', bestN = 0;
+      list.forEach(function (doc, i) {
+        if (!doc) return;
+        var rs = doc.routes || [], r = null, x, vi, v;
+        for (x = 0; x < rs.length; x++) if (rs[x].route === route) r = rs[x];
+        if (!r) return;
+        for (vi = 0; vi < (r.vehicles || []).length; vi++) {
+          v = r.vehicles[vi];
+          if (!mdrvMatch(v.vehicle, no)) continue;
+          if (!v.am_driver || !v.pm_driver) continue;
+          days.push({ d: i + 1, am: v.am_driver, pm: v.pm_driver });
+          var k = [v.am_driver, v.pm_driver].sort().join('|');
+          pairs[k] = (pairs[k] || 0) + 1;
+        }
+      });
+      Object.keys(pairs).forEach(function (k) { if (pairs[k] > bestN) { bestN = pairs[k]; best = k; } });
+      var crew = best ? best.split('|') : null;
+      var focus = crew ? (crew.indexOf(S.person) >= 0 ? S.person : crew[0]) : '';
+      var seqA = mcalSeq(off, 'am'), seqB = mcalSeq(off, 'pm');
+      var sA = 0, sB = 0, seen = 0;
+      days.forEach(function (x) {
+        var role = x.am === focus ? 'am' : (x.pm === focus ? 'pm' : '');
+        if (!role) return;
+        seen += 1;
+        if (seqA[x.d - 1] === role) sA += 1;
+        if (seqB[x.d - 1] === role) sB += 1;
+      });
+      mdrvInfo = {
+        route: route, no: String(no), status: 'ready', days: days,
+        crew: crew, focus: focus, start: (sB > sA ? 'pm' : 'am'),
+        match: Math.max(sA, sB), seen: seen
+      };
+      mcalRerender();
+    }).catch(function () {
+      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am' };
+      mcalRerender();
+    });
+  }
+  function mcalcCounts(seq) {
+    var n = { am: 0, pm: 0, off: 0 };
+    seq.forEach(function (s) { if (s === 'am') n.am += 1; else if (s === 'pm') n.pm += 1; else n.off += 1; });
+    return n;
+  }
+  function mcalcCalHtml(seq) {
+    var y = parseInt(MCAL_MONTH.slice(0, 4), 10), m = parseInt(MCAL_MONTH.slice(5, 7), 10);
+    var firstW = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var wd = ['일', '월', '화', '수', '목', '금', '토'], cells = '', i, d, s;
+    for (i = 0; i < 7; i++) {
+      cells += '<div class="mcwd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + wd[i] + '</div>';
+    }
+    for (i = 0; i < firstW; i++) cells += '<div class="mpad"></div>';
+    for (d = 1; d <= dim; d++) {
+      s = seq[d - 1];
+      cells += '<div class="mcd ' + (s === 'am' ? 'am' : (s === 'pm' ? 'pm' : 'off')) + '">' +
+        '<b>' + d + '</b><span>' + (s === 'am' ? 'A' : (s === 'pm' ? 'P' : '휴')) + '</span></div>';
+    }
+    return '<div class="cal mcalc-cal"><div class="calhead"><span class="calmonth">' + y + '년 ' + m + '월</span>' +
+      '<span class="mcallegend"><i class="sw am"></i>A 오전<i class="sw pm"></i>P 오후<i class="sw off"></i>휴무</span></div>' +
+      '<div class="mgrid">' + cells + '</div></div>';
+  }
+  function mcalcBody(route, v) {
+    var off = v.off || [];
+    var info = (mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
+    var start = (S.admin.mstart === 'am' || S.admin.mstart === 'pm') ? S.admin.mstart
+      : ((info && info.status === 'ready') ? info.start : 'am');
+    var seq = mcalSeq(off, start);
+    var cnt = mcalcCounts(seq);
+    var fw = mcalFirstWork(off);
+    var fwLab = (fw === 1 ? '12/1' : '12/' + fw);
+    var offTxt = off.map(function (d) { return dLabel(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
+    var seg = '<div class="mstartseg">' +
+      '<button type="button" class="' + (start === 'am' ? 'on' : '') + '" data-mstart="am">' + fwLab + ' 오전(A) 시작</button>' +
+      '<button type="button" class="' + (start === 'pm' ? 'on' : '') + '" data-mstart="pm">' + fwLab + ' 오후(P) 시작</button>' +
+      '</div>';
+    var crewHtml = '';
+    if (info && info.status === 'ready' && info.crew && info.crew.length === 2) {
+      var focus = info.focus, partner = info.crew[0] === focus ? info.crew[1] : info.crew[0];
+      var fc = { am: cnt.am, pm: cnt.pm }, pc = { am: cnt.pm, pm: cnt.am };
+      var row = function (name, c, me) {
+        return '<div class="mdrvrow">' + esc(name) + ' 님' + (me ? '<span class="me">나</span>' : '') +
+          '<span class="mtot">오전 ' + c.am + '일 · 오후 ' + c.pm + '일 · 휴무 ' + cnt.off + '일</span></div>';
+      };
+      crewHtml = '<div class="mdrv">' + row(focus, fc, S.person === focus) + row(partner, pc, false) + '</div>';
+      if (info.seen) {
+        crewHtml += '<p class="mcalnote">12월 1~11일 실제 배차표와 대조해 시작 교대를 맞췄습니다' +
+          (info.seen > info.match ? ' (대체 기사가 있는 ' + (info.seen - info.match) + '일은 계산에서 뺐습니다)' : '') + '.</p>';
+      }
+    } else if (info && info.status === 'loading') {
+      crewHtml = '<p class="mcalnote">이 차량 기사 이름을 배차표에서 확인하는 중…</p>';
+    } else {
+      crewHtml = '<p class="mcalnote">이 차량의 기사 이름을 배차표에서 찾지 못했습니다. 일수 계산은 그대로 볼 수 있습니다.</p>';
+    }
+    return '<div class="mcalcbox">' +
+      '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 총 ' + off.length + '일</span></p>' +
+      seg + crewHtml +
+      '<div class="msum">' +
+        '<div class="msumbox am"><b>' + cnt.am + '</b><span>오전 A</span></div>' +
+        '<div class="msumbox pm"><b>' + cnt.pm + '</b><span>오후 P</span></div>' +
+        '<div class="msumbox off"><b>' + cnt.off + '</b><span>휴무</span></div>' +
+      '</div>' +
+      mcalcCalHtml(seq) +
+      '<p class="mcalnote">휴무일 다음 날마다 오전과 오후가 바뀝니다. ' +
+        (fw !== 1 ? '12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다. ' : '') + '</p>' +
+      '</div>';
+  }
+  function mcalcHtml(route) {
+    if (mcal.status === 'idle') { mcalLoad(); return '<div class="loading">계산 자료를 불러오는 중…</div>'; }
+    if (mcal.status === 'loading') return '<div class="loading">계산 자료를 불러오는 중…</div>';
+    if (mcal.status === 'error') return '<div class="emptybox">' + esc(mcal.error) + '<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
+    var rd = mcalRouteData(route);
+    if (!rd) return '';
+    var list = rd.vehicles || [];
+    var sel = (S.admin.mveh && S.admin.mveh[route]) || '';
+    var cur = null;
+    list.forEach(function (v) { if (v.no === sel) cur = v; });
+    var chips = list.map(function (v) {
+      return '<button type="button" class="chip' + (v.no === sel ? ' on' : '') + '" data-mveh="' + esc(v.no) + '">' + esc(v.no) + '</button>';
+    }).join('');
+    var html = '<div class="adtochead mcalc-head">🧮 휴무·오전/오후 일수 계산</div>' +
+      '<div class="field"><div class="label">차량번호(순번)</div><div class="chips vchips">' + chips + '</div></div>';
+    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 12월 휴무일과 오전(A)·오후(P) 일수를 계산합니다.</p>';
+    return html + mcalcBody(route, cur);
+  }
+
+  /* ---- 목차 5) 비상연락망 ----
+     · data/contacts.enc.json 은 개인일정(data/personal-cal.json)과 같은 방식
+       (관리 비밀번호 '4186' + sha256 열쇠 스트림 XOR + base64)으로 잠가 둔다.
+     · 관리자 잠금을 풀고 이 화면을 열 때만 풀어서 보여 주고, 잠그면 메모리·세션에서 지운다.
+     · 일반 탭(내 배차·전체 조회·주간 식단표)에서는 이 자료를 읽지도 그리지도 않는다. ---- */
+  var CT_URL = 'data/contacts.enc.json';
+  var CT_SS_KEY = 'dj_ct_plain_v1';          // sessionStorage: 이번에 연 동안만 두는 복호화본
+
+  var ct = { status: 'idle', error: '', data: null, pw: '', loading: null, q: '' };
+
+  function ctDecrypt(pw, payload) {
+    var bin = atob(String(payload || ''));
+    var n = bin.length, ks = pcalKeyBytes(pw, n), bytes = new Array(n), i;
+    for (i = 0; i < n; i++) bytes[i] = (bin.charCodeAt(i) & 255) ^ ks[i];
+    var text;
+    try {
+      text = new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+    } catch (e) {
+      text = '';
+      for (i = 0; i < n; i++) text += '%' + ('0' + bytes[i].toString(16)).slice(-2);
+      text = decodeURIComponent(text);
+    }
+    return JSON.parse(text);
+  }
+  function ctApply(data) {
+    var ms = ((data && data.members) || []).slice();
+    ms.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'ko'); });
+    ct.data = {
+      mainContacts: (data && data.mainContacts) || [],
+      members: ms,
+      count: ms.length,
+      updated: (data && data.updated) || ''
+    };
+    ct.status = 'ready';
+    ct.error = '';
+  }
+  function ctClear() {
+    ct.status = 'idle'; ct.error = ''; ct.data = null; ct.loading = null; ct.pw = ''; ct.q = '';
+    ssSet(CT_SS_KEY, null);
+  }
+  function ctRender() {
+    if (S.tab === 'admin' && S.admin.sub === 'contacts' && adminAuthed()) renderAdminContacts();
+  }
+  function ctLoad(pw) {
+    if (ct.loading) return ct.loading;
+    if (pw != null && pw !== '') ct.pw = String(pw);
+    if (!ct.pw) { ct.status = 'needpw'; ctRender(); return Promise.resolve(); }
+    var saved = ssGet(CT_SS_KEY);
+    if (saved) {
+      try { ctApply(JSON.parse(saved)); ctRender(); return Promise.resolve(); }
+      catch (e) { ssSet(CT_SS_KEY, null); }
+    }
+    ct.status = 'loading'; ct.error = '';
+    ctRender();
+    ct.loading = fetch(CT_URL + '?t=' + nowMs(), { cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) { var e1 = new Error('http'); e1.code = 'http'; throw e1; }
+      return res.json();
+    }).then(function (doc) {
+      ct.loading = null;
+      var data = null, bad = false;
+      try { data = ctDecrypt(ct.pw, doc && doc.payload); } catch (err) { bad = true; }
+      if (!data || !Array.isArray(data.members)) bad = true;
+      if (bad) { var e2 = new Error('decrypt'); e2.code = 'decrypt'; throw e2; }
+      try { ssSet(CT_SS_KEY, JSON.stringify(data)); } catch (err) {}
+      ctApply(data);
+      ctRender();
+    }).catch(function (err) {
+      ct.loading = null;
+      var dec = !!(err && err.code === 'decrypt');
+      ct.status = dec ? 'needpw' : 'error';
+      ct.error = dec
+        ? '비밀번호가 맞지 않습니다. 관리 비밀번호로 다시 열어 주세요.'
+        : '연락처를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요.';
+      if (dec) ct.pw = '';
+      ctRender();
+    });
+    return ct.loading;
+  }
+  function ctFilter() {
+    var ms = (ct.data && ct.data.members) || [];
+    var q = String(ct.q || '').replace(/\s+/g, '').toLowerCase();
+    if (!q) return ms;
+    var dig = q.replace(/[^0-9]/g, '');
+    return ms.filter(function (m) {
+      var nm = String(m.name || '').replace(/\s+/g, '').toLowerCase();
+      if (nm.indexOf(q) >= 0) return true;
+      if (dig && String(m.phone || '').replace(/[^0-9]/g, '').indexOf(dig) >= 0) return true;
+      return false;
+    });
+  }
+  function ctRowHtml(m) {
+    var tel = String(m.phone || '').replace(/[^0-9+]/g, '');
+    return '<a class="ctrow" href="tel:' + esc(tel) + '">' +
+      '<span class="ctname">' + esc(m.name) +
+        (m.uncertain ? '<span class="ctunc">확인 필요</span>' : '') + '</span>' +
+      '<span class="ctnum">' + esc(m.phone) + '</span>' +
+      '<svg class="ctcall" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8c1.2 2.3 3.1 4.2 5.4 5.4l1.8-1.8c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V19c0 .6-.4 1-1 1C10.6 20 4 13.4 4 5c0-.6.5-1 1-1h3.2c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2 1.9z"/></svg></a>';
+  }
+  function ctPushList() {
+    var head = $('#ctHead'), rows = $('#ctRows');
+    if (!head || !rows || !ct.data) return;
+    var list = ctFilter();
+    head.innerHTML = (ct.q ? '검색 결과 ' : '조합원 ') + '<span class="cnt">' + list.length + '명</span>';
+    rows.innerHTML = list.length ? list.map(ctRowHtml).join('')
+      : '<div class="emptybox">찾는 이름이나 번호가 없습니다.</div>';
+  }
+  function ctBodyHtml() {
+    var d = ct.data || { mainContacts: [], members: [] };
+    var mains = (d.mainContacts || []).map(function (c) {
+      var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
+      return '<a class="ctmain" href="tel:' + esc(tel) + '">' +
+        '<span class="ctml">' + esc(c.label) + '</span>' +
+        '<span class="ctmn">' + esc(c.phone) + '</span></a>';
+    }).join('');
+    return '<div class="field"><input id="ctFind" class="search" type="search" placeholder="이름 또는 전화번호 뒷자리 찾기" autocomplete="off" enterkeyhint="search"></div>' +
+      '<div class="adcard ctmaincard"><div class="adcardhead"><b>주요 연락처</b><span class="adsub">' + (d.mainContacts || []).length + '곳</span></div>' + mains + '</div>' +
+      '<div class="listhead" id="ctHead"></div>' +
+      '<div class="ctrows" id="ctRows"></div>' +
+      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 목록은 이 기기에 저장되지 않고, 관리자 잠금을 잠그면 바로 지워집니다.</p>';
+  }
+  function ctUnlock() {
+    var inp = $('#ctPw'), v = inp ? inp.value : '';
+    if (sha256Hex(v) !== ADMIN_PW_HASH) {
+      ct.status = 'needpw';
+      ct.error = '비밀번호가 맞지 않습니다.';
+      var card = $('#adminContacts .lockcard');
+      if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+      var err = $('#adminContacts .lockerr');
+      if (err) { err.hidden = false; err.textContent = ct.error; }
+      if (inp) { inp.value = ''; try { inp.focus(); } catch (e) {} }
+      return;
+    }
+    adminPwMem = v;
+    ct.status = 'idle'; ct.error = '';
+    ctLoad(v);
+  }
+  function renderAdminContacts() {
+    var box = $('#adminContacts');
+    if (!box) return;
+    if (ct.status === 'idle') { ctLoad(adminPwMem || null); if (ct.status === 'idle') return; }
+    var body;
+    if (ct.status === 'ready') body = ctBodyHtml();
+    else if (ct.status === 'needpw') {
+      body = '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
+        '<h2 class="locktitle">비밀번호 확인</h2>' +
+        '<p class="locksub">관리 비밀번호를 한 번 더 입력해 주세요</p>' +
+        '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
+        '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
+        '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
+    } else if (ct.status === 'error') {
+      body = '<div class="emptybox">' + esc(ct.error || '연락처를 불러오지 못했습니다.') + '</div>';
+    } else {
+      body = '<div class="loading">비상연락망을 여는 중…</div>';
+    }
+    box.innerHTML = adminMsgHtml() +
+      '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' + body;
+    if (ct.status === 'ready') {
+      var f = $('#ctFind');
+      if (f && ct.q) f.value = ct.q;
+      ctPushList();
+    }
   }
 
   /* 기기에서 고른 사진을 줄여서 localStorage에 넣는다 */
@@ -1704,6 +2070,7 @@
     var v = input ? input.value : '';
     if (sha256Hex(v) === ADMIN_PW_HASH) {
       ssSet(ADMIN_AUTH_KEY, '1');
+      adminPwMem = v;
       if (input) input.value = '';
       if (err) err.hidden = true;
       S.admin.msg = '';
@@ -1726,6 +2093,7 @@
 
   function adminLockNow() {
     ssSet(ADMIN_AUTH_KEY, null);
+    adminPwMem = '';
     S.admin.sub = 'home';
     S.admin.edit = null;
     S.admin.noticeEdit = null;
@@ -1735,6 +2103,7 @@
     if (S.admin.pev) { S.admin.pev.date = null; }
     /* 개인일정은 잠그면 메모리·세션에서 바로 지운다 (구글 연결 자체는 그대로 둔다) */
     pcalClear();
+    ctClear();
     gcal.byDate = {}; gcal.byId = {}; gcal.count = 0;
     gcal.range = null; gcal.loadKey = ''; gcal.syncedAt = '';
     var err = $('#adminErr');
@@ -3110,6 +3479,26 @@
     $('#adminMonthly').addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
+      var vb = t.closest('[data-mveh]');
+      if (vb) {
+        var no = vb.getAttribute('data-mveh');
+        var route0 = S.admin.mroute;
+        if (!S.admin.mveh) S.admin.mveh = {};
+        S.admin.mveh[route0] = no;
+        S.admin.mstart = '';
+        S.admin.msg = '';
+        var rd0 = mcalRouteData(route0), off0 = [];
+        ((rd0 && rd0.vehicles) || []).forEach(function (v) { if (v.no === no) off0 = v.off || []; });
+        mdrvLoad(route0, no, off0);
+        renderAdmin();
+        return;
+      }
+      var sb = t.closest('[data-mstart]');
+      if (sb) {
+        S.admin.mstart = sb.getAttribute('data-mstart');
+        renderAdmin();
+        return;
+      }
       var rb = t.closest('[data-mroute]');
       if (rb) {
         S.admin.mroute = rb.getAttribute('data-mroute');
@@ -3175,6 +3564,29 @@
         try { window.scrollTo(0, 0); } catch (err) {}
         return;
       }
+    });
+
+    /* 비상연락망 */
+    $('#adminContacts').addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-ctopen]')) { ctUnlock(); return; }
+    });
+    $('#adminContacts').addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || t.id !== 'ctFind') return;
+      ct.q = t.value || '';
+      ctPushList();
+    });
+    $('#adminContacts').addEventListener('search', function (e) {
+      var t = e.target;
+      if (!t || t.id !== 'ctFind') return;
+      ct.q = t.value || '';
+      ctPushList();
+    });
+    $('#adminContacts').addEventListener('keydown', function (e) {
+      if (!e.target || e.target.id !== 'ctPw') return;
+      if (e.key === 'Enter') { e.preventDefault(); ctUnlock(); }
     });
 
     $('#adminNotice').addEventListener('input', function (e) {

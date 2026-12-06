@@ -583,3 +583,61 @@ body.popopen{overflow:hidden}
 .pevtag{flex:0 0 auto;font-size:10.5px;font-weight:900;color:#6b7688;background:#eef1f6;border-radius:999px;padding:2px 7px;letter-spacing:0}
 .pevtag.gc{color:#174ea6;background:#e8f0fe}
 .pevtime{margin-top:3px;font-size:12.5px;font-weight:900;color:#1d4ed8}
+
+/* ===== 월배차 계산기 (휴무·오전/오후 일수) ===== */
+.mcalc-head{margin-top:20px}
+.vchips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:2px 1px 4px}
+.vchips .chip{padding:9px 2px;font-size:14.5px;border-radius:11px;text-align:center;font-variant-numeric:tabular-nums}
+.mcalcbox{background:#fff;border:1px solid var(--line);border-radius:16px;padding:13px 13px 11px;box-shadow:0 1px 3px rgba(20,35,60,.05);margin:2px 0 10px}
+.moffline{margin:0 0 10px;font-size:14.5px;font-weight:800;color:#33405a;line-height:1.65;word-break:keep-all}
+.moffline b{color:#0b1220;font-size:16px}
+.moffcnt{color:#b91c1c;font-weight:900;white-space:nowrap}
+.mstartseg{display:flex;background:#dbe2ee;border-radius:14px;padding:4px;margin:0 0 11px}
+.mstartseg button{flex:1;border:0;background:transparent;border-radius:11px;padding:9px 4px;font-size:13.5px;font-weight:900;color:#5b6577;letter-spacing:-.2px}
+.mstartseg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(16,24,40,.14)}
+.msum{display:flex;gap:7px;margin:0 0 9px}
+.msumbox{flex:1 1 0;background:#f6f8fc;border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}
+.msumbox b{display:block;font-size:22px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.msumbox span{font-size:11.5px;font-weight:800;color:var(--muted)}
+.msumbox.am b{color:#4d7c0f}
+.msumbox.pm b{color:#1d4ed8}
+.msumbox.off b{color:#dc2626}
+.mdrv{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.mdrvrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;font-weight:900;color:#22314d}
+.mdrvrow .me{background:#eaf1ff;color:#1d4ed8;border:1px solid #c7d8ff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:900}
+.mdrvrow .mtot{font-size:12.5px;font-weight:800;color:#5b6577}
+.mcalc-cal{padding:10px 10px 9px;margin:2px 0 6px}
+.mcalc-cal .calhead{padding:0 2px 7px}
+.mcalc-cal .calmonth{font-size:14.5px}
+.mcallegend{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#5b6577;white-space:nowrap}
+.mcallegend .sw{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(20,35,60,.14);margin-left:3px}
+.mcallegend .sw.am{background:#86efac;margin-left:0}
+.mcallegend .sw.pm{background:#93c5fd}
+.mcallegend .sw.off{background:#fca5a5}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.mcwd{text-align:center;font-size:11px;font-weight:800;color:#8791a3;padding:1px 0 3px}
+.mcwd.sun{color:#d05a5a}
+.mcwd.sat{color:#4a7cd0}
+.mpad{height:38px}
+.mcd{border-radius:9px;height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.mcd b{font-size:10.5px;font-weight:800;opacity:.72;font-variant-numeric:tabular-nums}
+.mcd span{font-size:13.5px;font-weight:900;margin-top:2px}
+.mcd.am{background:#f1fae3;color:#3f6212;box-shadow:inset 0 0 0 1px #cbe8a0}
+.mcd.pm{background:#eaf1ff;color:#1444a8;box-shadow:inset 0 0 0 1px #b9cdf5}
+.mcd.off{background:#fff2f2;color:#b91c1c;box-shadow:inset 0 0 0 1px #f5c2c2}
+.mcalnote{margin:7px 1px 0;color:#8791a3;font-size:12px;font-weight:700;line-height:1.55;word-break:keep-all}
+
+/* ===== 비상연락망 ===== */
+.ctlockcard{margin:10px auto 0;max-width:340px}
+.ctmaincard{padding:6px 10px 6px}
+.ctmaincard .adcardhead{padding:7px 4px 4px;margin:0}
+.ctmain{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 6px;border-top:1px solid #eef2f8;text-decoration:none;color:var(--txt)}
+.ctmain:first-of-type{border-top:0}
+.ctml{font-size:15px;font-weight:900;letter-spacing:-.2px}
+.ctmn{font-size:15px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums}
+.ctrow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:0 0 7px;text-decoration:none;color:var(--txt);box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.ctrow:active{background:#f5f9ff;border-color:#c7d8ff}
+.ctname{flex:1 1 auto;display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:900;letter-spacing:-.2px}
+.ctunc{font-size:10.5px;font-weight:900;color:#9a3412;background:#fff2e8;border:1px solid #fbd5bc;border-radius:999px;padding:1px 6px;white-space:nowrap}
+.ctnum{flex:0 0 auto;font-size:15px;font-weight:800;color:#33405a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctcall{flex:0 0 auto;width:15px;height:15px;fill:#8791a3;opacity:.9}
