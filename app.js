@@ -1885,6 +1885,14 @@
     var notes = [];
     if (haveActual) {
       notes.push('12월 1~11일은 카페 실제 배차표와 대조해 그대로 맞췄습니다.');
+      var extra = [], missed = [], dd;
+      for (dd = 1; dd <= 11; dd++) {
+        var planOff = off.indexOf(dd) >= 0;
+        if (act.map[dd] === 'off' && !planOff) extra.push('12/' + dd);
+        if (act.map[dd] !== 'off' && planOff) missed.push('12/' + dd);
+      }
+      if (extra.length) notes.push('월배차표에는 없지만 실제 표에서 쉰 날: ' + extra.join(', '));
+      if (missed.length) notes.push('월배차표 휴무인데 실제로 근무한 날: ' + missed.join(', '));
       notes.push('12월 12일 이후는 월배차표의 휴무일과 <b>휴무 다음 날 오전↔오후가 바뀌는 규칙</b>으로 계산했습니다.');
     } else if (manual) {
       notes.push('직접 고른 시작 교대로 12월 전체를 다시 계산한 화면입니다. 실제 배차표와 다를 수 있습니다.');
@@ -1919,7 +1927,7 @@
       crewHtml = '<p class="mcalnote">이 차량의 기사 이름을 배차표에서 찾지 못했습니다. 일수 계산은 그대로 볼 수 있습니다.</p>';
     }
     return '<div class="mcalcbox">' +
-      '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 총 ' + off.length + '일</span></p>' +
+      '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 월배차표 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 계획 ' + off.length + '일</span></p>' +
       seg +
       (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
       crewHtml +
