@@ -490,9 +490,12 @@ body.popopen{overflow:hidden}
 .upwhen{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#6b7688;background:#eef1f6;border-radius:999px;padding:3px 9px}
 
 /* 개인일정 달력은 교대 색 없이 오늘·고른 날·일정 있는 날만 */
-.pcal .cald.has{background:#eaf1ff;box-shadow:inset 0 0 0 1px var(--blue-line)}
-.pcal .cald.has::after{background:var(--blue)}
-.pcal .cald.on::after{display:block}
+/* 일정이 거의 매일 있어도 고른 날이 한눈에 보이도록, 있는 날은 점만 찍고 바탕은 아주 옅게 둔다 */
+.pcal .cald{background:#f7f9fd}
+.pcal .cald.has{background:#f2f6ff;box-shadow:none;color:#3a4a6b;font-weight:800}
+.pcal .cald.has::after{background:var(--blue);opacity:.75}
+.pcal .cald.on{background:#dbe8ff;color:#1444a8;font-weight:900;box-shadow:inset 0 0 0 2px var(--blue),0 0 0 2px rgba(29,78,216,.16)}
+.pcal .cald.on::after{display:block;opacity:1}
 .adminmsg{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#eaf1ff;border:1px solid var(--blue-line);color:#1a3fb0;font-size:13.5px;font-weight:800;line-height:1.45}
 .adcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin:0 0 10px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .adcardhead{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px}
@@ -555,7 +558,19 @@ body.popopen{overflow:hidden}
 .exportmsg{font-size:12.5px;font-weight:800;color:#0f766e}
 .exportbox{width:100%;margin-top:9px;min-height:110px;border:1px solid var(--line);border-radius:11px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#3b4757;background:#fff;resize:vertical}
 
-/* ===== 관리 · 개인일정 — 구글 캘린더 연결 ===== */
+/* ===== 관리 · 개인일정 — 구글 캘린더 일정 보기 전용 ===== */
+.pcalbanner{display:flex;flex-direction:column;gap:3px;background:#eef4ff;border:1px solid var(--blue-line);border-radius:14px;padding:9px 12px;margin:0 0 10px}
+.pcalbtop{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.pcalbtop b{font-size:13px;font-weight:900;color:#1e3a8a;letter-spacing:-.2px;word-break:keep-all}
+.pcalbcnt{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#2f56c8;background:#fff;border:1px solid var(--blue-line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.pcalbanner small{font-size:11.5px;font-weight:700;color:#5a6b83;line-height:1.45;word-break:keep-all}
+.pcalbanner.live{background:#eefaf4;border-color:#b9e6cf}
+.pcalbanner.live .pcalbtop b{color:#0f766e}
+.pcalbanner.live .pcalbcnt{color:#0f766e;border-color:#b9e6cf}
+.pcalbanner.live small{color:#3f6b5c}
+.pcalbanner.err{background:#fff5f5;border-color:#f3c6c6}
+.pcalbanner.err .pcalbtop b,.pcalbanner.err .pcalbcnt,.pcalbanner.err small{color:#b91c1c}
+.pcalbanner.err .pcalbcnt{border-color:#f3c6c6}
 .gcarcard .gcarmsg{margin:0 0 8px;font-size:13.5px;font-weight:700;color:#3b4757;line-height:1.5;word-break:keep-all}
 .gcarcard .gcarmsg b{font-weight:900}
 .gcarcard .gcarmsg.ok{color:#0f766e}

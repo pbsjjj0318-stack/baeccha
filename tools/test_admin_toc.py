@@ -122,34 +122,21 @@ with sync_playwright() as pw:
     shot(page, 'admin-toc-5-personal-390.png')
     print('personal empty days:', page.eval_on_selector('#adminPersonal .adhead', 'e => e.textContent'))
 
-    # 추가
-    page.fill('#pTitle', '테스트 일정')
-    page.fill('#pMemo', '확인용 메모')
-    page.click('#adminPersonal [data-psave]')
-    page.wait_for_timeout(600)
-    pev = page.evaluate("() => JSON.parse(localStorage.getItem('dj_personal_events_v1') || '{}')")
-    print('AFTER ADD:', json.dumps(pev, ensure_ascii=False))
-    shot(page, 'admin-toc-5b-personal-added-390.png')
+    # 보기 전용 — 적기 폼·수정/삭제 버튼이 없어야 한다
+    print('personal view-only:', page.evaluate(
+        "() => ({form: !!document.querySelector('#adminPersonal #pTitle'),"
+        " btns: document.querySelectorAll('#adminPersonal [data-pedit],[data-pdel],[data-psave]').length,"
+        " items: [...document.querySelectorAll('#adminPersonal .pevitem .pevtags, #adminPersonal .pevitem .pevtag')].map(e=>e.textContent),"
+        " banner: (document.querySelector('#adminPersonal .pcalbanner')||{}).innerText})"))
 
-    # 달력 점 표시 확인
+    # 달력 점·예정된 일정
     print('cal dots:', page.evaluate("() => document.querySelectorAll('#adminPersonal .cald.has').length"),
           'upcoming:', page.evaluate("() => document.querySelectorAll('#adminPersonal .upev').length"))
 
-    # 수정
-    page.click('#adminPersonal [data-pedit]')
-    page.wait_for_timeout(300)
-    page.fill('#pTitle', '고친 일정')
-    page.click('#adminPersonal [data-psave]')
-    page.wait_for_timeout(500)
-    print('AFTER EDIT:', page.evaluate("() => JSON.parse(localStorage.getItem('dj_personal_events_v1') || '{}')"))
-
-    # 삭제
-    page.click('#adminPersonal [data-pdel]')
-    page.wait_for_timeout(300)
-    shot(page, 'admin-toc-5c-personal-delete-ask-390.png')
-    page.click('#adminPersonal [data-pdelok]')
-    page.wait_for_timeout(500)
-    print('AFTER DELETE:', page.evaluate("() => localStorage.getItem('dj_personal_events_v1')"))
+    # 날짜를 눌러도 그 날 일정만 바뀐다
+    page.click('#adminPersonal [data-pday="2026-12-17"]')
+    page.wait_for_timeout(400)
+    print('12/17:', page.evaluate("() => [...document.querySelectorAll('#adminPersonal .pevitem .pevtop b')].map(e=>e.textContent)"))
 
     # 일반 화면에 새지 않는지
     page.get_by_role('button', name='🚌 내 배차').click()

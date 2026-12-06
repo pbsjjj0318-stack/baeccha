@@ -1536,7 +1536,7 @@
           '<span class="adtocmain"><b>' + m.name + '</b><small>' + m.sub + '</small></span>' +
           '<span class="adtocarrow" aria-hidden="true">›</span></button>';
       }).join('') + '</div>' +
-      '<p class="adtocnote">고친 배차·식단은 이 기기에만 저장되고 다른 기사님 폰에는 보이지 않습니다. 개인일정은 구글 캘린더와 연결해 함께 쓸 수 있습니다.</p>';
+      '<p class="adtocnote">고친 배차·식단은 이 기기에만 저장되고 다른 기사님 폰에는 보이지 않습니다. 개인일정은 구글 캘린더 일정을 가져와 보기만 합니다.</p>';
   }
 
   /* ---- 목차 1) 월배차 ---- */
@@ -1707,6 +1707,7 @@
       if (input) input.value = '';
       if (err) err.hidden = true;
       S.admin.msg = '';
+      pcalLoad(v);
       renderAdmin();
       return true;
     }
@@ -1731,7 +1732,11 @@
     S.admin.del = null;
     S.admin.draft = {};
     S.admin.msg = '';
-    if (S.admin.pev) { S.admin.pev.editId = null; S.admin.pev.editDate = null; S.admin.pev.delId = null; S.admin.pev.draft = {}; }
+    if (S.admin.pev) { S.admin.pev.date = null; }
+    /* 개인일정은 잠그면 메모리·세션에서 바로 지운다 (구글 연결 자체는 그대로 둔다) */
+    pcalClear();
+    gcal.byDate = {}; gcal.byId = {}; gcal.count = 0;
+    gcal.range = null; gcal.loadKey = ''; gcal.syncedAt = '';
     var err = $('#adminErr');
     if (err) err.hidden = true;
     var box = $('#adminExportBox');
@@ -2089,8 +2094,135 @@
     render();
   }
 
-  /* ---- 목차 4) 개인일정 — 이 기기에 저장하고, 연결하면 구글 캘린더와 양방향으로 주고받는다 ---- */
-  var PEV_KEY = 'dj_personal_events_v1';   // { 'YYYY-MM-DD': [{id,title,memo}] }
+  /* ---- 목차 4) 개인일정 — 구글 캘린더 일정을 가져와 '보기만' 한다.
+          · 관리 비밀번호(4186)로 잠금을 풀면 data/personal-cal.json 의 암호문을 그 비밀번호로 풀어
+            가져다 둔 일정이 곧바로 보인다. (구글 로그인 없이도 보임)
+          · 🔗 구글 캘린더에 연결하면 그 계정의 최신 일정을 API 로 새로 받아 그것을 보여 준다.
+          · 이 화면에서는 적기·고치기·지우기를 하지 않는다. 일정은 구글 캘린더 앱에서 고친다. ---- */
+  var PCAL_URL = 'data/personal-cal.json';   // 암호문 — 공개 저장소에 평문 일정을 두지 않는다
+  var PCAL_SS_KEY = 'dj_pcal_plain_v1';      // sessionStorage: 이번에 연 동안만 두는 복호화본
+
+  var pcal = {
+    status: 'idle',      // idle | loading | ready | error
+    error: '',
+    updated: '',
+    updatedLabel: '',
+    events: [],
+    byDate: {},
+    count: 0,
+    loading: null,
+    pw: '',            // 잠금을 풀 때 넣은 비밀번호 — 이번 화면 안에서만 들고 있는다 (저장 안 함)
+    retried: false
+  };
+
+  function pcalStampLabel(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    if (!m) return '';
+    return parseInt(m[2], 10) + '/' + parseInt(m[3], 10) + ' ' + m[4] + ':' + m[5];
+  }
+  /* 열쇠 스트림: sha256(비밀번호 + '|' + i) 를 i = 0, 1, 2 … 순서로 이어 붙인 바이트 (앱 밖 도구와 같은 규칙) */
+  function pcalKeyBytes(pw, n) {
+    var out = [], i = 0, hex, j;
+    while (out.length < n) {
+      hex = sha256Hex(String(pw) + '|' + i);
+      for (j = 0; j < 64 && out.length < n; j += 2) out.push(parseInt(hex.substr(j, 2), 16));
+      i += 1;
+    }
+    return out;
+  }
+  function pcalDecrypt(pw, payload) {
+    var bin = atob(String(payload || ''));
+    var n = bin.length, ks = pcalKeyBytes(pw, n), bytes = new Array(n), i;
+    for (i = 0; i < n; i++) bytes[i] = (bin.charCodeAt(i) & 255) ^ ks[i];
+    var text;
+    try {
+      text = new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+    } catch (e) {
+      text = '';
+      for (i = 0; i < n; i++) text += '%' + ('0' + bytes[i].toString(16)).slice(-2);
+      text = decodeURIComponent(text);
+    }
+    return JSON.parse(text);
+  }
+  function pcalClear() {
+    pcal.status = 'idle'; pcal.error = ''; pcal.updated = ''; pcal.updatedLabel = '';
+    pcal.events = []; pcal.byDate = {}; pcal.count = 0; pcal.loading = null;
+    pcal.pw = ''; pcal.retried = false;
+    ssSet(PCAL_SS_KEY, null);
+  }
+  function pcalApply(data) {
+    var evs = (data && data.events) || [];
+    var byDate = {}, byId = {}, n = 0;
+    evs.forEach(function (e) {
+      if (!e || !e.title) return;
+      var ds = (Array.isArray(e.dates) && e.dates.length) ? e.dates : [e.date];
+      if (!ds[0]) return;
+      var id = 'p:' + (e.id || (ds[0] + ':' + e.title));
+      if (byId[id]) return;
+      var item = {
+        id: id, gcal: true, readOnly: true,
+        title: e.title,
+        memo: e.memo || '',
+        date: ds[0],
+        dates: ds.slice(0),
+        time: e.time || '',
+        timeSort: typeof e.timeSort === 'number' ? e.timeSort : -1
+      };
+      byId[id] = item;
+      n += 1;
+      ds.forEach(function (d) { (byDate[d] = byDate[d] || []).push(item); });
+    });
+    Object.keys(byDate).forEach(function (d) {
+      byDate[d].sort(function (a, b) {
+        if (a.timeSort !== b.timeSort) return a.timeSort - b.timeSort;
+        return String(a.title).localeCompare(String(b.title), 'ko');
+      });
+    });
+    pcal.events = evs;
+    pcal.byDate = byDate;
+    pcal.count = n;
+    pcal.updated = (data && data.updated) || '';
+    pcal.updatedLabel = pcalStampLabel(pcal.updated);
+    pcal.status = 'ready';
+    pcal.error = '';
+  }
+  /* 잠금을 풀 때 부른다 — 세션에 남아 있으면 그것을 쓰고, 없으면 암호문을 받아 그 자리에서 푼다. */
+  function pcalLoad(pw) {
+    if (pcal.loading) return pcal.loading;
+    if (pw != null && pw !== '') pcal.pw = String(pw);
+    var saved = ssGet(PCAL_SS_KEY);
+    if (saved) {
+      try { pcalApply(JSON.parse(saved)); return Promise.resolve(); }
+      catch (e) { ssSet(PCAL_SS_KEY, null); }
+    }
+    pcal.status = 'loading'; pcal.error = '';
+    pcalRender();
+    pcal.loading = fetch(PCAL_URL + '?t=' + nowMs(), { cache: 'no-store' }).then(function (res) {
+      if (!res || !res.ok) { var e1 = new Error('http'); e1.code = 'http'; throw e1; }
+      return res.json();
+    }).then(function (doc) {
+      pcal.loading = null;
+      var data = null, bad = false;
+      try { data = pcalDecrypt(pw, doc && doc.payload); } catch (err) { bad = true; }
+      if (!data || !Array.isArray(data.events)) bad = true;
+      if (bad) { var e2 = new Error('decrypt'); e2.code = 'decrypt'; throw e2; }
+      try { ssSet(PCAL_SS_KEY, JSON.stringify(data)); } catch (err) {}
+      pcalApply(data);
+      pcalRender();
+    }).catch(function (err) {
+      pcal.loading = null;
+      pcal.status = 'error';
+      pcal.error = (err && err.code === 'decrypt')
+        ? '가져다 둔 일정을 열지 못했어요. 관리자 비밀번호로 잠금을 다시 풀어 주세요.'
+        : '가져다 둔 일정을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 열어 주세요.';
+      pcalRender();
+    });
+    return pcal.loading;
+  }
+  function pcalRender() {
+    if (S.tab !== 'admin' || S.admin.sub !== 'personal' || !adminAuthed()) return;
+    renderAdminPersonal();
+  }
 
   /* 구글 캘린더 연동 — 가족 앱과 같은 파이어베이스 프로젝트를 쓴다.
      일반 탭에서는 아무것도 뜨지 않고, 관리 → 개인일정에서만 이 코드가 돈다. */
@@ -2407,6 +2539,7 @@
       title: ev.summary || '(제목 없음)',
       memo: ev.description || '',
       date: dates[0],
+      dates: dates,
       time: gcalTimeLabel(ev),
       timeSort: gcalTimeSort(ev)
     };
@@ -2496,122 +2629,7 @@
     gcalLoad(gcalWantRange());
   }
 
-  /* ---------------- 구글 캘린더: 일정 적기·고치기·지우기 ---------------- */
-  function gcalCreate(date, title, memo) {
-    if (gcal.pending) return;
-    gcal.pending = true;
-    S.admin.msg = '구글 캘린더에 적는 중…';
-    gcalRangeRender();
-    gcalApi('', { method: 'POST', body: {
-      summary: title,
-      description: memo || '',
-      start: { date: date },
-      end: { date: addDays(date, 1) }
-    } }).then(function (data) {
-      gcal.pending = false;
-      var st = S.admin.pev;
-      if (data && data.id) gcalAddEvent(data);
-      if (st) {
-        st.editId = null; st.editDate = null; st.delId = null;
-        st.date = date; st.month = date.slice(0, 7); st.draft = { date: date };
-      }
-      S.admin.msg = mLabel(date) + ' (' + wdOf(date) + ') 일정을 구글 캘린더에 추가했습니다.';
-      gcalRangeRender();
-      gcal.loadKey = '';
-      gcalLoad(gcalWantRange());
-    }).catch(gcalFail);
-  }
-
-  function gcalEditBody(raw, date, title, memo) {
-    raw = raw || {};
-    var s = raw.start || {}, e = raw.end || {};
-    var body = { summary: title, description: memo || '' };
-    if (s.date) {
-      var days = 1;
-      if (e.date) {
-        days = Math.round((pdate(e.date) - pdate(s.date)) / 86400000);
-        if (!(days > 0)) days = 1;
-      }
-      body.start = { date: date };
-      body.end = { date: addDays(date, days) };
-    } else if (s.dateTime) {
-      var delta = Math.round((pdate(date) - pdate(String(s.dateTime).slice(0, 10))) / 86400000);
-      body.start = { dateTime: shiftIsoDate(s.dateTime, delta) };
-      body.end = { dateTime: shiftIsoDate(e.dateTime || s.dateTime, delta) };
-      if (s.timeZone) body.start.timeZone = s.timeZone;
-      if (e.timeZone) body.end.timeZone = e.timeZone;
-    } else {
-      body.start = { date: date };
-      body.end = { date: addDays(date, 1) };
-    }
-    return body;
-  }
-
-  function gcalSaveEdit(item, date, title, memo) {
-    if (gcal.pending) return;
-    gcal.pending = true;
-    S.admin.msg = '구글 캘린더에 고치는 중…';
-    gcalRangeRender();
-    var body = gcalEditBody(item.raw, date, title, memo);
-    gcalApi('/' + encodeURIComponent(item.raw.id), { method: 'PATCH', body: body }).then(function (data) {
-      gcal.pending = false;
-      var st = S.admin.pev;
-      gcalDropEvent(item.id);
-      if (data && data.id) gcalAddEvent(data);
-      if (st) {
-        st.editId = null; st.editDate = null; st.delId = null;
-        st.date = date; st.month = date.slice(0, 7); st.draft = { date: date };
-      }
-      S.admin.msg = '구글 캘린더 일정을 고쳤습니다.';
-      gcalRangeRender();
-      gcal.loadKey = '';
-      gcalLoad(gcalWantRange());
-    }).catch(gcalFail);
-  }
-
-  function gcalDelete(item) {
-    if (gcal.pending) return;
-    gcal.pending = true;
-    S.admin.msg = '구글 캘린더에서 지우는 중…';
-    gcalRangeRender();
-    gcalApi('/' + encodeURIComponent(item.raw.id), { method: 'DELETE' }).then(function () {
-      gcal.pending = false;
-      var st = S.admin.pev;
-      gcalDropEvent(item.id);
-      if (st) {
-        st.delId = null;
-        if (st.editId === item.id) { st.editId = null; st.editDate = null; st.draft = {}; }
-      }
-      S.admin.msg = '구글 캘린더 일정을 지웠습니다.';
-      gcalRangeRender();
-      gcal.loadKey = '';
-      gcalLoad(gcalWantRange());
-    }).catch(function (err) {
-      if (err && err.status === 404) {
-        gcal.pending = false;
-        var st2 = S.admin.pev;
-        gcalDropEvent(item.id);
-        if (st2) {
-          st2.delId = null;
-          if (st2.editId === item.id) { st2.editId = null; st2.editDate = null; st2.draft = {}; }
-        }
-        S.admin.msg = '구글 캘린더에 이미 없던 일정이에요. 목록에서 지웠습니다.';
-        gcalRangeRender();
-        return;
-      }
-      gcalFail(err);
-    });
-  }
-
-  /* ---------------- 개인일정 화면 ---------------- */
-  function pevAll() {
-    var o = storeJson(PEV_KEY, {});
-    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
-  }
-  function pevList(map, ds) {
-    var a = map[ds];
-    return Array.isArray(a) ? a : [];
-  }
+  /* ---------------- 개인일정 화면 (보기 전용) ---------------- */
   function pevMonthShift(n) {
     var st = S.admin.pev;
     if (!st) return;
@@ -2621,53 +2639,73 @@
     st.month = y + '-' + ('0' + mo).slice(-2);
   }
 
-  /* 이 기기 일정 + 구글 캘린더 일정을 한 장으로 합친다 */
-  function pevDisplayMap() {
-    var local = pevAll();
-    var out = {};
-    Object.keys(local).forEach(function (ds) {
-      out[ds] = pevList(local, ds).map(function (e) {
-        return { id: e.id, title: e.title, memo: e.memo, local: true, time: '', timeSort: -1 };
-      });
-    });
-    if (gcal.token) {
-      Object.keys(gcal.byDate).forEach(function (ds) {
-        out[ds] = (out[ds] || []).concat(gcal.byDate[ds]);
-      });
-    }
-    Object.keys(out).forEach(function (ds) {
-      out[ds].sort(function (a, b) {
-        if (a.timeSort !== b.timeSort) return a.timeSort - b.timeSort;
-        return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
-      });
-    });
-    return out;
+  /* 보여 줄 일정: 구글에 연결해 최신 일정을 받았으면 그것, 아니면 비밀번호로 푼 가져다 둔 일정 */
+  function pevSource() {
+    if (gcal.token && gcal.status === 'ready') return { map: gcal.byDate, live: true, count: gcal.count };
+    return { map: pcal.byDate, live: false, count: pcal.count };
+  }
+  function pevList(map, ds) {
+    var a = map && map[ds];
+    return Array.isArray(a) ? a : [];
+  }
+  function pevMonthsLabel(map) {
+    var ym = {};
+    Object.keys(map || {}).forEach(function (d) { ym[String(d).slice(0, 7)] = 1; });
+    var list = Object.keys(ym).sort();
+    if (!list.length) return '';
+    var first = parseInt(list[0].slice(5, 7), 10);
+    var last = parseInt(list[list.length - 1].slice(5, 7), 10);
+    if (first === last) return first + '월';
+    return first + '월~' + last + '월';
+  }
+  function pevRangeLabel(e) {
+    var ds = (e && e.dates) || [];
+    if (ds.length > 1) return dLabel(ds[0]) + ' ~ ' + dLabel(ds[ds.length - 1]) + ' · ' + ds.length + '일';
+    return '';
+  }
+  function pevMemoText(e) {
+    return String((e && e.memo) || '').replace(/<[^>]+>/g, '').trim();
+  }
+
+  function pcalBannerHtml(src) {
+    var basis = pevMonthsLabel(src.map);
+    var msg;
+    if (src.live) msg = '구글 캘린더에 연결돼 최신 일정을 보여 주고 있어요.';
+    else if (pcal.status === 'loading') msg = '가져다 둔 일정을 여는 중이에요…';
+    else if (pcal.status === 'error') msg = pcal.error;
+    else if (pcal.updatedLabel) msg = pcal.updatedLabel + '에 구글 캘린더에서 가져다 둔 일정이에요. 연결하면 최신 일정으로 바뀝니다.';
+    else msg = '구글 캘린더에서 가져다 둔 일정이에요. 연결하면 최신 일정으로 바뀝니다.';
+    return '<div class="pcalbanner' + (src.live ? ' live' : '') + ((!src.live && pcal.status === 'error') ? ' err' : '') + '">' +
+      '<div class="pcalbtop"><b>📅 구글 캘린더 일정</b>' +
+        '<span class="pcalbcnt">총 ' + src.count + '건' + (basis ? ' · ' + basis + ' 기준' : '') + '</span></div>' +
+      '<small>' + esc(msg) + '</small></div>';
   }
 
   function gcalCardHtml() {
     var on = !!gcal.token;
     var h = '<div class="adcard gcarcard">' +
       '<div class="adcardhead"><b>📅 구글 캘린더</b><span class="adsub">' +
-        (on ? esc(gcal.email || GCAL_EMAIL) : '이 기기 저장') + '</span></div>';
+        (on ? esc(gcal.email || GCAL_EMAIL) : '연결하면 최신 일정') + '</span></div>';
 
     if (gcal.status === 'connecting') {
       h += '<p class="gcarmsg">구글 로그인 창을 여는 중이에요. 병수 님 계정(' + esc(GCAL_EMAIL) + ')을 골라 주세요.</p>';
     } else if (on) {
-      h += '<p class="gcarmsg ok">✅ 연결됐어요. 여기서 적거나 고친 일정이 구글 캘린더에 바로 저장됩니다.</p>';
+      h += '<p class="gcarmsg ok">✅ 연결됐어요. 구글 캘린더의 최신 일정을 이 화면에 그대로 보여 줍니다.</p>';
       if (gcal.status === 'loading') h += '<p class="gcarsub">일정을 불러오는 중…</p>';
       else if (gcal.status === 'error') h += '<p class="gcarsub">' +
-        (gcal.syncedAt ? gcal.syncedAt + '에 받은 일정을 보여 주고 있어요.' : '일정을 불러오지 못했어요. 아래 안내를 확인해 주세요.') + '</p>';
+        (gcal.syncedAt ? gcal.syncedAt + '에 받은 일정을 보여 주고 있어요.'
+                       : '일정을 불러오지 못해 가져다 둔 일정을 보여 주고 있어요.') + '</p>';
       else h += '<p class="gcarsub">' + (gcal.syncedAt ? gcal.syncedAt + ' 기준 · ' : '') +
-        (gcal.count ? '불러온 일정 ' + gcal.count + '건' : '불러온 일정 없음') + '</p>';
+        (gcal.count ? '불러온 일정 ' + gcal.count + '건 · 보기 전용' : '불러온 일정 없음') + '</p>';
       h += '<div class="adrowacts">' +
         '<button type="button" class="adbtn" data-gcalrefresh="1">🔄 새로고침</button>' +
         '<button type="button" class="adbtn danger" data-gcalout="1">연결 해제</button></div>';
     } else {
-      h += '<p class="gcarmsg">지금은 <b>이 기기에만</b> 저장돼요. 연결하면 폰·PC 어디서든 같은 일정이 보이고 구글 캘린더 앱에도 나옵니다.</p>' +
+      h += '<p class="gcarmsg">지금은 <b>가져다 둔 일정</b>을 보여 줘요. 연결하면 구글 캘린더의 최신 일정을 바로 불러옵니다.</p>' +
         '<button type="button" class="adbtn primary gcalbtn" data-gcalconnect="1">' +
         (gcal.expired || gcal.error ? '🔄 구글 캘린더 다시 연결' : '🔗 구글 캘린더 연결') +
         ' (' + esc(GCAL_EMAIL) + ')</button>' +
-        '<p class="gcarsub">처음 연결할 때 구글 화면에서 병수 님 계정을 고르고 <b>계속</b>·<b>허용</b>을 눌러 주세요.</p>';
+        '<p class="gcarsub">구글 화면에서 병수 님 계정을 고르고 <b>계속</b>·<b>허용</b>을 눌러 주세요.</p>';
     }
 
     if (gcal.error) {
@@ -2685,28 +2723,25 @@
     var box = $('#adminPersonal');
     if (!box) return;
     var st = S.admin.pev;
-    if (!st) st = S.admin.pev = { month: null, date: null, editId: null, editDate: null, delId: null, draft: {} };
+    if (!st) st = S.admin.pev = { month: null, date: null };
     var today = kstToday();
     if (!st.month) st.month = today.slice(0, 7);
     if (!st.date) st.date = today;
-    var draft = st.draft || {};
 
     gcalRestore();
     if (!gcal.fbFailed) { try { gcalFbInit(false).catch(function () {}); } catch (e) {} }
     gcalEnsureFor(false);
-
-    var map = pevDisplayMap();
-    var list = pevList(map, st.date);
-
-    var editing = null;
-    list.forEach(function (e) { if (st.editId && e.id === st.editId) editing = e; });
-    if (!editing && st.editId) {
-      /* 다른 날에 걸친 구글 일정을 고칠 때도 값을 채운다 */
-      editing = gcalById(st.editId);
+    /* 잠금을 푼 뒤에 화면을 다시 열었을 때 — 세션에 풀어 둔 일정이 있으면 그 자리에서 바로 쓴다 */
+    if (pcal.status === 'idle') pcalLoad(null);
+    else if (pcal.status === 'error' && !pcal.retried && pcal.pw) {
+      /* 한 번 못 받았을 때 화면을 다시 열면 한 번만 더 시도한다 (같은 자리에서 되풀이하지 않게) */
+      pcal.retried = true;
+      pcalLoad(pcal.pw);
     }
-    var dateVal = draft.date != null ? draft.date : (st.editId && st.editDate ? st.editDate : st.date);
-    var titleVal = draft.title != null ? draft.title : (editing ? (editing.title || '') : '');
-    var memoVal = draft.memo != null ? draft.memo : (editing ? (editing.memo || '') : '');
+
+    var src = pevSource();
+    var map = src.map;
+    var list = pevList(map, st.date);
 
     /* 달력 */
     var y = parseInt(st.month.slice(0, 4), 10), mo = parseInt(st.month.slice(5, 7), 10);
@@ -2718,72 +2753,54 @@
       ds = st.month + '-' + ('0' + d).slice(-2);
       n = pevList(map, ds).length;
       cells += '<button type="button" class="cald' + (n ? ' has' : '') + (ds === today ? ' today' : '') +
-        (ds === st.date ? ' on' : '') + '" data-pday="' + ds + '"><span class="dn">' + d + '</span></button>';
+        (ds === st.date ? ' on' : '') + '" data-pday="' + ds + '">' +
+        '<span class="dn">' + d + '</span></button>';
     }
     var wdRow = WD.map(function (w, idx) {
       return '<div class="calwd' + (idx === 0 ? ' sun' : (idx === 6 ? ' sat' : '')) + '">' + w + '</div>';
     }).join('');
 
-    /* 고른 날 일정 */
+    /* 고른 날 일정 — 전부 보기 전용 */
     var items = list.length ? list.map(function (e) {
-      var del = st.delId === e.id;
-      var badge = e.gcal
-        ? '<span class="pevtag gc">구글</span>'
-        : (gcal.token ? '<span class="pevtag">기기</span>' : '');
-      return '<div class="pevitem' + (st.editId === e.id ? ' editing' : '') + '">' +
-        '<div class="pevtop"><b>' + esc(e.title || '제목 없음') + '</b>' + badge + '</div>' +
+      var rng = pevRangeLabel(e);
+      var memo = pevMemoText(e);
+      return '<div class="pevitem">' +
+        '<div class="pevtop"><b>' + esc(e.title || '제목 없음') + '</b><span class="pevtag gc">구글</span></div>' +
         (e.time ? '<div class="pevtime">🕘 ' + esc(e.time) + '</div>' : '') +
-        (e.memo ? '<div class="pevsub">' + esc(e.memo).replace(/\n/g, '<br>') + '</div>' : '') +
-        (del
-          ? '<div class="nitemacts"><span class="nask">정말 삭제할까요?</span>' +
-            '<button type="button" class="adbtn danger" data-pdelok="' + esc(e.id) + '">삭제</button>' +
-            '<button type="button" class="adbtn" data-pdelno="1">취소</button></div>'
-          : '<div class="nitemacts">' +
-            '<button type="button" class="adbtn" data-pedit="' + esc(e.id) + '">수정</button>' +
-            '<button type="button" class="adbtn danger" data-pdel="' + esc(e.id) + '">삭제</button></div>') +
+        (rng ? '<div class="pevsub">' + esc(rng) + '</div>' : '') +
+        (memo ? '<div class="pevsub">' + esc(memo).replace(/\n/g, '<br>') + '</div>' : '') +
         '</div>';
-    }).join('') : '<div class="emptybox pevempty">이 날은 적어 둔 일정이 없습니다.</div>';
+    }).join('') : '<div class="emptybox pevempty">이 날은 일정이 없습니다.</div>';
 
-    /* 예정된 일정 */
+    /* 예정된 일정 — 오늘부터. 여러 날 일정은 한 번만 */
     var up = [], seenUp = {};
     Object.keys(map).forEach(function (k) {
       if (String(k) < today) return;
       pevList(map, k).forEach(function (e) {
-        /* 여러 날에 걸친 구글 일정은 첫날에 한 번만 보여 준다 */
-        if (e.gcal) { if (seenUp[e.id]) return; seenUp[e.id] = 1; }
+        var key = e.id || (k + '|' + e.title);
+        if (seenUp[key]) return;
+        seenUp[key] = 1;
         up.push({ d: String(k), e: e });
       });
     });
     up.sort(function (a, b) {
       if (a.d !== b.d) return a.d < b.d ? -1 : 1;
-      return (a.e.timeSort || -1) - (b.e.timeSort || -1);
+      return (a.e.timeSort == null ? -1 : a.e.timeSort) - (b.e.timeSort == null ? -1 : b.e.timeSort);
     });
-    var upHtml = up.length ? up.slice(0, 30).map(function (x) {
+    var upHtml = up.length ? up.slice(0, 120).map(function (x) {
       var away = Math.round((pdate(x.d) - pdate(today)) / 86400000);
       var when = away === 0 ? '오늘' : (away === 1 ? '내일' : away + '일 뒤');
+      var tm = x.e.time ? ' · ' + x.e.time : '';
       return '<button type="button" class="upev" data-pjump="' + esc(x.d) + '">' +
         '<span class="update">' + dLabel(x.d) + '<i>' + wdOf(x.d) + '</i></span>' +
-        '<span class="uptitle">' + esc(x.e.title || '제목 없음') + '</span>' +
+        '<span class="uptitle">' + esc(x.e.title || '제목 없음') + esc(tm) + '</span>' +
         '<span class="upwhen">' + when + '</span></button>';
-    }).join('') : '<div class="emptybox pevempty">앞으로 적어 둔 일정이 없습니다.</div>';
-
-    var helpTxt = gcal.token
-      ? '구글 캘린더에 연결돼 있어서 여기서 적은 일정은 폰·PC의 구글 캘린더에도 나옵니다. <b>기기</b> 표시가 붙은 일정은 연결 전에 이 기기에만 적어 둔 것입니다.'
-      : '개인일정은 이 기기에만 저장되고 <b>내 배차</b>·<b>전체 조회</b> 같은 화면에는 나오지 않습니다.';
+    }).join('') : '<div class="emptybox pevempty">앞으로 잡힌 일정이 없습니다.</div>';
 
     box.innerHTML = adminMsgHtml() +
       '<div class="adtochead">📝 개인일정 <span class="adtocpriv">나만 보기</span></div>' +
+      pcalBannerHtml(src) +
       gcalCardHtml() +
-      '<div class="adcard">' +
-        '<div class="adcardhead"><b>' + (st.editId ? (editing && editing.gcal ? '구글 일정 수정' : '일정 수정') : '일정 적기') + '</b>' +
-        (st.editId ? '<span class="adsub">수정 중</span>' : (gcal.token ? '<span class="adsub">구글 캘린더로 저장</span>' : '')) + '</div>' +
-        '<label class="adin"><span>날짜</span><input id="pDate" type="date" value="' + esc(dateVal) + '"></label>' +
-        '<label class="adin"><span>제목</span><input id="pTitle" type="text" value="' + esc(titleVal) + '" placeholder="예: 모임, 병원, 휴무" autocomplete="off"></label>' +
-        '<label class="adin"><span>메모 (선택)</span><textarea id="pMemo" rows="2" placeholder="시간·장소 같은 것을 적어 두세요">' + esc(memoVal) + '</textarea></label>' +
-        '<div class="adrowacts"><button type="button" class="adbtn primary" data-psave="1">' +
-          (st.editId ? '수정 저장' : '추가') + '</button>' +
-          (st.editId ? '<button type="button" class="adbtn" data-pcancel="1">취소</button>' : '') + '</div>' +
-      '</div>' +
       '<div class="cal pcal">' +
         '<div class="calhead">' +
           '<button type="button" class="calnav" data-pmon="-1" aria-label="이전 달">◀</button>' +
@@ -2791,69 +2808,13 @@
           '<button type="button" class="calnav" data-pmon="1" aria-label="다음 달">▶</button>' +
         '</div>' +
         '<div class="calgrid">' + wdRow + cells + '</div>' +
-        '<div class="calfoot">일정이 있는 날은 점이 찍힙니다. 날짜를 누르면 그 날 일정을 적을 수 있어요.</div>' +
+        '<div class="calfoot">일정이 있는 날은 점이 찍힙니다. 날짜를 누르면 그 날 일정이 아래에 나옵니다.</div>' +
       '</div>' +
       '<div class="adhead"><b>' + fullLabel(st.date) + '</b><span class="cnt">' + list.length + '건</span></div>' +
       items +
       '<div class="adcard"><div class="adcardhead"><b>예정된 일정</b><span class="adsub">' + up.length + '건</span></div>' +
         upHtml + '</div>' +
-      '<p class="adhelp">' + helpTxt + '</p>';
-  }
-
-  function pevSave() {
-    var st = S.admin.pev;
-    if (!st) return;
-    var de = $('#pDate'), te = $('#pTitle'), me = $('#pMemo');
-    var date = ((de && de.value) || '').trim();
-    var title = ((te && te.value) || '').trim();
-    var memo = ((me && me.value) || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setPanelMsg('날짜를 골라 주세요.'); return; }
-    if (!title) { setPanelMsg('일정 제목을 적어 주세요.'); return; }
-    st.draft = { date: date, title: title, memo: memo };
-
-    var gEditing = (st.editId && String(st.editId).indexOf('g:') === 0) ? gcalById(st.editId) : null;
-
-    /* 연결돼 있으면 구글 일정은 구글로, 새로 적는 일정도 구글로 보낸다 */
-    if (gcal.token) {
-      if (gEditing) { gcalSaveEdit(gEditing, date, title, memo); return; }
-      if (!st.editId) { gcalCreate(date, title, memo); return; }
-    }
-
-    var map = pevAll();
-    if (st.editId && st.editDate) {
-      var arr = pevList(map, st.editDate).filter(function (e) { return e.id !== st.editId; });
-      if (arr.length) map[st.editDate] = arr; else delete map[st.editDate];
-      (map[date] = map[date] || []).push({ id: st.editId, title: title, memo: memo });
-      S.admin.msg = '일정을 수정했습니다.';
-    } else {
-      (map[date] = map[date] || []).push({ id: 'e' + nowMs(), title: title, memo: memo });
-      S.admin.msg = mLabel(date) + ' (' + wdOf(date) + ') 일정을 추가했습니다.';
-    }
-    pevSaveAll(map);
-    st.editId = null; st.editDate = null; st.delId = null;
-    st.date = date; st.month = date.slice(0, 7);
-    st.draft = { date: date };
-    renderAdmin();
-  }
-
-  function pevSaveAll(map) { storeJsonSet(PEV_KEY, map); }
-
-  function pevDelete(date, id) {
-    if (String(id).indexOf('g:') === 0) {
-      var g = gcalById(id);
-      if (g) { gcalDelete(g); return; }
-    }
-    var map = pevAll();
-    var arr = pevList(map, date).filter(function (e) { return e.id !== id; });
-    if (arr.length) map[date] = arr; else delete map[date];
-    pevSaveAll(map);
-    var st = S.admin.pev;
-    if (st) {
-      st.delId = null;
-      if (st.editId === id) { st.editId = null; st.editDate = null; st.draft = {}; }
-    }
-    S.admin.msg = '일정을 삭제했습니다.';
-    renderAdmin();
+      '<p class="adhelp">이 화면은 보기 전용이에요. 일정을 적거나 고치려면 구글 캘린더 앱에서 하세요. 구글 캘린더에 연결하면 여기서 최신 일정을 다시 불러옵니다.</p>';
   }
 
   /* ---- 내보내기 ---- */
@@ -3179,26 +3140,6 @@
     });
 
     /* 개인일정 */
-    $('#adminPersonal').addEventListener('input', function (e) {
-      var t = e.target;
-      if (!t || !t.id) return;
-      if (t.id !== 'pDate' && t.id !== 'pTitle' && t.id !== 'pMemo') return;
-      var st = S.admin.pev;
-      if (!st) return;
-      st.draft = {
-        date: ($('#pDate') || {}).value || '',
-        title: ($('#pTitle') || {}).value || '',
-        memo: ($('#pMemo') || {}).value || ''
-      };
-    });
-    $('#adminPersonal').addEventListener('change', function (e) {
-      var t = e.target;
-      if (!t || t.id !== 'pDate') return;
-      var st = S.admin.pev;
-      if (!st) return;
-      st.draft = st.draft || {};
-      st.draft.date = t.value || '';
-    });
     $('#adminPersonal').addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
@@ -3222,9 +3163,6 @@
         var ds = day.getAttribute('data-pday');
         st.date = ds;
         st.month = ds.slice(0, 7);
-        st.editId = null; st.editDate = null; st.delId = null;
-        st.draft = st.draft || {};
-        st.draft.date = ds;
         renderAdmin();
         return;
       }
@@ -3233,36 +3171,10 @@
         var jd = jump.getAttribute('data-pjump');
         st.date = jd;
         st.month = jd.slice(0, 7);
-        st.editId = null; st.editDate = null; st.delId = null;
-        st.draft = { date: jd };
         renderAdmin();
         try { window.scrollTo(0, 0); } catch (err) {}
         return;
       }
-      if (t.closest('[data-psave]')) { pevSave(); return; }
-      if (t.closest('[data-pcancel]')) {
-        st.editId = null; st.editDate = null; st.draft = {}; S.admin.msg = '';
-        renderAdmin();
-        return;
-      }
-      var ed = t.closest('[data-pedit]');
-      if (ed) {
-        var eid = ed.getAttribute('data-pedit');
-        var git = gcalById(eid);
-        st.editId = eid;
-        st.editDate = git ? git.date : st.date;
-        st.delId = null;
-        st.draft = {};
-        renderAdmin();
-        var ti = $('#pTitle');
-        if (ti) { try { ti.focus(); } catch (err) {} }
-        return;
-      }
-      var dl = t.closest('[data-pdel]');
-      if (dl) { st.delId = dl.getAttribute('data-pdel'); renderAdmin(); return; }
-      if (t.closest('[data-pdelno]')) { st.delId = null; renderAdmin(); return; }
-      var dlOk = t.closest('[data-pdelok]');
-      if (dlOk) { pevDelete(st.date, dlOk.getAttribute('data-pdelok')); return; }
     });
 
     $('#adminNotice').addEventListener('input', function (e) {
@@ -3459,7 +3371,7 @@
       render: renderAdmin,
       overrides: overridesAll,
       menuEdits: function () { return storeJson(MENU_EDIT_KEY, {}); },
-      personal: function () { return pevAll(); },
+      personal: function () { return { status: pcal.status, count: pcal.count, events: pcal.events, byDate: pcal.byDate }; },
       monthlies: monthlyImgs,
       notices: noticesAll,
       exportText: adminExportText
