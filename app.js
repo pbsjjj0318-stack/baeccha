@@ -1748,10 +1748,37 @@
     all[ds][route] = all[ds][route] || {};
     all[ds][route][key] = { am: am, pm: pm, trips: trips };
     storeJsonSet(OVERRIDE_KEY, all);
+    pruneDispatchOverride(ds, route, key);
     reapplyDay(ds);
     S.admin.edit = null;
     S.admin.msg = '배차표를 저장했습니다. 내 배차·전체 조회에 바로 반영됩니다.';
     render();
+  }
+
+  /* 원본과 똑같아지면 수정 내역에서 지운다 ('수정됨' 표시가 남지 않게) */
+  function pruneDispatchOverride(ds, route, key) {
+    var rawDay = S.raw[ds];
+    if (!rawDay) return;
+    var r = null, v = null;
+    (rawDay.routes || []).forEach(function (x) { if (x.route === route) r = x; });
+    if (!r) return;
+    (r.vehicles || []).forEach(function (x) { if (vehKey(x) === key) v = x; });
+    if (!v) return;
+    var all = overridesAll();
+    var o = all[ds] && all[ds][route] && all[ds][route][key];
+    if (!o) return;
+    var same = (o.am || '') === (v.am_driver || '') && (o.pm || '') === (v.pm_driver || '');
+    if (same) {
+      (v.trips || []).forEach(function (t) {
+        var tv = o.trips && o.trips[String(t.no)];
+        if (tv != null && tv !== '' && tv !== (t.depart || '')) same = false;
+      });
+    }
+    if (!same) return;
+    delete all[ds][route][key];
+    if (!Object.keys(all[ds][route]).length) delete all[ds][route];
+    if (!Object.keys(all[ds]).length) delete all[ds];
+    storeJsonSet(OVERRIDE_KEY, all);
   }
 
   function revertRouteOverrides() {
