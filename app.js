@@ -1515,6 +1515,9 @@
     if (!on) {
       var err = $('#adminErr');
       if (err) err.hidden = true;
+      /* 잠긴 뒤에는 비상연락망 목록을 화면(DOM)에서도 지운다 */
+      var cel0 = $('#adminContacts');
+      if (cel0 && cel0.innerHTML) cel0.innerHTML = '';
       return;
     }
     var sub = S.admin.sub || 'home';
@@ -1600,14 +1603,21 @@
     });
   }
 
-  /* ---- 목차 1-2) 월배차 계산: 차량(순번)별 휴무일과 오전(A)/오후(P) 일수 ----
+  /* ---- 목차 1-2) 월배차 계산: 차량(순번)별 휴무일과 오전(A)/오후(P)·총 근무 일수 ----
      · 표에서 읽은 '휴' 칸은 data/monthly-2026-12.json 에 있다.
      · 규칙: 휴무일 다음 날마다 오전(A) ↔ 오후(P)가 바뀐다.
-     · 12/1 시작 교대는 12월 1~11일 실제 배차표(data/2026-12-DD.json)의 그 차량·기사 교대와
-       가장 많이 맞는 쪽으로 잡고, 사용자가 [오전 시작]/[오후 시작]을 눌러 바꿔 볼 수 있다. ---- */
+     · 12월 첫 근무일의 시작 교대는 '전 달(11월) 마지막 상태'로 정한다 (2026-12-07 병수 님 확정).
+       ① 11/30이 근무일이면 그날의 오전/오후를 그대로 이어받는다.
+       ② 11/30이 휴무면 그 전 마지막 근무일에서 휴무로 한 번 뒤집는다(오전이었으면 12월은 오후).
+       ③ 12월 안에서는 휴무 다음 날마다 오전↔오후가 뒤집힌다.
+       · 11월 자료로도 판단이 안 되는 차량만 12월 1~11일 실제 배차표와 맞춰 보고 '확인 필요'로 표시한다.
+     · 사용자가 [오전 시작]/[오후 시작]을 눌러 직접 바꿔 볼 수 있다. ---- */
   var MCAL_URL = 'data/monthly-2026-12.json';
   var MCAL_MONTH = '2026-12';
   var MDRV_DAYS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'];
+  var MDRV_NOV = ['2026-11-30', '2026-11-29', '2026-11-28', '2026-11-27', '2026-11-26',
+    '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-22'];
+
   var mcal = { status: 'idle', data: null, error: '' };
   var mdrvCache = {};
   var mdrvInfo = { route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am' };
@@ -1660,7 +1670,25 @@
     if (!a || !b) return false;
     return a === b || a === 1800 + b || a === 2000 + b;
   }
-  /* 12월 1~11일 배차표를 읽어 그 차량의 두 기사와, 실제와 가장 잘 맞는 시작 교대를 찾는다 */
+  /* 한 날짜 자료에서 그 노선·차량(순번)을 찾는다 (그날 휴무면 null) */
+  function mdrvInDay(doc, route, no) {
+    var rs = (doc && doc.routes) || [], r = null, x;
+    for (x = 0; x < rs.length; x++) if (rs[x].route === route) r = rs[x];
+    if (!r) return null;
+    for (x = 0; x < (r.vehicles || []).length; x++) {
+      var v = r.vehicles[x];
+      if (mdrvMatch(v.vehicle, no) && v.am_driver && v.pm_driver) return v;
+    }
+    return null;
+  }
+  function mdrvRoleOf(v, who) {
+    if (!v || !who) return '';
+    if (v.am_driver === who) return 'am';
+    if (v.pm_driver === who) return 'pm';
+    return '';
+  }
+  /* 12월 1~11일 배차표를 읽어 그 차량의 두 기사와, 실제와 가장 잘 맞는 시작 교대를 찾는다.
+     (시작 교대는 아래에서 11월 말일 기준으로 다시 정한다. 이 대조는 확인이 안 될 때의 대비책) */
   function mdrvLoad(route, no, off) {
     mdrvInfo = { route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am' };
     Promise.all(MDRV_DAYS.map(function (d) { return mdrvDay(MCAL_MONTH + '-' + d); })).then(function (list) {
@@ -1691,16 +1719,62 @@
         if (seqA[x.d - 1] === role) sA += 1;
         if (seqB[x.d - 1] === role) sB += 1;
       });
-      mdrvInfo = {
+      var decStart = (sB > sA ? 'pm' : 'am');
+      var info = {
         route: route, no: String(no), status: 'ready', days: days,
-        crew: crew, focus: focus, start: (sB > sA ? 'pm' : 'am'),
+        crew: crew, focus: focus, start: decStart, decStart: decStart,
+        basis: 'dec', novDate: '', novRole: '',
         match: Math.max(sA, sB), seen: seen
       };
+      mdrvInfo = info;
       mcalRerender();
+
+      /* 11월 말일 기준으로 시작 교대를 다시 정한다
+         · 11/30 근무 → 그날 교대를 그대로 이어받아 12/1 상태가 된다
+         · 11/30 휴무 → 그 전 마지막 근무일에서 휴무 횟수만큼 뒤집는다
+         · 11/30에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다
+         · 12/1이 휴무면 첫 근무일에서 한 번 더 뒤집힌다 (12월 규칙) */
+      if (!crew || !focus) return;
+      Promise.all(MDRV_NOV.map(function (ds) { return mdrvDay(ds); })).then(function (nov) {
+        if (mdrvInfo !== info) return;
+        var flips = 0, prevOff = false, last = null, lastDs = '', at30 = false, role = '';
+        for (var i = 0; i < nov.length; i++) {
+          var v = mdrvInDay(nov[i], route, no);
+          if (!v) { if (!prevOff) flips += 1; prevOff = true; continue; }
+          prevOff = false;
+          /* 12월 두 기사 중 한 명이라도 그 차에 있으면 그날 교대 상태를 알 수 있다 */
+          var c0 = crew[0], c1 = crew[1];
+          var st0 = (v.am_driver === c0) ? 'am' : ((v.pm_driver === c0) ? 'pm' : '');
+          if (!st0) st0 = (v.am_driver === c1) ? 'pm' : ((v.pm_driver === c1) ? 'am' : '');
+          if (!st0) continue;
+          last = v; lastDs = MDRV_NOV[i]; at30 = (i === 0);
+          role = (focus === c0) ? st0 : (st0 === 'am' ? 'pm' : 'am');
+          break;
+        }
+        if (!last || !role) return;
+        var state1 = (flips % 2 === 0) ? role : (role === 'am' ? 'pm' : 'am');
+        info.start = mcalStateAtFirstWork(off, state1);
+        info.novState = state1;
+        info.basis = at30 ? 'nov30' : (flips > 0 ? 'novoff' : 'novlast');
+        info.novDate = lastDs;
+        info.novRole = role;
+        info.novOff = flips;
+        mcalRerender();
+      }).catch(function () {});
     }).catch(function () {
-      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am' };
+      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', basis: 'dec' };
       mcalRerender();
     });
+  }
+  /* 12/1 상태에서 출발해, 앞쪽 휴무 다음 근무일마다 뒤집어 첫 근무일 상태를 구한다 */
+  function mcalStateAtFirstWork(off, s1) {
+    var isOff = {}, cur = s1, prevOff = false;
+    (off || []).forEach(function (x) { isOff[x] = true; });
+    for (var d = 1; d <= 31; d++) {
+      if (isOff[d]) { prevOff = true; continue; }
+      return prevOff ? (cur === 'am' ? 'pm' : 'am') : cur;
+    }
+    return cur;
   }
   function mcalcCounts(seq) {
     var n = { am: 0, pm: 0, off: 0 };
@@ -1725,33 +1799,59 @@
       '<span class="mcallegend"><i class="sw am"></i>A 오전<i class="sw pm"></i>P 오후<i class="sw off"></i>휴무</span></div>' +
       '<div class="mgrid">' + cells + '</div></div>';
   }
+  function mdShort(ds) {
+    var x = String(ds || '');
+    if (x.length < 10) return x;
+    return x.slice(5, 7).replace(/^0/, '') + '/' + x.slice(8, 10).replace(/^0/, '');
+  }
   function mcalcBody(route, v) {
     var off = v.off || [];
     var info = (mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
-    var start = (S.admin.mstart === 'am' || S.admin.mstart === 'pm') ? S.admin.mstart
+    var manual = (S.admin.mstart === 'am' || S.admin.mstart === 'pm');
+    var start = manual ? S.admin.mstart
       : ((info && info.status === 'ready') ? info.start : 'am');
     var seq = mcalSeq(off, start);
     var cnt = mcalcCounts(seq);
+    var work = cnt.am + cnt.pm;
     var fw = mcalFirstWork(off);
     var fwLab = (fw === 1 ? '12/1' : '12/' + fw);
     var offTxt = off.map(function (d) { return dLabel(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
+    var roleTxt = function (r) { return r === 'am' ? '오전(A)' : '오후(P)'; };
+    var needCheck = !!(info && info.status === 'ready' && info.basis === 'dec');
     var seg = '<div class="mstartseg">' +
       '<button type="button" class="' + (start === 'am' ? 'on' : '') + '" data-mstart="am">' + fwLab + ' 오전(A) 시작</button>' +
       '<button type="button" class="' + (start === 'pm' ? 'on' : '') + '" data-mstart="pm">' + fwLab + ' 오후(P) 시작</button>' +
       '</div>';
+    var basisNote = '';
+    var after1 = (info && info.novState && info.novState !== info.start)
+      ? ' 12/1이 휴무라 12월 첫 근무일(' + fwLab + ')은 한 번 뒤집힌 ' + roleTxt(info.start) + '입니다.'
+      : (fw !== 1 ? ' 12월 첫 근무일(' + fwLab + ')은 ' + roleTxt(info.start) + '입니다.' : '');
+    if (info && info.status === 'ready') {
+      if (info.basis === 'nov30') {
+        basisNote = '11월 30일 배차표에서 ' + esc(info.focus) + ' 님이 ' + roleTxt(info.novRole) +
+          ' 근무였습니다. 그 교대를 그대로 이어 12/1은 ' + roleTxt(info.novState) + '입니다.' + after1;
+      } else if (info.basis === 'novoff') {
+        basisNote = '11월 30일이 휴무여서 그 전 마지막 근무일(' + mdShort(info.novDate) + ')의 ' + roleTxt(info.novRole) +
+          '에서 휴무로 ' + (info.novOff > 1 ? info.novOff + '번 ' : '한 번 ') + '뒤집혀 12/1은 ' +
+          roleTxt(info.novState) + '입니다.' + after1;
+      } else if (info.basis === 'novlast') {
+        basisNote = '11월 30일은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(info.novDate) + ')의 ' + roleTxt(info.novRole) +
+          ' 교대를 그대로 이어 12/1은 ' + roleTxt(info.novState) + '입니다.' + after1;
+      } else {
+        basisNote = '11월 자료에서 이 차량의 기사 교대를 확인하지 못해 12월 1~11일 실제 배차표와 맞춰 정했습니다. 확인이 필요합니다.';
+      }
+    }
+    if (manual && basisNote) basisNote = '직접 고른 시작 교대입니다. 원래 기준: ' + basisNote;
     var crewHtml = '';
     if (info && info.status === 'ready' && info.crew && info.crew.length === 2) {
       var focus = info.focus, partner = info.crew[0] === focus ? info.crew[1] : info.crew[0];
       var fc = { am: cnt.am, pm: cnt.pm }, pc = { am: cnt.pm, pm: cnt.am };
       var row = function (name, c, me) {
         return '<div class="mdrvrow">' + esc(name) + ' 님' + (me ? '<span class="me">나</span>' : '') +
-          '<span class="mtot">오전 ' + c.am + '일 · 오후 ' + c.pm + '일 · 휴무 ' + cnt.off + '일</span></div>';
+          '<span class="mtot">오전 ' + c.am + '일 · 오후 ' + c.pm + '일 · <b>총 근무 ' + (c.am + c.pm) + '일</b> · 휴무 ' + cnt.off + '일</span></div>';
       };
       crewHtml = '<div class="mdrv">' + row(focus, fc, S.person === focus) + row(partner, pc, false) + '</div>';
-      if (info.seen) {
-        crewHtml += '<p class="mcalnote">12월 1~11일 실제 배차표와 대조해 시작 교대를 맞췄습니다' +
-          (info.seen > info.match ? ' (대체 기사가 있는 ' + (info.seen - info.match) + '일은 계산에서 뺐습니다)' : '') + '.</p>';
-      }
+      if (needCheck) crewHtml += '<p class="mcalnote">기사 교대를 11월 자료로 확인하지 못했습니다. <span class="mchk">확인 필요</span></p>';
     } else if (info && info.status === 'loading') {
       crewHtml = '<p class="mcalnote">이 차량 기사 이름을 배차표에서 확인하는 중…</p>';
     } else {
@@ -1759,15 +1859,19 @@
     }
     return '<div class="mcalcbox">' +
       '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 총 ' + off.length + '일</span></p>' +
-      seg + crewHtml +
+      seg +
+      (basisNote ? '<p class="mcalnote mbasis">' + basisNote + '</p>' : '') +
+      crewHtml +
       '<div class="msum">' +
+        '<div class="msumbox tot"><b>' + work + '</b><span>총 근무</span></div>' +
         '<div class="msumbox am"><b>' + cnt.am + '</b><span>오전 A</span></div>' +
         '<div class="msumbox pm"><b>' + cnt.pm + '</b><span>오후 P</span></div>' +
         '<div class="msumbox off"><b>' + cnt.off + '</b><span>휴무</span></div>' +
       '</div>' +
+      '<p class="mcalnote mcalwork">총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일</p>' +
       mcalcCalHtml(seq) +
-      '<p class="mcalnote">휴무일 다음 날마다 오전과 오후가 바뀝니다. ' +
-        (fw !== 1 ? '12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다. ' : '') + '</p>' +
+      '<p class="mcalnote">휴무일 다음 날마다 오전과 오후가 바뀝니다.' +
+        ((fw !== 1 && !basisNote) ? ' 12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
       '</div>';
   }
   function mcalcHtml(route) {
@@ -1783,9 +1887,9 @@
     var chips = list.map(function (v) {
       return '<button type="button" class="chip' + (v.no === sel ? ' on' : '') + '" data-mveh="' + esc(v.no) + '">' + esc(v.no) + '</button>';
     }).join('');
-    var html = '<div class="adtochead mcalc-head">🧮 휴무·오전/오후 일수 계산</div>' +
+    var html = '<div class="adtochead mcalc-head">🧮 휴무·오전/오후·총 근무일 계산</div>' +
       '<div class="field"><div class="label">차량번호(순번)</div><div class="chips vchips">' + chips + '</div></div>';
-    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 12월 휴무일과 오전(A)·오후(P) 일수를 계산합니다.</p>';
+    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 12월 휴무일과 오전(A)·오후(P)·총 근무 일수를 계산합니다.</p>';
     return html + mcalcBody(route, cur);
   }
 
@@ -1793,11 +1897,56 @@
      · data/contacts.enc.json 은 개인일정(data/personal-cal.json)과 같은 방식
        (관리 비밀번호 '4186' + sha256 열쇠 스트림 XOR + base64)으로 잠가 둔다.
      · 관리자 잠금을 풀고 이 화면을 열 때만 풀어서 보여 주고, 잠그면 메모리·세션에서 지운다.
-     · 일반 탭(내 배차·전체 조회·주간 식단표)에서는 이 자료를 읽지도 그리지도 않는다. ---- */
+     · 일반 탭(내 배차·전체 조회·주간 식단표)에서는 이 자료를 읽지도 그리지도 않는다.
+     · 이름·번호를 고치거나 추가·삭제한 '내역'만 이 기기(localStorage)에 남기고 원본(암호문)은 건드리지 않는다.
+       '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
   var CT_URL = 'data/contacts.enc.json';
   var CT_SS_KEY = 'dj_ct_plain_v1';          // sessionStorage: 이번에 연 동안만 두는 복호화본
+  var CT_EDIT_KEY = 'dj_admin_contacts_v1';  // localStorage: 이 기기에서 고친 이름·번호·추가·삭제 내역
 
-  var ct = { status: 'idle', error: '', data: null, pw: '', loading: null, q: '' };
+  var ct = { status: 'idle', error: '', data: null, doc: null, pw: '', loading: null, q: '',
+    mode: false, edit: null, del: null, add: null, reset: false, msg: '' };
+
+  var CT_CALL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8c1.2 2.3 3.1 4.2 5.4 5.4l1.8-1.8c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V19c0 .6-.4 1-1 1C10.6 20 4 13.4 4 5c0-.6.5-1 1-1h3.2c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2 1.9z"/></svg>';
+
+  /* 적은 번호에 하이픈을 넣어 보기 좋게 만든다 (글자가 섞였으면 그대로 둔다) */
+  function ctPhoneFmt(v) {
+    var s = String(v == null ? '' : v).trim();
+    var d = s.replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (/[^0-9\s\-()+.]/.test(s)) return s;
+    if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+    if (d.length === 10) return d.slice(0, 2) === '02'
+      ? d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6)
+      : d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    if (d.length === 9) return d.slice(0, 2) + '-' + d.slice(2, 5) + '-' + d.slice(5);
+    if (d.length === 8) return d.slice(0, 4) + '-' + d.slice(4);
+    return s;
+  }
+  function ctTelHref(phone) { return String(phone || '').replace(/[^0-9+]/g, ''); }
+  function ctKey(name, phone) {
+    return String(name == null ? '' : name).trim() + '|' + String(phone == null ? '' : phone).trim();
+  }
+  function ctPhoneOk(phone) { return String(phone || '').replace(/[^0-9+]/g, '').length >= 7; }
+
+  function ctEdits() {
+    var o = storeJson(CT_EDIT_KEY, {});
+    if (!o.main || typeof o.main !== 'object') o.main = {};
+    if (!o.mem || typeof o.mem !== 'object') o.mem = {};
+    if (!Array.isArray(o.adds)) o.adds = [];
+    if (!Array.isArray(o.del)) o.del = [];
+    return o;
+  }
+  function ctEditChars() {
+    var o = ctEdits();
+    return Object.keys(o.main).length + Object.keys(o.mem).length + o.adds.length + o.del.length;
+  }
+  function ctFindEntry(id) {
+    var d = ct.data || {};
+    var all = (d.mainContacts || []).concat(d.members || []);
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+    return null;
+  }
 
   function ctDecrypt(pw, payload) {
     var bin = atob(String(payload || ''));
@@ -1813,11 +1962,59 @@
     }
     return JSON.parse(text);
   }
+
+  /* 원본 + 이 기기의 수정 내역을 합쳐 화면에 쓸 목록을 만든다 */
   function ctApply(data) {
-    var ms = ((data && data.members) || []).slice();
+    ct.doc = data;
+    var e = ctEdits();
+    var dels = {};
+    e.del.forEach(function (k) { dels[k] = 1; });
+    var used = {};
+    function uniq(k) {
+      if (!used[k]) { used[k] = 1; return k; }
+      used[k] += 1;
+      return k + '#' + used[k];
+    }
+    var mains = [];
+    ((data && data.mainContacts) || []).forEach(function (c) {
+      var key = uniq(ctKey(c.label, c.phone));
+      if (dels[key]) return;
+      var ov = e.main[key] || null;
+      mains.push({
+        id: key, kind: 'main',
+        label: (ov && ov.label) || c.label || '',
+        phone: (ov && ov.phone) || c.phone || '',
+        edited: !!ov, isNew: false,
+        orig: { name: c.label || '', phone: c.phone || '', uncertain: false }
+      });
+    });
+    var ms = [];
+    ((data && data.members) || []).forEach(function (m) {
+      var key = uniq(ctKey(m.name, m.phone));
+      if (dels[key]) return;
+      var ov = e.mem[key] || null;
+      ms.push({
+        id: key, kind: 'member',
+        name: (ov && ov.name) || m.name || '',
+        phone: (ov && ov.phone) || m.phone || '',
+        uncertain: ov ? !!ov.uncertain : !!m.uncertain,
+        edited: !!ov, isNew: false,
+        orig: { name: m.name || '', phone: m.phone || '', uncertain: !!m.uncertain }
+      });
+    });
+    e.adds.forEach(function (a) {
+      if (!a || !a.id || dels[a.id]) return;
+      if (a.kind === 'main') {
+        mains.push({ id: a.id, kind: 'main', label: a.label || '', phone: a.phone || '',
+          edited: false, isNew: true, orig: null });
+      } else {
+        ms.push({ id: a.id, kind: 'member', name: a.name || '', phone: a.phone || '',
+          uncertain: !!a.uncertain, edited: false, isNew: true, orig: null });
+      }
+    });
     ms.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'ko'); });
     ct.data = {
-      mainContacts: (data && data.mainContacts) || [],
+      mainContacts: mains,
       members: ms,
       count: ms.length,
       updated: (data && data.updated) || ''
@@ -1825,8 +2022,10 @@
     ct.status = 'ready';
     ct.error = '';
   }
+
   function ctClear() {
-    ct.status = 'idle'; ct.error = ''; ct.data = null; ct.loading = null; ct.pw = ''; ct.q = '';
+    ct.status = 'idle'; ct.error = ''; ct.data = null; ct.doc = null; ct.loading = null; ct.pw = ''; ct.q = '';
+    ct.mode = false; ct.edit = null; ct.del = null; ct.add = null; ct.reset = false; ct.msg = '';
     ssSet(CT_SS_KEY, null);
   }
   function ctRender() {
@@ -1879,13 +2078,77 @@
       return false;
     });
   }
+
+  function ctMsgHtml() { return ct.msg ? '<p class="adminmsg">' + esc(ct.msg) + '</p>' : ''; }
+  function ctBadges(m) {
+    return (m.uncertain ? '<span class="ctunc">확인 필요</span>' : '') +
+      (m.isNew ? '<span class="ctnew">추가</span>' : '') +
+      (m.edited ? '<span class="ctfix">수정됨</span>' : '');
+  }
+  function ctCallHtml(m) {
+    if (ct.mode) {
+      return '<button type="button" class="ctcall edit" data-ctedit="' + esc(m.id) + '" aria-label="' + esc(m.label || m.name) + ' 수정">수정</button>';
+    }
+    return '<a class="ctcall" href="tel:' + esc(ctTelHref(m.phone)) + '" aria-label="' + esc(m.label || m.name) + ' 전화 걸기">' + CT_CALL_SVG + '</a>';
+  }
+  function ctDelHtml(m) {
+    var nm = esc(m.label || m.name || '');
+    return '<div class="ctrow ctrowdel">' +
+      '<span class="ctdeltxt">' + nm + (m.kind === 'main' ? ' 연락처를 지울까요?' : ' 님을 지울까요?') + '</span>' +
+      '<span class="ctdelacts"><button type="button" class="adbtn danger" data-ctdelok="' + esc(m.id) + '">지우기</button>' +
+      '<button type="button" class="adbtn" data-ctdelno="1">취소</button></span></div>';
+  }
+  function ctFormHtml(m) {
+    var isMain = m.kind === 'main';
+    var val = isMain ? (m.label || '') : (m.name || '');
+    return '<div class="ctrow ctediting"><div class="ctform" data-ctform="' + esc(m.id) + '" data-ctform-kind="' + (isMain ? 'main' : 'member') + '">' +
+      '<label class="ctfl"><span>' + (isMain ? '명칭' : '이름') + '</span>' +
+        '<input class="ctin" data-ctf-name type="text" value="' + esc(val) + '" autocomplete="off" spellcheck="false"></label>' +
+      '<label class="ctfl"><span>전화번호</span>' +
+        '<input class="ctin" data-ctf-phone type="tel" inputmode="tel" value="' + esc(m.phone) + '" autocomplete="off"></label>' +
+      (isMain ? '' : '<label class="ctchk"><input type="checkbox" data-ctf-unc' + (m.uncertain ? ' checked' : '') + '> 번호 확인 필요</label>') +
+      (isMain ? '' : '<p class="ctfhint" hidden></p>') +
+      '<p class="ctferr" hidden></p>' +
+      '<div class="ctfrow"><button type="button" class="adbtn primary" data-ctsave="1">저장</button>' +
+        '<button type="button" class="adbtn" data-ctcancel="1">취소</button>' +
+        '<button type="button" class="adbtn danger ctright" data-ctdelkey="' + esc(m.id) + '">삭제</button></div>' +
+      '</div></div>';
+  }
+  function ctMainRowHtml(m) {
+    if (ct.edit === m.id) return ctFormHtml(m);
+    if (ct.del === m.id) return ctDelHtml(m);
+    var inner = '<span class="ctml">' + esc(m.label) + ctBadges(m) + '</span>' +
+      '<span class="ctmn">' + esc(m.phone) + '</span>';
+    var left = ct.mode ? '<div class="ctlink">' + inner + '</div>'
+      : '<a class="ctlink" href="tel:' + esc(ctTelHref(m.phone)) + '">' + inner + '</a>';
+    return '<div class="ctmain">' + left + ctCallHtml(m) + '</div>';
+  }
   function ctRowHtml(m) {
-    var tel = String(m.phone || '').replace(/[^0-9+]/g, '');
-    return '<a class="ctrow" href="tel:' + esc(tel) + '">' +
-      '<span class="ctname">' + esc(m.name) +
-        (m.uncertain ? '<span class="ctunc">확인 필요</span>' : '') + '</span>' +
-      '<span class="ctnum">' + esc(m.phone) + '</span>' +
-      '<svg class="ctcall" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8c1.2 2.3 3.1 4.2 5.4 5.4l1.8-1.8c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V19c0 .6-.4 1-1 1C10.6 20 4 13.4 4 5c0-.6.5-1 1-1h3.2c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2 1.9z"/></svg></a>';
+    if (ct.edit === m.id) return ctFormHtml(m);
+    if (ct.del === m.id) return ctDelHtml(m);
+    var inner = '<span class="ctname">' + esc(m.name) + ctBadges(m) + '</span>' +
+      '<span class="ctnum">' + esc(m.phone) + '</span>';
+    var left = ct.mode ? '<div class="ctlink">' + inner + '</div>'
+      : '<a class="ctlink" href="tel:' + esc(ctTelHref(m.phone)) + '">' + inner + '</a>';
+    return '<div class="ctrow' + (m.uncertain ? ' unc' : '') + '">' + left + ctCallHtml(m) + '</div>';
+  }
+  function ctAddFormHtml() {
+    var kind = (ct.add && ct.add.kind) === 'main' ? 'main' : 'member';
+    var isMain = kind === 'main';
+    return '<div class="adcard ctaddcard">' +
+      '<div class="adcardhead"><b>연락처 추가</b><button type="button" class="ctx" data-ctaddcancel="1" aria-label="추가 화면 닫기">×</button></div>' +
+      '<div class="chips ctkind">' +
+        '<button type="button" class="chip' + (isMain ? '' : ' on') + '" data-ctkind="member">조합원</button>' +
+        '<button type="button" class="chip' + (isMain ? ' on' : '') + '" data-ctkind="main">주요 연락처</button></div>' +
+      '<label class="ctfl"><span data-cta-namelab>' + (isMain ? '명칭' : '이름') + '</span>' +
+        '<input class="ctin" data-cta-name type="text" placeholder="' + (isMain ? '예: 배차실' : '예: 홍길동') + '" autocomplete="off" spellcheck="false"></label>' +
+      '<label class="ctfl"><span>전화번호</span>' +
+        '<input class="ctin" data-cta-phone type="tel" inputmode="tel" placeholder="010-1234-5678" autocomplete="off"></label>' +
+      '<label class="ctchk"' + (isMain ? ' hidden' : '') + ' data-cta-uncwrap><input type="checkbox" data-cta-unc> 번호 확인 필요</label>' +
+      '<p class="ctferr" data-cta-err hidden></p>' +
+      '<div class="ctfrow"><button type="button" class="adbtn primary" data-ctaddsave="1">추가</button>' +
+        '<button type="button" class="adbtn" data-ctaddcancel="1">취소</button></div>' +
+      '</div>';
   }
   function ctPushList() {
     var head = $('#ctHead'), rows = $('#ctRows');
@@ -1897,17 +2160,33 @@
   }
   function ctBodyHtml() {
     var d = ct.data || { mainContacts: [], members: [] };
-    var mains = (d.mainContacts || []).map(function (c) {
-      var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
-      return '<a class="ctmain" href="tel:' + esc(tel) + '">' +
-        '<span class="ctml">' + esc(c.label) + '</span>' +
-        '<span class="ctmn">' + esc(c.phone) + '</span></a>';
-    }).join('');
-    return '<div class="field"><input id="ctFind" class="search" type="search" placeholder="이름 또는 전화번호 뒷자리 찾기" autocomplete="off" enterkeyhint="search"></div>' +
-      '<div class="adcard ctmaincard"><div class="adcardhead"><b>주요 연락처</b><span class="adsub">' + (d.mainContacts || []).length + '곳</span></div>' + mains + '</div>' +
+    var fixed = ctEditChars();
+    var mains = (d.mainContacts || []).map(ctMainRowHtml).join('') ||
+      '<div class="ctempt">주요 연락처가 없습니다.</div>';
+    var head = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span>' +
+      (fixed ? '<span class="ctfixed">' + fixed + '곳 고침</span>' : '') + '</div>';
+    var bar = '<div class="ctbar">' +
+      '<button type="button" class="ctact primary" data-ctaddopen="1">＋ 연락처 추가</button>' +
+      '<button type="button" class="ctact' + (ct.mode ? ' on' : '') + '" data-ctmode="1" aria-pressed="' + (ct.mode ? 'true' : 'false') + '">' +
+        (ct.mode ? '편집 끝' : '✏️ 편집') + '</button></div>';
+    var search = '<div class="ctsearchrow"><span class="ctico" aria-hidden="true">🔍</span>' +
+      '<input id="ctFind" class="search" type="search" placeholder="이름 또는 전화번호 뒷자리 찾기" autocomplete="off" enterkeyhint="search" aria-label="연락처 검색">' +
+      '</div>';
+    var resetHtml = '';
+    if (fixed) {
+      resetHtml = ct.reset
+        ? '<div class="ctresetask"><p>이 기기에 저장한 수정·추가·삭제를 모두 지우고<br>원본 연락처로 되돌릴까요?</p>' +
+          '<button type="button" class="adbtn danger" data-ctresetok="1">원본으로 복원</button> ' +
+          '<button type="button" class="adbtn" data-ctresetno="1">취소</button></div>'
+        : '<div class="ctreset"><button type="button" class="ctlinkbtn" data-ctreset="1">고친 연락처 원본으로 복원</button></div>';
+    }
+    return head + bar + search + ctMsgHtml() + (ct.add ? ctAddFormHtml() : '') +
+      '<div class="adcard ctmaincard"><div class="adcardhead"><b>주요 연락처</b>' +
+        '<span class="adsub">' + (d.mainContacts || []).length + '곳</span></div>' + mains + '</div>' +
       '<div class="listhead" id="ctHead"></div>' +
       '<div class="ctrows" id="ctRows"></div>' +
-      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 목록은 이 기기에 저장되지 않고, 관리자 잠금을 잠그면 바로 지워집니다.</p>';
+      resetHtml +
+      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 고친 내용은 이 기기에만 저장되고, 관리자 잠금을 잠그면 목록은 바로 지워집니다.</p>';
   }
   function ctUnlock() {
     var inp = $('#ctPw'), v = inp ? inp.value : '';
@@ -1922,9 +2201,119 @@
       return;
     }
     adminPwMem = v;
-    ct.status = 'idle'; ct.error = '';
+    ct.status = 'idle'; ct.error = ''; ct.msg = '';
     ctLoad(v);
   }
+  function ctRefresh() { ctApply(ct.doc); renderAdminContacts(); }
+
+  function ctSaveEdit() {
+    var form = document.querySelector('#adminContacts .ctform');
+    if (!form) return;
+    var id = form.getAttribute('data-ctform') || '';
+    var kind = form.getAttribute('data-ctform-kind') === 'main' ? 'main' : 'member';
+    var nameEl = form.querySelector('[data-ctf-name]');
+    var phEl = form.querySelector('[data-ctf-phone]');
+    var uncEl = form.querySelector('[data-ctf-unc]');
+    var errEl = form.querySelector('.ctferr');
+    var name = String((nameEl && nameEl.value) || '').replace(/\s+/g, ' ').trim();
+    var phone = ctPhoneFmt((phEl && phEl.value) || '');
+    var unc = !!(uncEl && uncEl.checked);
+    var bad = !name ? (kind === 'main' ? '명칭을 적어 주세요.' : '이름을 적어 주세요.')
+      : (!ctPhoneOk(phone) ? '전화번호를 다시 확인해 주세요.' : '');
+    if (bad) { if (errEl) { errEl.hidden = false; errEl.textContent = bad; } return; }
+    var e = ctEdits();
+    if (id.indexOf('new-') === 0) {
+      e.adds.forEach(function (a) {
+        if (!a || a.id !== id) return;
+        if (a.kind === 'main') { a.label = name; a.phone = phone; }
+        else { a.name = name; a.phone = phone; a.uncertain = unc; }
+      });
+    } else {
+      var entry = ctFindEntry(id);
+      var orig = (entry && entry.orig) || { name: '', phone: '', uncertain: false };
+      var same = name === orig.name && phone === orig.phone && unc === !!orig.uncertain;
+      if (kind === 'main') {
+        if (same) delete e.main[id]; else e.main[id] = { label: name, phone: phone };
+      } else {
+        if (same) delete e.mem[id]; else e.mem[id] = { name: name, phone: phone, uncertain: unc };
+      }
+    }
+    storeJsonSet(CT_EDIT_KEY, e);
+    ct.edit = null;
+    ct.msg = '연락처를 저장했습니다. (이 기기에만 저장)';
+    ctRefresh();
+  }
+
+  function ctAddSave() {
+    var card = $('#adminContacts .ctaddcard');
+    if (!card) return;
+    var kind = (ct.add && ct.add.kind) === 'main' ? 'main' : 'member';
+    var name = String((card.querySelector('[data-cta-name]') || {}).value || '').replace(/\s+/g, ' ').trim();
+    var phone = ctPhoneFmt((card.querySelector('[data-cta-phone]') || {}).value || '');
+    var unc = kind !== 'main' && !!((card.querySelector('[data-cta-unc]') || {}).checked);
+    var errEl = card.querySelector('[data-cta-err]');
+    var bad = !name ? (kind === 'main' ? '명칭을 적어 주세요.' : '이름을 적어 주세요.')
+      : (!ctPhoneOk(phone) ? '전화번호를 다시 확인해 주세요.' : '');
+    if (bad) { if (errEl) { errEl.hidden = false; errEl.textContent = bad; } return; }
+    var dupKey = ctKey(name, phone);
+    var dup = ((ct.data && ct.data.members) || []).some(function (m) { return ctKey(m.name, m.phone) === dupKey; }) ||
+      (kind === 'main' && ((ct.data && ct.data.mainContacts) || []).some(function (m) { return ctKey(m.label, m.phone) === dupKey; }));
+    if (dup) { if (errEl) { errEl.hidden = false; errEl.textContent = '같은 이름·번호가 이미 있습니다.'; } return; }
+    var e = ctEdits();
+    var id = 'new-' + nowMs() + '-' + Math.floor(Math.random() * 1000);
+    if (kind === 'main') e.adds.push({ id: id, kind: 'main', label: name, phone: phone });
+    else e.adds.push({ id: id, kind: 'member', name: name, phone: phone, uncertain: unc });
+    storeJsonSet(CT_EDIT_KEY, e);
+    ct.add = null;
+    ct.msg = (kind === 'main' ? '주요 연락처에 ' : '조합원 목록에 ') + name + (kind === 'main' ? '을' : ' 님을') + ' 추가했습니다. (이 기기에만 저장)';
+    ctRefresh();
+  }
+
+  function ctDoDelete(id) {
+    var e = ctEdits();
+    var rest = [];
+    var wasNew = false;
+    e.adds.forEach(function (a) {
+      if (a && a.id === id) { wasNew = true; return; }
+      rest.push(a);
+    });
+    e.adds = rest;
+    if (!wasNew) {
+      if (e.del.indexOf(id) < 0) e.del.push(id);
+      delete e.mem[id];
+      delete e.main[id];
+    }
+    storeJsonSet(CT_EDIT_KEY, e);
+    ct.edit = null; ct.del = null;
+    ct.msg = '연락처를 지웠습니다. (이 기기에만 저장)';
+    ctRefresh();
+  }
+
+  function ctRestoreAll() {
+    try { window.localStorage.removeItem(CT_EDIT_KEY); } catch (e) {}
+    ct.edit = null; ct.del = null; ct.add = null; ct.reset = false;
+    ct.msg = '이 기기에 저장한 수정 내역을 지우고 원본 연락처로 되돌렸습니다.';
+    ctRefresh();
+  }
+
+  function ctKindSwitch(kind) {
+    if (!ct.add) return;
+    ct.add.kind = kind === 'main' ? 'main' : 'member';
+    var card = $('#adminContacts .ctaddcard');
+    if (!card) return;
+    var chips = card.querySelectorAll('[data-ctkind]');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('on', chips[i].getAttribute('data-ctkind') === ct.add.kind);
+    }
+    var isMain = ct.add.kind === 'main';
+    var lab = card.querySelector('[data-cta-namelab]');
+    if (lab) lab.textContent = isMain ? '명칭' : '이름';
+    var inp = card.querySelector('[data-cta-name]');
+    if (inp) inp.placeholder = isMain ? '예: 배차실' : '예: 홍길동';
+    var uw = card.querySelector('[data-cta-uncwrap]');
+    if (uw) uw.hidden = isMain;
+  }
+
   function renderAdminContacts() {
     var box = $('#adminContacts');
     if (!box) return;
@@ -1932,23 +2321,33 @@
     var body;
     if (ct.status === 'ready') body = ctBodyHtml();
     else if (ct.status === 'needpw') {
-      body = '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+        '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
         '<h2 class="locktitle">비밀번호 확인</h2>' +
         '<p class="locksub">관리 비밀번호를 한 번 더 입력해 주세요</p>' +
         '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
         '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
     } else if (ct.status === 'error') {
-      body = '<div class="emptybox">' + esc(ct.error || '연락처를 불러오지 못했습니다.') + '</div>';
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+        '<div class="emptybox">' + esc(ct.error || '연락처를 불러오지 못했습니다.') + '</div>';
     } else {
-      body = '<div class="loading">비상연락망을 여는 중…</div>';
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+        '<div class="loading">비상연락망을 여는 중…</div>';
     }
-    box.innerHTML = adminMsgHtml() +
-      '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' + body;
+    box.innerHTML = body;
     if (ct.status === 'ready') {
       var f = $('#ctFind');
       if (f && ct.q) f.value = ct.q;
       ctPushList();
+      var ef = document.querySelector('#adminContacts [data-ctf-name]');
+      if (ef) {
+        try {
+          ef.focus();
+          var L = ef.value.length;
+          ef.setSelectionRange(L, L);
+        } catch (e) {}
+      }
     }
   }
 
@@ -3471,6 +3870,7 @@
       if (!b) return;
       S.admin.sub = b.getAttribute('data-asub');
       S.admin.msg = '';
+      ct.msg = '';
       renderAdmin();
       try { window.scrollTo(0, 0); } catch (e) {}
     });
@@ -3571,12 +3971,48 @@
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('[data-ctopen]')) { ctUnlock(); return; }
+      if (t.closest('[data-ctaddopen]')) { ct.add = { kind: 'member' }; ct.edit = null; ct.del = null; ct.reset = false; ct.msg = ''; renderAdminContacts(); return; }
+      if (t.closest('[data-ctaddcancel]')) { ct.add = null; renderAdminContacts(); return; }
+      var kindBtn = t.closest('[data-ctkind]');
+      if (kindBtn) { ctKindSwitch(kindBtn.getAttribute('data-ctkind')); return; }
+      if (t.closest('[data-ctaddsave]')) { ctAddSave(); return; }
+      if (t.closest('[data-ctmode]')) { ct.mode = !ct.mode; ct.edit = null; ct.del = null; renderAdminContacts(); return; }
+      var edBtn = t.closest('[data-ctedit]');
+      if (edBtn) { ct.edit = edBtn.getAttribute('data-ctedit'); ct.del = null; ct.msg = ''; renderAdminContacts(); return; }
+      if (t.closest('[data-ctcancel]')) { ct.edit = null; renderAdminContacts(); return; }
+      if (t.closest('[data-ctsave]')) { ctSaveEdit(); return; }
+      var delBtn = t.closest('[data-ctdelkey]');
+      if (delBtn) { ct.del = delBtn.getAttribute('data-ctdelkey'); ct.edit = null; renderAdminContacts(); return; }
+      if (t.closest('[data-ctdelno]')) { ct.del = null; renderAdminContacts(); return; }
+      var delOk = t.closest('[data-ctdelok]');
+      if (delOk) { ctDoDelete(delOk.getAttribute('data-ctdelok')); return; }
+      if (t.closest('[data-ctreset]')) { ct.reset = true; ct.msg = ''; renderAdminContacts(); return; }
+      if (t.closest('[data-ctresetno]')) { ct.reset = false; renderAdminContacts(); return; }
+      if (t.closest('[data-ctresetok]')) { ctRestoreAll(); return; }
     });
     $('#adminContacts').addEventListener('input', function (e) {
       var t = e.target;
-      if (!t || t.id !== 'ctFind') return;
-      ct.q = t.value || '';
-      ctPushList();
+      if (!t) return;
+      if (t.id === 'ctFind') { ct.q = t.value || ''; ctPushList(); return; }
+      /* 번호를 고치면 '확인 필요' 표시를 저절로 풀어 준다 (직접 누른 경우는 그대로 둔다) */
+      if (t.hasAttribute && t.hasAttribute('data-ctf-phone')) {
+        var cb = document.querySelector('#adminContacts [data-ctf-unc]');
+        if (cb && cb.checked && !cb.getAttribute('data-touched')) {
+          cb.checked = false;
+          var ft = document.querySelector('#adminContacts .ctform');
+          var hint = ft && ft.querySelector('.ctfhint');
+          if (hint) { hint.hidden = false; hint.textContent = '번호를 고쳐서 \'확인 필요\' 표시를 풀었습니다.'; }
+        }
+      }
+      if (t.hasAttribute && t.hasAttribute('data-ctf-unc')) t.setAttribute('data-touched', '1');
+    });
+    $('#adminContacts').addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.hasAttribute || !t.hasAttribute('data-ctf-unc')) return;
+      t.setAttribute('data-touched', '1');
+      var ft = document.querySelector('#adminContacts .ctform');
+      var hint = ft && ft.querySelector('.ctfhint');
+      if (hint) hint.hidden = true;
     });
     $('#adminContacts').addEventListener('search', function (e) {
       var t = e.target;
@@ -3585,8 +4021,15 @@
       ctPushList();
     });
     $('#adminContacts').addEventListener('keydown', function (e) {
-      if (!e.target || e.target.id !== 'ctPw') return;
-      if (e.key === 'Enter') { e.preventDefault(); ctUnlock(); }
+      var t = e.target;
+      if (!t) return;
+      if (t.id === 'ctPw') {
+        if (e.key === 'Enter') { e.preventDefault(); ctUnlock(); }
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      if (t.hasAttribute && (t.hasAttribute('data-ctf-phone') || t.hasAttribute('data-ctf-name'))) { e.preventDefault(); ctSaveEdit(); return; }
+      if (t.hasAttribute && (t.hasAttribute('data-cta-name') || t.hasAttribute('data-cta-phone'))) { e.preventDefault(); ctAddSave(); }
     });
 
     $('#adminNotice').addEventListener('input', function (e) {
@@ -3786,6 +4229,12 @@
       personal: function () { return { status: pcal.status, count: pcal.count, events: pcal.events, byDate: pcal.byDate }; },
       monthlies: monthlyImgs,
       notices: noticesAll,
+      contacts: function () {
+        return { status: ct.status, mode: ct.mode, edit: ct.edit, del: ct.del, add: ct.add,
+          count: ct.data ? ct.data.count : 0, edits: ctEditChars() };
+      },
+      contactSave: ctSaveEdit,
+      contactAdd: ctAddSave,
       exportText: adminExportText
     }
   };

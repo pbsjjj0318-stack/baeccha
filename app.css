@@ -629,15 +629,163 @@ body.popopen{overflow:hidden}
 
 /* ===== 비상연락망 ===== */
 .ctlockcard{margin:10px auto 0;max-width:340px}
-.ctmaincard{padding:6px 10px 6px}
-.ctmaincard .adcardhead{padding:7px 4px 4px;margin:0}
-.ctmain{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 6px;border-top:1px solid #eef2f8;text-decoration:none;color:var(--txt)}
+.ctfixed{font-size:11.5px;font-weight:900;color:#155e75;background:#e0f2fe;border:1px solid #bae6fd;border-radius:999px;padding:2px 9px;letter-spacing:0}
+.ctbar{display:flex;gap:8px;margin:0 0 12px}
+.ctact{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 10px;font-size:15.5px;font-weight:900;color:#33405a;letter-spacing:-.2px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.ctact.primary{flex:1.4 1 auto;background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(29,78,216,.22)}
+.ctact.on{background:#eaf1ff;border-color:var(--blue-line);color:#1d4ed8}
+.ctact:active{transform:translateY(1px)}
+.ctsearchrow{position:relative;margin:0 0 14px}
+.ctsearchrow .ctico{position:absolute;left:15px;top:0;bottom:0;display:flex;align-items:center;font-size:17px;opacity:.45;pointer-events:none}
+.ctsearchrow .search{width:100%;margin:0;padding:18px 16px 18px 48px;font-size:19.5px;font-weight:700;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.ctmaincard{padding:0 0 4px;overflow:hidden}
+.ctmaincard .adcardhead{padding:12px 14px 6px;margin:0}
+.ctmaincard .adcardhead b{font-size:16.5px}
+.ctmain{display:flex;align-items:center;gap:10px;padding:6px 7px 6px 16px;border-top:1px solid #eef2f8;color:var(--txt)}
 .ctmain:first-of-type{border-top:0}
-.ctml{font-size:15px;font-weight:900;letter-spacing:-.2px}
-.ctmn{font-size:15px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums}
-.ctrow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:0 0 7px;text-decoration:none;color:var(--txt);box-shadow:0 1px 2px rgba(16,24,40,.03)}
-.ctrow:active{background:#f5f9ff;border-color:#c7d8ff}
-.ctname{flex:1 1 auto;display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:900;letter-spacing:-.2px}
-.ctunc{font-size:10.5px;font-weight:900;color:#9a3412;background:#fff2e8;border:1px solid #fbd5bc;border-radius:999px;padding:1px 6px;white-space:nowrap}
-.ctnum{flex:0 0 auto;font-size:15px;font-weight:800;color:#33405a;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ctcall{flex:0 0 auto;width:15px;height:15px;fill:#8791a3;opacity:.9}
+.ctmain .ctlink{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 0;text-decoration:none;color:var(--txt)}
+.ctml{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:19px;font-weight:900;letter-spacing:-.3px;color:#1c2b45;word-break:keep-all;min-width:0;line-height:1.3}
+.ctmn{font-size:20px;font-weight:900;color:#1d4ed8;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.2px;line-height:1.35}
+.ctmaincard .ctediting,.ctmaincard .ctrowdel{margin:8px;padding:10px 12px}
+.ctrows{padding:0 0 4px}
+.ctrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:17px;padding:7px 7px 7px 16px;margin:0 0 11px;color:var(--txt);box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.ctrow:active{background:#f7faff;border-color:#d8e4ff}
+.ctrow.unc{border-color:#f6ddc4;background:#fffdf9}
+.ctrow .ctlink{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;padding:10px 0;text-decoration:none;color:var(--txt)}
+.ctname{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;font-size:22px;font-weight:900;letter-spacing:-.5px;color:#0b1220;line-height:1.3;word-break:keep-all}
+.ctnum{font-size:20px;font-weight:800;color:#33405a;font-variant-numeric:tabular-nums;letter-spacing:.1px;line-height:1.35}
+.ctunc{font-size:11.5px;font-weight:900;color:#9a3412;background:#fff2e8;border:1px solid #fbd5bc;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.ctfix{font-size:11.5px;font-weight:900;color:#155e75;background:#e0f2fe;border:1px solid #bae6fd;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.ctnew{font-size:11.5px;font-weight:900;color:#166534;background:#dcfce7;border:1px solid #bbf7d0;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.ctcall{flex:0 0 auto;width:54px;height:54px;border-radius:17px;background:#eaf1ff;border:1px solid #d8e4ff;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0;box-shadow:0 1px 2px rgba(29,78,216,.10)}
+.ctcall svg{width:25px;height:25px;fill:#1d4ed8;display:block}
+.ctcall:active{background:#d7e5ff}
+.ctcall.edit{width:auto;min-width:64px;padding:0 12px;background:#fff;border-color:#d8e0ec;font-size:15px;font-weight:900;color:#33405a;font-family:inherit}
+.ctediting{background:#f8fbff;border-color:var(--blue-line);box-shadow:0 0 0 3px rgba(29,78,216,.07);display:block;padding:12px 13px}
+.ctform{min-width:0}
+.ctfl{display:block;margin:0 0 9px}
+.ctfl>span{display:block;margin:0 2px 5px;font-size:12.5px;font-weight:800;color:var(--muted)}
+.ctin{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:13px;font-size:17px;font-weight:700;color:var(--txt);font-family:inherit}
+.ctin:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.10)}
+.ctchk{display:flex;align-items:center;gap:9px;margin:2px 0 10px;font-size:14.5px;font-weight:800;color:#8a4b12}
+.ctchk input{width:21px;height:21px;accent-color:#d97706;margin:0}
+.ctfhint{margin:-4px 0 9px;font-size:12.5px;font-weight:800;color:#0f766e;line-height:1.45;word-break:keep-all}
+.ctfrow{display:flex;gap:7px;flex-wrap:wrap}
+.ctfrow .adbtn{padding:11px 16px;font-size:14.5px;border-radius:12px}
+.ctfrow .ctright{margin-left:auto}
+.ctferr{margin:0 0 8px;font-size:13px;font-weight:800;color:#b91c1c;line-height:1.45}
+.ctrowdel{background:#fff7f7;border-color:#f3c6c6;justify-content:space-between;padding:12px 13px;gap:10px;flex-wrap:wrap}
+.ctdeltxt{flex:1 1 150px;font-size:14.5px;font-weight:900;color:#b91c1c;word-break:keep-all}
+.ctdelacts{display:flex;gap:7px;margin-left:auto}
+.ctdelacts .adbtn{padding:9px 14px;font-size:13.5px;border-radius:11px}
+.ctaddcard{border-color:var(--blue-line);background:#f8fbff;box-shadow:0 0 0 3px rgba(29,78,216,.07)}
+.ctkind{margin:0 0 11px}
+.ctkind .chip{padding:10px 16px;font-size:14.5px;border-radius:11px}
+.ctx{margin-left:auto;border:0;background:#e9eef7;border-radius:10px;width:32px;height:32px;font-size:19px;font-weight:900;color:#5b6577;line-height:1;padding:0}
+.ctempt{padding:18px 14px;color:var(--muted);font-size:14px;font-weight:700;text-align:center}
+.ctreset{margin:16px 0 0;text-align:center}
+.ctlinkbtn{border:0;background:none;color:#8791a3;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:8px;font-family:inherit}
+.ctresetask{background:#fff5f5;border:1px solid #f3c6c6;border-radius:15px;padding:14px;text-align:center;margin:16px 0 0}
+.ctresetask p{margin:0 0 11px;font-size:13.5px;font-weight:800;color:#b91c1c;line-height:1.55;word-break:keep-all}
+.ctresetask .adbtn{padding:10px 15px;font-size:13.5px;border-radius:11px}
+
+/* ===== 월배차 계산기 — 총 근무일 (2026-12-07) ===== */
+.msum{gap:6px}
+.msumbox.tot{flex:1.18 1 0;background:#eef4ff;border-color:#cfdcff}
+.msumbox.tot b{color:#1444a8}
+.mcalwork{margin:2px 1px 10px;color:#1c2b45;font-weight:800}
+.mcalwork b{color:#1444a8;font-size:14.5px}
+.mchk{font-size:11px;font-weight:900;color:#9a3412;background:#fff2e8;border:1px solid #fbd5bc;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.mbadge.warn{color:#9a3412;background:#fff2e8;border-color:#fbd5bc}
+
+/* ===== 관리 탭 — 글씨 키우고 여백·가독성 정리 (2026-12-07) ===== */
+#viewAdmin{font-size:18px}
+#viewAdmin .adminbadge{font-size:15px;padding:7px 14px}
+#viewAdmin .adminlockbtn{font-size:15px;padding:10px 16px}
+#viewAdmin .adminbar{margin:0 2px 14px}
+#viewAdmin .adtochead{font-size:19.5px;margin:4px 2px 12px}
+#viewAdmin .adtocpriv{font-size:12.5px;padding:3px 10px}
+#viewAdmin .adtoccard{padding:15px 16px}
+#viewAdmin .adtocico{font-size:26px}
+#viewAdmin .adtocmain b{font-size:20.5px}
+#viewAdmin .adtocmain small{font-size:14.5px;line-height:1.45}
+#viewAdmin .adtocarrow{font-size:28px}
+#viewAdmin .adtocnote{font-size:14px;line-height:1.65}
+#viewAdmin .adminmsg{font-size:15px;padding:12px 14px;line-height:1.5;border-radius:13px}
+#viewAdmin .adcard{padding:15px 16px;border-radius:17px}
+#viewAdmin .adcardhead{font-size:17px;margin:0 0 12px}
+#viewAdmin .adcardhead .adsub{font-size:14px}
+#viewAdmin .label{font-size:15px;margin:0 2px 9px}
+#viewAdmin .adin>span{font-size:14px;margin:0 2px 6px}
+#viewAdmin .adin input,#viewAdmin .adin textarea,#viewAdmin .adselect{font-size:17px;padding:13px 14px;border-radius:12px}
+#viewAdmin .adbtn{font-size:15.5px;padding:11px 16px;border-radius:12px}
+#viewAdmin .adbtn.small{font-size:14px;padding:8px 13px}
+#viewAdmin .adbtn.wide{padding:13px 16px}
+#viewAdmin .adhelp{font-size:14px;line-height:1.65;margin:14px 2px 0}
+#viewAdmin .adhead{font-size:17.5px}
+#viewAdmin .adhead .cnt{font-size:14px}
+#viewAdmin .adrow{padding:13px 15px;border-radius:15px}
+#viewAdmin .adrowtop b{font-size:17px}
+#viewAdmin .adveh{font-size:15px}
+#viewAdmin .adbadge{font-size:12px;padding:3px 9px}
+#viewAdmin .adnames{font-size:17px}
+#viewAdmin .adtrips{font-size:15.5px}
+#viewAdmin .tripin span{font-size:12.5px}
+#viewAdmin .tripin input{font-size:16.5px}
+#viewAdmin .chip{font-size:15px}
+#viewAdmin .adroutes .chip,#viewAdmin .mchips .chip,#viewAdmin .vchips .chip{font-size:15.5px;padding:11px 1px}
+#viewAdmin .field{margin:0 0 16px}
+#viewAdmin .adminnote{font-size:14px;line-height:1.65}
+#viewAdmin .exportbtn{font-size:15px;padding:11px 16px}
+#viewAdmin .exportmsg{font-size:14px}
+#viewAdmin .mday{padding:14px 15px;border-radius:15px}
+#viewAdmin .mdaytop{font-size:16.5px}
+#viewAdmin .nitemtop b{font-size:17px}
+#viewAdmin .nitemsub{font-size:14.5px;line-height:1.55}
+#viewAdmin .nstate{font-size:12.5px}
+#viewAdmin .nask{font-size:14px}
+#viewAdmin .nitemacts{margin-top:9px}
+#viewAdmin .pevtop b{font-size:17.5px}
+#viewAdmin .pevsub{font-size:15px}
+#viewAdmin .pevtime{font-size:14px}
+#viewAdmin .upev{padding:13px 2px}
+#viewAdmin .uptitle{font-size:16.5px}
+#viewAdmin .upwhen{font-size:12.5px}
+#viewAdmin .update{font-size:14px}
+#viewAdmin .moffline{font-size:16px}
+#viewAdmin .moffline b{font-size:17.5px}
+#viewAdmin .mstartseg button{font-size:15px;padding:11px 4px}
+#viewAdmin .msumbox{padding:9px 3px;border-radius:13px}
+#viewAdmin .msumbox b{font-size:27px}
+#viewAdmin .msumbox span{font-size:12.5px}
+#viewAdmin .mdrvrow{font-size:15.5px}
+#viewAdmin .mdrvrow .mtot{font-size:14px;line-height:1.55;color:#42506a}
+#viewAdmin .mcalnote{font-size:13.5px;line-height:1.6}
+#viewAdmin .mcwd{font-size:12.5px}
+#viewAdmin .mcd b{font-size:11.5px}
+#viewAdmin .mcd span{font-size:15.5px}
+#viewAdmin .mcalc-cal .calmonth{font-size:16px}
+#viewAdmin .mcallegend{font-size:12px}
+#viewAdmin .mcalcbox{padding:15px 15px 12px}
+#viewAdmin .pcalbanner{padding:11px 14px}
+#viewAdmin .pcalbtop b{font-size:14.5px}
+#viewAdmin .pcalbanner small{font-size:12.5px}
+#viewAdmin .gcarcard .gcarmsg{font-size:14.5px}
+#viewAdmin .gcalbtn{font-size:15.5px;padding:13px 14px}
+#viewAdmin .cald{font-size:15px;height:40px}
+#viewAdmin .calmonth{font-size:17px}
+#viewAdmin .calfoot{font-size:12.5px}
+#viewAdmin .locktitle{font-size:22px}
+#viewAdmin .locksub{font-size:15px}
+#viewAdmin .lockbtn{font-size:19px;padding:14px}
+#viewAdmin .mzoom{font-size:14px;padding:9px 14px}
+#viewAdmin .mtitle{font-size:17px}
+#viewAdmin .mbadge{font-size:11.5px}
+#viewAdmin .pevempty{font-size:14.5px}
+#viewAdmin .exportbox{font-size:13px}
+#viewAdmin .mcalnote.mbasis{margin:0 1px 10px;padding:9px 11px;background:#f7faff;border:1px solid #e2ebfa;border-radius:12px;color:#3b4a66}
+/* 비상연락망 — 이름·번호 한 단계 더 크게 (2026-12-07 오후 요청) */
+.ctsearchrow .ctico{font-size:19px;left:16px}
+.ctrows{padding:0 0 6px}
+.ctrow .ctlink,.ctmain .ctlink{padding:11px 0}
+.ctediting{padding:14px 15px}
