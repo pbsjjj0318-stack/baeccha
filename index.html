@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=106">
+<link rel="stylesheet" href="app.css?v=107">
 </head>
 <body>
 
@@ -96,15 +96,16 @@
   <div id="adminPanel" hidden>
     <div class="adminbar">
       <span class="adminbadge">🔓 관리자</span>
-      <button id="adminLockBtn" class="adminlockbtn" type="button">🔒 잠그기</button>
+      <span class="adminbaracts">
+        <button id="adminHomeBtn" class="adminlockbtn" type="button" hidden>← 목차</button>
+        <button id="adminLockBtn" class="adminlockbtn" type="button">🔒 잠그기</button>
+      </span>
     </div>
-    <div class="admintabs" id="adminTabs" role="tablist" aria-label="관리 메뉴">
-      <button type="button" class="atab on" data-atab="notice" role="tab">📢 공지</button>
-      <button type="button" class="atab" data-atab="dispatch" role="tab">📝 배차표</button>
-      <button type="button" class="atab" data-atab="menu" role="tab">🍚 식단표</button>
-    </div>
-    <div class="apanel" id="adminNotice"></div>
+    <div class="apanel" id="adminHome"></div>
+    <div class="apanel" id="adminMonthly" hidden></div>
     <div class="apanel" id="adminDispatch" hidden></div>
+    <div class="apanel" id="adminPersonal" hidden></div>
+    <div class="apanel" id="adminNotice" hidden></div>
     <div class="apanel" id="adminMenu" hidden></div>
     <div class="adminfoot">
       <p class="adminnote">수정한 내용은 현재 기기에 바로 반영됩니다. 다른 기사님 폰에도 모두 반영하려면 공유용 저장소(서버) 연결이 필요합니다.</p>
@@ -162,6 +163,6 @@
   </div>
 </div>
 
-<script src="app.js?v=111"></script>
+<script src="app.js?v=112"></script>
 </body>
 </html>
