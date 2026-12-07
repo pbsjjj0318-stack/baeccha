@@ -1,4 +1,8 @@
-"""월배차 계산기 — 총 근무일수·11월 말일 기준 시작 교대 검증 (390x844)."""
+"""월배차 계산기 v2 — 총 근무일수·11월 말일 기준 시작 교대 검증 (390x844).
+
+※ v3(tools/test_monthly_calc_v3.py)로 대체됨. 대무(다른 차량 근무)를 반영하기 전 기준의
+   숫자(64번 22/11/11/9)를 기대값으로 두고 있어 지금 앱에서는 실패한다. 기록용으로만 남긴다.
+"""
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
