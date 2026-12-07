@@ -952,7 +952,7 @@
         '<span class="lgsep">·</span>' +
         '<span class="lg"><i class="sw off"></i>휴무</span>' +
         '<span class="lgsep">·</span>' +
-        '<span class="lg"><i class="sw na"></i>미개시</span></div>'
+        '<span class="lg"><i class="sw na"></i>미게시</span></div>'
       : '';
     var foot = S.person
       ? '연두 A는 오전, 파랑 P는 오후, 빨강은 휴무이거나 그날 표에 내 이름이 없는 날(휴)입니다. 회색 칸은 배차표가 아직 발표되지 않은 날이에요. 점은 배차표가 있는 날입니다. 날짜를 누르면 그 날 시간표를 봅니다.'
