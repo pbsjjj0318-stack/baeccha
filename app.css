@@ -292,22 +292,26 @@ button{font-family:inherit;cursor:pointer}
 .calwd.sun{color:#d05a5a}
 .calwd.sat{color:#4a7cd0}
 .calpad{height:38px}
-.cald{position:relative;border:0;background:#f6f8fc;border-radius:10px;height:38px;padding:0;color:#43506a;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.cald{position:relative;border:0;background:#f6f8fc;border-radius:10px;height:44px;padding:5px 0 0;color:#43506a;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;gap:1px}
 .cald .dn{position:relative;z-index:1}
+.cald .ds{position:relative;z-index:1;font-size:9.5px;line-height:1;font-weight:900;letter-spacing:.1px}
 .cald.has{background:#dfe9fd;color:#1444a8;font-weight:900;box-shadow:inset 0 0 0 1px #b9cdf5}
-.cald.has::after{content:'';position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:4.5px;height:4.5px;border-radius:50%;background:#1d4ed8;opacity:.85}
+.cald.has::after{content:'';position:absolute;right:5px;top:5px;width:4.5px;height:4.5px;border-radius:50%;background:#1d4ed8;opacity:.85}
 /* 고른 기사님의 교대 색 — 오전 연두 · 오후 파랑 · 휴무 연분홍 */
 .cald.am{background:#dcfce7;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #86efac}
 .cald.am::after{background:#16a34a}
+.cald.am .ds{color:#15803d}
 .cald.pm{background:#dbeafe;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #93c5fd}
 .cald.pm::after{background:#2563eb}
+.cald.pm .ds{color:#1d4ed8}
 /* 빨강 = 휴무, 또는 표는 있지만 그 날 표에 내 이름이 없는 날 */
 .cald.off,.cald.noname{background:#fee2e2;color:#1c2b45;font-weight:900;box-shadow:inset 0 0 0 1px #fca5a5}
 .cald.off::after,.cald.noname::after{background:#dc2626}
+.cald.off .ds,.cald.noname .ds{color:#b91c1c}
 /* 오늘 테두리와 고른 날짜가 교대 색보다 위에 보이게 (아래 두 줄이 우선) */
 /* 오늘 — 선택 윤곽과 헷갈리지 않게 테두리 대신 아주 옅은 파란 바탕 + 작은 '오늘' 글자 */
 .cald.today{background-image:linear-gradient(rgba(29,78,216,.10),rgba(29,78,216,.10))}
-.cald.today::before{content:'오늘';position:absolute;left:0;right:0;top:1px;text-align:center;font-size:8px;line-height:9px;font-weight:900;color:#1d4ed8;letter-spacing:-.2px;opacity:.95}
+.cald.today::before{content:'오늘';position:absolute;left:0;right:0;top:0;text-align:center;font-size:8px;line-height:9px;font-weight:900;color:#1d4ed8;letter-spacing:-.2px;opacity:.95}
 /* 고른 날짜 — 칸을 채우지 않고 교대 색은 그대로 둔 채 윤곽만 진하게 (오늘 표시보다 우선) */
 .cald.on,
 .cald.today.on,
@@ -322,6 +326,7 @@ button{font-family:inherit;cursor:pointer}
 .callegend .sw.am{background:#86efac}
 .callegend .sw.pm{background:#93c5fd}
 .callegend .sw.off{background:#fca5a5}
+.callegend .sw.na{background:#e3e8f1}
 .calfoot{margin-top:7px;color:#8791a3;font-size:11.5px;font-weight:700;text-align:center}
 
 /* ---------------- 식단표 ---------------- */
@@ -542,6 +547,7 @@ body.popopen{overflow:hidden}
 .moffline{margin:0 0 10px;font-size:14.5px;font-weight:800;color:#33405a;line-height:1.65;word-break:keep-all}
 .moffline b{color:#0b1220;font-size:16px}
 .moffcnt{color:#b91c1c;font-weight:900;white-space:nowrap}
+.moffplan{display:block;margin-top:2px;color:#93a0b5;font-size:11px;font-weight:700}
 .mstartseg{display:flex;background:#dbe2ee;border-radius:14px;padding:4px;margin:0 0 11px}
 .mstartseg button{flex:1;border:0;background:transparent;border-radius:11px;padding:9px 4px;font-size:13.5px;font-weight:900;color:#5b6577;letter-spacing:-.2px}
 .mstartseg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(16,24,40,.14)}
@@ -561,13 +567,14 @@ body.popopen{overflow:hidden}
 .mdrvrow .mtot{display:block;margin:3px 0 0;font-size:12.5px;font-weight:800;color:#5b6577}
 .mcalnote.mdrvhint{margin:-1px 0 10px;font-size:12px;font-weight:700;color:#8791a3}
 .mcalc-cal{padding:10px 10px 9px;margin:2px 0 6px}
-.mcalc-cal .calhead{padding:0 2px 7px}
+.mcalc-cal .calhead{padding:0 2px 7px;flex-wrap:wrap;row-gap:3px}
 .mcalc-cal .calmonth{font-size:14.5px}
 .mcallegend{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#5b6577;white-space:nowrap}
 .mcallegend .sw{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(20,35,60,.14);margin-left:3px}
 .mcallegend .sw.am{background:#86efac;margin-left:0}
 .mcallegend .sw.pm{background:#93c5fd}
 .mcallegend .sw.off{background:#fca5a5}
+.mcallegend .sw.na{background:#d7dde8}
 .mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .mcwd{text-align:center;font-size:11px;font-weight:800;color:#8791a3;padding:1px 0 3px}
 .mcwd.sun{color:#d05a5a}
@@ -579,6 +586,8 @@ body.popopen{overflow:hidden}
 .mcd.am{background:#f1fae3;color:#3f6212;box-shadow:inset 0 0 0 1px #cbe8a0}
 .mcd.pm{background:#eaf1ff;color:#1444a8;box-shadow:inset 0 0 0 1px #b9cdf5}
 .mcd.off{background:#fff2f2;color:#b91c1c;box-shadow:inset 0 0 0 1px #f5c2c2}
+.mcd.na{background:#f4f6fa;color:#93a0b5;box-shadow:inset 0 0 0 1px #e6eaf2}
+.mcd.na span{font-size:10.5px;font-weight:800;letter-spacing:-.2px}
 .mcalnote{margin:7px 1px 0;color:#8791a3;font-size:12px;font-weight:700;line-height:1.55;word-break:keep-all}
 
 /* ===== 비상연락망 ===== */
