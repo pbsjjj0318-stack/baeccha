@@ -552,10 +552,14 @@ body.popopen{overflow:hidden}
 .msumbox.am b{color:#4d7c0f}
 .msumbox.pm b{color:#1d4ed8}
 .msumbox.off b{color:#dc2626}
-.mdrv{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
-.mdrvrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;font-weight:900;color:#22314d}
-.mdrvrow .me{background:#eaf1ff;color:#1d4ed8;border:1px solid #c7d8ff;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:900}
-.mdrvrow .mtot{font-size:12.5px;font-weight:800;color:#5b6577}
+.mdrv{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}
+.mdrvrow{display:block;width:100%;box-sizing:border-box;text-align:left;font-family:inherit;font-size:14px;font-weight:900;color:#22314d;background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:8px 11px 9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mdrvrow.on{background:#eaf1ff;border-color:#c7d8ff}
+.mdrvrow .mname{white-space:nowrap}
+.mdrvrow .me{display:inline-block;background:#eaf1ff;color:#1d4ed8;border:1px solid #c7d8ff;border-radius:999px;padding:1px 7px;margin-left:5px;font-size:11px;font-weight:900;vertical-align:1px}
+.mdrvrow.on .me{background:#fff}
+.mdrvrow .mtot{display:block;margin:3px 0 0;font-size:12.5px;font-weight:800;color:#5b6577}
+.mcalnote.mdrvhint{margin:-1px 0 10px;font-size:12px;font-weight:700;color:#8791a3}
 .mcalc-cal{padding:10px 10px 9px;margin:2px 0 6px}
 .mcalc-cal .calhead{padding:0 2px 7px}
 .mcalc-cal .calmonth{font-size:14.5px}

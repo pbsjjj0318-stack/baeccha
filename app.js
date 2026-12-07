@@ -34,7 +34,7 @@
     admin: { sub: 'home', date: null, route: null, edit: null, week: 0,
       noticeEdit: null, del: null, msg: '',                      // 관리 탭
       mroute: null, mZoom: false,                                // 월배차
-      mveh: {}, mstart: '',                                      // 월배차 계산기 (노선별 차량·시작 교대)
+      mveh: {}, mstart: '', mfocus: '',                          // 월배차 계산기 (노선별 차량·시작 교대·보는 기사)
       editTab: 'dispatch',                                       // 배차 및 식단표 수정 — 안쪽 전환 탭
       rt: null },                                                // 노선별 운행시간표
     open: null,
@@ -1637,7 +1637,7 @@
 
   var mcal = { status: 'idle', data: null, error: '' };
   var mdrvCache = {};
-  var mdrvInfo = { route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am' };
+  var mdrvInfo = { route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am', drv: {} };
 
   function mcalLoad() {
     if (mcal.status === 'loading' || mcal.status === 'ready') return;
@@ -1704,10 +1704,61 @@
     if (v.pm_driver === who) return 'pm';
     return '';
   }
-  /* 12월 1~11일 배차표를 읽어 그 차량의 두 기사와, 실제와 가장 잘 맞는 시작 교대를 찾는다.
+  /* 하루 자료 전체(모든 노선·모든 차량)에서 그 기사가 탄 칸을 찾는다 — 다른 차로 대신 근무(대무)까지 포함.
+     같은 이름이 하루에 여러 칸에 보이면(동명이인) ① 보던 차 ② 같은 노선 ③ 먼저 나온 칸 순으로 고른다.
+     sameOnly 면 같은 노선 안의 칸만 본다(동명이인이 있는 이름은 다른 노선의 같은 이름을 대무로 오인하지 않게). */
+  function mdrvFindDriver(doc, who, prefRoute, prefNo, sameOnly) {
+    if (!doc || !who) return null;
+    var rs = doc.routes || [], x, y, r, v, role, sameRoute = null, first = null, hit;
+    for (x = 0; x < rs.length; x++) {
+      r = rs[x];
+      if (sameOnly && prefRoute && r.route !== prefRoute) continue;
+      for (y = 0; y < (r.vehicles || []).length; y++) {
+        v = r.vehicles[y];
+        role = (v.am_driver === who) ? 'am' : ((v.pm_driver === who) ? 'pm' : '');
+        if (!role) continue;
+        hit = { role: role, route: r.route, vehicle: String(v.vehicle == null ? '' : v.vehicle),
+          no: String(v.no == null ? '' : v.no) };
+        if (prefRoute && r.route === prefRoute && mdrvMatch(v.vehicle, prefNo)) return hit;
+        if (!sameRoute && prefRoute && r.route === prefRoute) sameRoute = hit;
+        if (!first) first = hit;
+      }
+    }
+    return sameRoute || first;
+  }
+  /* 12월 1~11일 사이 하루에 같은 이름이 두 칸 이상 나오면 동명이인이 있는 이름으로 본다 */
+  function mdrvNameTwin(list, who) {
+    var i, doc, rs, x, r, y, v, n;
+    if (!who) return false;
+    for (i = 0; i < list.length; i++) {
+      doc = list[i]; if (!doc) continue;
+      n = 0; rs = doc.routes || [];
+      for (x = 0; x < rs.length; x++) {
+        r = rs[x];
+        for (y = 0; y < (r.vehicles || []).length; y++) {
+          v = r.vehicles[y];
+          if (v.am_driver === who) n += 1;
+          if (v.pm_driver === who) n += 1;
+          if (n >= 2) return true;
+        }
+      }
+    }
+    return false;
+  }
+  /* 그 기사가 12월 1~11일 어느 노선·차량에서 오전/오후를 뛰었는지 전부 훑는다 (어디에도 없으면 그날만 휴무) */
+  function mdrvScanDriver(list, who, prefRoute, prefNo, sameOnly) {
+    var map = {}, where = {}, i, hit;
+    for (i = 0; i < MDRV_DAYS.length; i++) {
+      hit = mdrvFindDriver(list[i], who, prefRoute, prefNo, sameOnly);
+      if (hit) { map[i + 1] = hit.role; where[i + 1] = hit; }
+      else map[i + 1] = 'off';
+    }
+    return { map: map, where: where };
+  }
+  /* 12월 1~11일 배차표로 이 차량의 두 기사를 찾고, 두 기사 각각의 실제 근무(대무 포함)를 모은다.
      (시작 교대는 아래에서 11월 말일 기준으로 다시 정한다. 이 대조는 확인이 안 될 때의 대비책) */
   function mdrvLoad(route, no, off) {
-    mdrvInfo = { route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am' };
+    mdrvInfo = { route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am', drv: {} };
     Promise.all(MDRV_DAYS.map(function (d) { return mdrvDay(MCAL_MONTH + '-' + d); })).then(function (list) {
       var days = [], pairs = {}, best = '', bestN = 0, byDay = {}, okDays = {};
       list.forEach(function (doc, i) {
@@ -1729,88 +1780,83 @@
       Object.keys(pairs).forEach(function (k) { if (pairs[k] > bestN) { bestN = pairs[k]; best = k; } });
       var crew = best ? best.split('|') : null;
       var focus = crew ? (crew.indexOf(S.person) >= 0 ? S.person : crew[0]) : '';
-      var seqA = mcalSeq(off, 'am'), seqB = mcalSeq(off, 'pm');
-      var sA = 0, sB = 0, seen = 0;
-      days.forEach(function (x) {
-        var role = x.am === focus ? 'am' : (x.pm === focus ? 'pm' : '');
-        if (!role) return;
-        seen += 1;
-        if (seqA[x.d - 1] === role) sA += 1;
-        if (seqB[x.d - 1] === role) sB += 1;
+      /* 두 기사 각각 12/1~11 전체 노선·차량에서 실제 근무/휴무를 훑는다 */
+      var drv = {};
+      (crew || []).forEach(function (name) {
+        var twin = mdrvNameTwin(list, name);
+        drv[name] = mdrvScanDriver(list, name, route, no, twin);
+        drv[name].twin = twin;
       });
-      var decStart = (sB > sA ? 'pm' : 'am');
       var info = {
         route: route, no: String(no), status: 'ready', days: days,
         byDay: byDay, okDays: okDays,
-        crew: crew, focus: focus, start: decStart, decStart: decStart,
-        basis: 'dec', novDate: '', novRole: '',
-        match: Math.max(sA, sB), seen: seen
+        crew: crew, focus: focus, drv: drv, start: 'am', decStart: 'am',
+        basis: 'dec', novDate: '', novRole: '', match: 0, seen: 0
       };
       mdrvInfo = info;
       mcalRerender();
 
-      /* 11월 말일 기준으로 시작 교대를 다시 정한다
+      /* 11월 말일 기준으로 시작 교대를 다시 정한다 (기사 두 명 각각)
          · 11/30 근무 → 그날 교대를 그대로 이어받아 12/1 상태가 된다
          · 11/30 휴무 → 그 전 마지막 근무일에서 휴무 횟수만큼 뒤집는다
-         · 11/30에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다
+         · 11/30에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다 (다른 차 대무도 근무로 센다)
          · 12/1이 휴무면 첫 근무일에서 한 번 더 뒤집힌다 (12월 규칙) */
-      if (!crew || !focus) return;
+      if (!crew || !crew.length) return;
       Promise.all(MDRV_NOV.map(function (ds) { return mdrvDay(ds); })).then(function (nov) {
         if (mdrvInfo !== info) return;
-        /* 이 기사가 11월에 마지막으로 이 차를 운전한 날과, 그 뒤 쉰 날(한 덩어리=한 번)을 센다 */
-        var flips = 0, prevOff = false, lastDs = '', at30 = false, role = '';
-        for (var i = 0; i < nov.length; i++) {
-          var v = mdrvInDay(nov[i], route, no);
-          var r = v ? mdrvRoleOf(v, focus) : '';
-          if (!r) { if (!prevOff) flips += 1; prevOff = true; continue; }
-          prevOff = false;
-          role = r; lastDs = MDRV_NOV[i]; at30 = (i === 0);
-          break;
-        }
-        if (!role) return;
-        var state1 = (flips % 2 === 0) ? role : (role === 'am' ? 'pm' : 'am');
-        var st = mcalStateAtFirstWork(off, state1);
-        /* 11월 기준과 12월 실제 기록이 크게 어긋나면 12월 기록을 쓰고 '확인 필요'로 표시한다 */
-        var alt = (st === 'am' ? 'pm' : 'am');
-        var sN = mcalSeq(off, st), sO = mcalSeq(off, alt), hitN = 0, hitO = 0, seen2 = 0;
-        days.forEach(function (x) {
-          var rl = x.am === focus ? 'am' : (x.pm === focus ? 'pm' : '');
-          if (!rl) return;
-          seen2 += 1;
-          if (sN[x.d - 1] === rl) hitN += 1;
-          if (sO[x.d - 1] === rl) hitO += 1;
+        crew.forEach(function (name) {
+          var d = drv[name];
+          if (!d) return;
+          var flips = 0, prevOff = false, lastDs = '', at30 = false, role = '', i, hit;
+          for (i = 0; i < nov.length; i++) {
+            hit = mdrvFindDriver(nov[i], name, route, no, d.twin);
+            if (!hit) { if (!prevOff) flips += 1; prevOff = true; continue; }
+            prevOff = false;
+            role = hit.role; lastDs = MDRV_NOV[i]; at30 = (i === 0);
+            break;
+          }
+          if (!role) return;
+          var state1 = (flips % 2 === 0) ? role : (role === 'am' ? 'pm' : 'am');
+          var st = mcalStateAtFirstWork(off, state1);
+          /* 11월 기준과 12월 실제 기록이 크게 어긋나면 12월 기록을 쓰고 '확인 필요'로 표시한다 */
+          var alt = (st === 'am' ? 'pm' : 'am');
+          var sN = mcalSeq(off, st), sO = mcalSeq(off, alt), hitN = 0, hitO = 0, seen = 0, dd, rl;
+          for (dd = 1; dd <= 11; dd++) {
+            rl = (d.map[dd] === 'am' || d.map[dd] === 'pm') ? d.map[dd] : '';
+            if (!rl || !okDays[dd]) continue;
+            seen += 1;
+            if (sN[dd - 1] === rl) hitN += 1;
+            if (sO[dd - 1] === rl) hitO += 1;
+          }
+          d.seen = seen;
+          if (seen >= 3 && hitN === 0 && hitO >= 3) {
+            d.start = alt; d.basis = 'decx'; d.novState = '';
+          } else {
+            d.start = st; d.novState = state1;
+            d.basis = at30 ? 'nov30' : (flips > 0 ? 'novoff' : 'novlast');
+            d.novDate = lastDs; d.novRole = role; d.novOff = flips;
+          }
         });
-        if (seen2 >= 3 && hitN === 0 && hitO >= 3) {
-          info.start = alt;
-          info.basis = 'decx';
-          info.novState = '';
-          mcalRerender();
-          return;
-        }
-        info.start = st;
-        info.novState = state1;
-        info.basis = at30 ? 'nov30' : (flips > 0 ? 'novoff' : 'novlast');
-        info.novDate = lastDs;
-        info.novRole = role;
-        info.novOff = flips;
+        info.start = (drv[focus] && drv[focus].start) || 'am';
         mcalRerender();
       }).catch(function () {});
     }).catch(function () {
-      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', basis: 'dec' };
+      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', drv: {}, basis: 'dec' };
       mcalRerender();
     });
   }
-  /* 카페 일일 배차표(12/1~11)에서 그 기사의 A/P/휴를 그대로 읽는다 */
-  function mcalActualMap(info) {
-    var map = {}, ok = 0, i;
-    if (!info || !info.focus) return { map: map, ok: 0 };
+  /* 카페 일일 배차표(12/1~11)에서 그 기사의 A/P/휴를 그대로 읽는다 (다른 노선·차량 대무 포함) */
+  function mcalcActualMap(info, who) {
+    var map = {}, ok = 0, where = {}, i, d;
+    d = (info && who && info.drv) ? info.drv[who] : null;
+    if (!d) return { map: map, ok: 0, where: where };
     for (i = 1; i <= 11; i++) {
       if (!info.okDays || !info.okDays[i]) continue;   // 그날 자료를 못 읽으면 규칙에 맡긴다
       ok += 1;
-      var v = info.byDay && info.byDay[i];
-      map[i] = !v ? 'off' : (v.am === info.focus ? 'am' : (v.pm === info.focus ? 'pm' : 'off'));
+      map[i] = d.map[i] || 'off';
+      if (d.where && d.where[i]) where[i] = d.where[i];
     }
-    return { map: map, ok: ok };
+    return { map: map, ok: ok, where: where };
   }
   /* 월 전체 교대표: 1~11일은 실제 표 그대로, 12일 이후는 휴무 다음 날 뒤집는 규칙으로 */
   function mcalMonthSeq(off, actual, start) {
@@ -1871,57 +1917,87 @@
     if (x.length < 10) return x;
     return x.slice(5, 7).replace(/^0/, '') + '/' + x.slice(8, 10).replace(/^0/, '');
   }
-  function mcalcBody(route, v) {
-    var off = v.off || [];
-    var info = (mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
-    var manual = (S.admin.mstart === 'am' || S.admin.mstart === 'pm');
-    var act = (info && info.status === 'ready') ? mcalActualMap(info) : { map: {}, ok: 0 };
-    var haveActual = !manual && act.ok >= 11;
+  /* 한 기사의 12월 교대표·일수
+     · 12/1~11은 실제 배차표 그대로(다른 차 대무 포함)
+     · 12/12 이후는 월배차표 휴무일 + 휴무 다음 날 오전↔오후 뒤집는 규칙, 마지막 실제 근무 상태를 이어받는다
+     · manualStart 가 있으면 그 교대로 규칙만 다시 계산한다 (직접 바꿔 보기) */
+  function mcalcDriver(info, off, who, manualStart) {
+    var act = mcalcActualMap(info, who);
+    var haveActual = !manualStart && act.ok >= 11;
+    var d = (info && info.drv) ? info.drv[who] : null;
     var fw = 1, i;
     if (haveActual) {
       for (i = 1; i <= 11; i++) { if (act.map[i] && act.map[i] !== 'off') { fw = i; break; } }
     } else {
       fw = mcalFirstWork(off);
     }
-    var start = manual ? S.admin.mstart
-      : (haveActual ? act.map[fw] : ((info && info.status === 'ready') ? info.start : 'am'));
-    var seq = manual
-      ? mcalSeq(off, start)
-      : mcalMonthSeq(off, haveActual ? act.map : null, start);
+    var start = manualStart ? manualStart
+      : (haveActual ? act.map[fw] : ((d && d.start) || 'am'));
+    if (start !== 'am' && start !== 'pm') start = 'am';
+    var seq = manualStart ? mcalSeq(off, start) : mcalMonthSeq(off, haveActual ? act.map : null, start);
     var cnt = mcalcCounts(seq);
-    var work = cnt.am + cnt.pm;
+    return { who: who, act: act, haveActual: haveActual, fw: fw, start: start,
+      seq: seq, cnt: cnt, work: cnt.am + cnt.pm, drv: d };
+  }
+  function mcalcBody(route, v) {
+    var off = v.off || [];
+    var info = (mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
+    var manual = (S.admin.mstart === 'am' || S.admin.mstart === 'pm');
+    var ready = !!(info && info.status === 'ready' && info.crew && info.crew.length === 2 && info.drv);
+    var crew = ready ? info.crew : null;
+    var focus = ready ? ((S.admin.mfocus && crew.indexOf(S.admin.mfocus) >= 0) ? S.admin.mfocus : info.focus) : '';
+    var cur, i, fw0, st0, seq0, c0;
+    if (ready) {
+      cur = mcalcDriver(info, off, focus, manual ? S.admin.mstart : '');
+    } else {
+      fw0 = mcalFirstWork(off);
+      st0 = manual ? S.admin.mstart : ((info && info.status === 'ready' && info.start) || 'am');
+      seq0 = manual ? mcalSeq(off, st0) : mcalMonthSeq(off, null, st0);
+      c0 = mcalcCounts(seq0);
+      cur = { who: '', act: { map: {}, ok: 0, where: {} }, haveActual: false, fw: fw0,
+        start: st0, seq: seq0, cnt: c0, work: c0.am + c0.pm, drv: null };
+    }
+    var cnt = cur.cnt, work = cur.work, seq = cur.seq, fw = cur.fw, start = cur.start;
     var fwLab = (fw === 1 ? '12/1' : '12/' + fw);
     var offTxt = off.map(function (d) { return dLabel(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
     var roleTxt = function (r) { return r === 'am' ? '오전(A)' : '오후(P)'; };
-    var needCheck = !manual && !!info && info.status === 'ready' && !haveActual &&
-      (info.basis === 'dec' || info.basis === 'decx');
+    var drvD = cur.drv;
+    var needCheck = !manual && ready && !cur.haveActual && !!drvD &&
+      (drvD.basis === 'dec' || drvD.basis === 'decx');
     var seg = '<div class="mstartseg">' +
       '<button type="button" class="' + (start === 'am' ? 'on' : '') + '" data-mstart="am">' + fwLab + ' 오전(A) 시작</button>' +
       '<button type="button" class="' + (start === 'pm' ? 'on' : '') + '" data-mstart="pm">' + fwLab + ' 오후(P) 시작</button>' +
       '</div>';
     var notes = [];
-    if (haveActual) {
-      notes.push('12월 1~11일은 카페 실제 배차표와 대조해 그대로 맞췄습니다.');
-      var extra = [], missed = [], dd;
+    if (cur.haveActual) {
+      notes.push('12월 1~11일은 카페 실제 배차표와 대조해 그대로 맞췄습니다. (다른 차량 대무 포함)');
+      var extra = [], missed = [], dd, planOff, s, w, lab;
       for (dd = 1; dd <= 11; dd++) {
-        var planOff = off.indexOf(dd) >= 0;
-        if (act.map[dd] === 'off' && !planOff) extra.push('12/' + dd);
-        if (act.map[dd] !== 'off' && planOff) missed.push('12/' + dd);
+        planOff = off.indexOf(dd) >= 0;
+        s = cur.act.map[dd];
+        if (s === 'off' && !planOff) extra.push('12/' + dd);
+        if (s !== 'off' && planOff) {
+          w = cur.act.where[dd];
+          lab = '12/' + dd + '(';
+          if (w) lab += (w.route !== route ? w.route + ' ' : '') +
+            (mdrvMatch(w.vehicle, v.no) ? '' : w.vehicle + '번 ') + (w.role === 'am' ? '오전' : '오후');
+          missed.push(lab + ')');
+        }
       }
       if (extra.length) notes.push('월배차표에는 없지만 실제 표에서 쉰 날: ' + extra.join(', '));
-      if (missed.length) notes.push('월배차표 휴무인데 실제로 근무한 날: ' + missed.join(', '));
+      if (missed.length) notes.push('월배차표에는 휴무지만 실제 표에서 근무한 날: ' + missed.join(', '));
       notes.push('12월 12일 이후는 월배차표의 휴무일과 <b>휴무 다음 날 오전↔오후가 바뀌는 규칙</b>으로 계산했습니다.');
     } else if (manual) {
       notes.push('직접 고른 시작 교대로 12월 전체를 다시 계산한 화면입니다. 실제 배차표와 다를 수 있습니다.');
     } else if (info && info.status === 'ready') {
-      if (info.basis === 'nov30') {
-        notes.push('11월 30일 배차표에서 ' + esc(info.focus) + ' 님이 ' + roleTxt(info.novRole) +
+      if (drvD && drvD.basis === 'nov30') {
+        notes.push('11월 30일 배차표에서 ' + esc(focus) + ' 님이 ' + roleTxt(drvD.novRole) +
           ' 근무였습니다. 그 교대를 그대로 이어 ' + fwLab + '은 ' + roleTxt(start) + '입니다.');
-      } else if (info.basis === 'novoff') {
-        notes.push('11월 30일은 이 차에 타지 않아, 그 전 마지막 근무일(' + mdShort(info.novDate) + ')의 ' + roleTxt(info.novRole) +
+      } else if (drvD && drvD.basis === 'novoff') {
+        notes.push('11월 30일은 이 차에 타지 않아, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
           '에서 한 번 뒤집힌 ' + roleTxt(start) + '으로 시작합니다.');
-      } else if (info.basis === 'novlast') {
-        notes.push('11월 30일은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(info.novDate) + ')의 ' + roleTxt(info.novRole) +
+      } else if (drvD && drvD.basis === 'novlast') {
+        notes.push('11월 30일은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
           ' 교대를 이어받았습니다.');
       } else {
         notes.push('11월 자료에서 기사 교대를 확인하지 못해 12월 1~11일 기록과 맞췄습니다. 확인이 필요합니다.');
@@ -1929,14 +2005,16 @@
       notes.push('12월 1~11일 실제 배차표를 읽지 못해 위 기준으로 계산했습니다.');
     }
     var crewHtml = '';
-    if (info && info.status === 'ready' && info.crew && info.crew.length === 2) {
-      var focus = info.focus, partner = info.crew[0] === focus ? info.crew[1] : info.crew[0];
-      var fc = { am: cnt.am, pm: cnt.pm }, pc = { am: cnt.pm, pm: cnt.am };
-      var row = function (name, c, me) {
-        return '<div class="mdrvrow">' + esc(name) + ' 님' + (me ? '<span class="me">나</span>' : '') +
-          '<span class="mtot">오전 ' + c.am + '일 · 오후 ' + c.pm + '일 · <b>총 근무 ' + (c.am + c.pm) + '일</b> · 휴무 ' + cnt.off + '일</span></div>';
-      };
-      crewHtml = '<div class="mdrv">' + row(focus, fc, S.person === focus) + row(partner, pc, false) + '</div>';
+    if (ready) {
+      var rows = crew.map(function (name) {
+        var c = (name === focus) ? cur
+          : mcalcDriver(info, off, name, manual ? (S.admin.mstart === 'am' ? 'pm' : 'am') : '');
+        return '<button type="button" class="mdrvrow' + (name === focus ? ' on' : '') + '" data-mfocus="' + esc(name) + '">' +
+          '<span class="mname">' + esc(name) + ' 님</span>' + (S.person === name ? '<span class="me">나</span>' : '') +
+          '<span class="mtot">오전 ' + c.cnt.am + '일 · 오후 ' + c.cnt.pm + '일 · <b>총 근무 ' + c.work + '일</b> · 휴무 ' + c.cnt.off + '일</span></button>';
+      }).join('');
+      crewHtml = '<div class="mdrv">' + rows + '</div>' +
+        '<p class="mcalnote mdrvhint">이름을 누르면 그 기사 기준으로 달력과 일수가 바뀝니다.</p>';
       if (needCheck) crewHtml += '<p class="mcalnote">기사 교대를 11월 자료로 확정하지 못했습니다. <span class="mchk">확인 필요</span></p>';
     } else if (info && info.status === 'loading') {
       crewHtml = '<p class="mcalnote">이 차량 기사 이름을 배차표에서 확인하는 중…</p>';
@@ -1945,19 +2023,19 @@
     }
     return '<div class="mcalcbox">' +
       '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 월배차표 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 계획 ' + off.length + '일</span></p>' +
-      seg +
-      (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
       crewHtml +
+      seg +
       '<div class="msum">' +
         '<div class="msumbox tot"><b>' + work + '</b><span>총 근무</span></div>' +
         '<div class="msumbox am"><b>' + cnt.am + '</b><span>오전 A</span></div>' +
         '<div class="msumbox pm"><b>' + cnt.pm + '</b><span>오후 P</span></div>' +
         '<div class="msumbox off"><b>' + cnt.off + '</b><span>휴무</span></div>' +
       '</div>' +
+      (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
       '<p class="mcalnote mcalwork">총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일</p>' +
       mcalcCalHtml(seq) +
       '<p class="mcalnote">휴무일 다음 날마다 오전과 오후가 바뀝니다.' +
-        ((fw !== 1 && !haveActual) ? ' 12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
+        ((fw !== 1 && !cur.haveActual) ? ' 12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
       '</div>';
   }
   function mcalcHtml(route) {
@@ -3393,10 +3471,17 @@
         if (!S.admin.mveh) S.admin.mveh = {};
         S.admin.mveh[route0] = no;
         S.admin.mstart = '';
+        S.admin.mfocus = '';
         S.admin.msg = '';
         var rd0 = mcalRouteData(route0), off0 = [];
         ((rd0 && rd0.vehicles) || []).forEach(function (v) { if (v.no === no) off0 = v.off || []; });
         mdrvLoad(route0, no, off0);
+        renderAdmin();
+        return;
+      }
+      var fb = t.closest('[data-mfocus]');
+      if (fb) {
+        S.admin.mfocus = fb.getAttribute('data-mfocus');
         renderAdmin();
         return;
       }
@@ -3409,6 +3494,7 @@
       var rb = t.closest('[data-mroute]');
       if (rb) {
         S.admin.mroute = rb.getAttribute('data-mroute');
+        S.admin.mfocus = '';
         S.admin.msg = '';
         renderAdmin();
         return;
