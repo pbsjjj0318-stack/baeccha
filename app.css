@@ -327,6 +327,9 @@ button{font-family:inherit;cursor:pointer}
 .callegend .sw.pm{background:#93c5fd}
 .callegend .sw.off{background:#fca5a5}
 .callegend .sw.na{background:#e3e8f1}
+/* 범례는 달력 아래 설명 문구 다음 줄에 — 색 점 + 글자를 · 로 이어 읽기 쉽게 */
+.callegend.footlegend{flex-wrap:wrap;gap:3px 6px;justify-content:center;margin-top:6px;line-height:1.5}
+.callegend .lgsep{color:#c2cad8;font-weight:900;margin:0 1px}
 .calfoot{margin-top:7px;color:#8791a3;font-size:11.5px;font-weight:700;text-align:center}
 
 /* ---------------- 식단표 ---------------- */
@@ -568,6 +571,7 @@ body.popopen{overflow:hidden}
 .mcalnote.mdrvhint{margin:-1px 0 10px;font-size:12px;font-weight:700;color:#8791a3}
 .mcalc-cal{padding:10px 10px 9px;margin:2px 0 6px}
 .mcalc-cal .calhead{padding:0 2px 7px;flex-wrap:wrap;row-gap:3px}
+.mcalhint{font-size:11px;font-weight:800;color:#93a0b5}
 .mcalc-cal .calmonth{font-size:14.5px}
 .mcallegend{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#5b6577;white-space:nowrap}
 .mcallegend .sw{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(20,35,60,.14);margin-left:3px}

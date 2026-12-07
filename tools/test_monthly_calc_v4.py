@@ -208,8 +208,14 @@ with sync_playwright() as pw:
     ck('안내: 대무 12/6(770번 오전) 유지', any('12/6(770번 오전)' in n for n in r0['notes']), r0['notes'])
     ck('안내: 12/5 실제로 쉰 날 유지', any('실제 표에서 쉰 날: 12/5' in n for n in r0['notes']), r0['notes'])
     ck('월배차표 휴무는 계획값 표기', '계획값' in r0['off'] or '계획' in r0['off'], r0['off'])
-    ck('범례에 미정 표기', page.locator('#adminMonthly .mcallegend').inner_text().find('미정') >= 0,
-       page.locator('#adminMonthly .mcallegend').inner_text())
+    lg = page.locator('#adminMonthly .mcalc-cal .callegend')
+    lgt = lg.inner_text().replace('\n', ' ')
+    ck('계산기 범례: A 오전·P 오후·휴무·미정, 달력 아래',
+       all(w in lgt for w in ('A 오전', 'P 오후', '휴무', '미정')) and
+       page.evaluate("() => {const g=document.querySelector('#adminMonthly .mgrid');"
+                     " const l=document.querySelector('#adminMonthly .mcalc-cal .callegend');"
+                     " return !!(g&&l) && l.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 2;}"),
+       lgt)
 
     page.evaluate("() => { const b=document.querySelector('#adminMonthly .mcalcbox'); window.scrollTo(0, b.getBoundingClientRect().top + window.scrollY - 70); }")
     page.wait_for_timeout(300)
@@ -297,8 +303,11 @@ with sync_playwright() as pw:
            and ' off' not in (' ' + x['c']) for ds in [c['ds'] for c in cal if c['ds'] and c['ds'] > DATES[-1]]
            for x in cal if x['ds'] == ds),
        [(ds, got_l.get(ds)) for ds in [c['ds'] for c in cal if c['ds'] and c['ds'] > DATES[-1]]][:3])
-    ck('전체 조회 달력 범례에 오전 A·오후 P·미발표', all(w in page.locator('#viewLookup .callegend').inner_text()
-       for w in ('오전 A', '오후 P', '미발표')), page.locator('#viewLookup .callegend').inner_text())
+    lkt = page.locator('#viewLookup .callegend').inner_text().replace('\n', ' ')
+    ck('전체 조회 달력 범례: A 오전·P 오후·휴무·미발표', all(w in lkt for w in ('A 오전', 'P 오후', '휴무', '미발표')), lkt)
+    ck('전체 조회 범례는 설명 문구 아래 줄', page.evaluate(
+        "() => {const f=document.querySelector('#viewLookup .calfoot'); const l=document.querySelector('#viewLookup .callegend');"
+        " return !!(f&&l) && l.getBoundingClientRect().top >= f.getBoundingClientRect().bottom - 2;}"))
 
     page.evaluate("() => { const c=document.querySelector('#viewLookup .cal'); if(c) window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 70); }")
     page.wait_for_timeout(400)

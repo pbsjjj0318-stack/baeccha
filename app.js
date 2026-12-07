@@ -944,10 +944,14 @@
 
     var prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
     var next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+    /* 범례는 달력 아래 설명 문구 다음 줄에 색 점 + 글자로 (2026-12-07 병수 님 지시) */
     var legend = S.person
-      ? '<div class="callegend"><span class="lg"><i class="sw am"></i>오전 A</span>' +
-        '<span class="lg"><i class="sw pm"></i>오후 P</span>' +
-        '<span class="lg"><i class="sw off"></i>휴무·이름 없음</span>' +
+      ? '<div class="callegend footlegend"><span class="lg"><i class="sw am"></i>A 오전</span>' +
+        '<span class="lgsep">·</span>' +
+        '<span class="lg"><i class="sw pm"></i>P 오후</span>' +
+        '<span class="lgsep">·</span>' +
+        '<span class="lg"><i class="sw off"></i>휴무</span>' +
+        '<span class="lgsep">·</span>' +
         '<span class="lg"><i class="sw na"></i>미발표</span></div>'
       : '';
     var foot = S.person
@@ -960,8 +964,8 @@
       '<button type="button" class="calnav" data-cal="' + next + '">▶</button>' +
       '</div>' +
       '<div class="calgrid">' + cells.join('') + '</div>' +
-      legend +
       '<div class="calfoot">' + foot + '</div>' +
+      legend +
       '</div>';
   }
 
@@ -1936,7 +1940,7 @@
     });
     return n;
   }
-  function mcalcCalHtml(seq) {
+  function mcalcCalHtml(seq, annCount) {
     var y = parseInt(MCAL_MONTH.slice(0, 4), 10), m = parseInt(MCAL_MONTH.slice(5, 7), 10);
     var firstW = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
     var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -1955,8 +1959,16 @@
         '<b>' + d + '</b><span>' + (s === 'am' ? 'A' : (s === 'pm' ? 'P' : '휴')) + '</span></div>';
     }
     return '<div class="cal mcalc-cal"><div class="calhead"><span class="calmonth">' + y + '년 ' + m + '월</span>' +
-      '<span class="mcallegend"><i class="sw am"></i>A 오전<i class="sw pm"></i>P 오후<i class="sw off"></i>휴무<i class="sw na"></i>미정</span></div>' +
-      '<div class="mgrid">' + cells + '</div></div>';
+      '<span class="mcalhint">' + (annCount ? '배차 발표 ' + annCount + '일' : '') + '</span></div>' +
+      '<div class="mgrid">' + cells + '</div>' +
+      '<div class="callegend mcallegend footlegend"><span class="lg"><i class="sw am"></i>A 오전</span>' +
+      '<span class="lgsep">·</span>' +
+      '<span class="lg"><i class="sw pm"></i>P 오후</span>' +
+      '<span class="lgsep">·</span>' +
+      '<span class="lg"><i class="sw off"></i>휴무</span>' +
+      '<span class="lgsep">·</span>' +
+      '<span class="lg"><i class="sw na"></i>미정</span></div>' +
+      '</div>';
   }
   function mdShort(ds) {
     var x = String(ds || '');
@@ -2091,8 +2103,8 @@
       '</div>' +
       (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
       '<p class="mcalnote mcalwork">발표된 ' + dates.length + '일 기준 총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일 · 휴무 ' + cnt.off + '일</p>' +
-      mcalcCalHtml(seq) +
-      '<p class="mcalnote">월배차표 계산 규칙은 휴무일 다음 날마다 오전과 오후가 바뀌는 것입니다. 회색 <b>미정</b> 칸은 배차가 아직 발표되지 않아 계산하지 않은 날입니다.' +
+      mcalcCalHtml(seq, dates.length) +
+      '<p class="mcalnote">월배차표 계산 규칙은 휴무일 다음 날마다 오전과 오후가 바뀌는 것입니다. 회색 <b>미정</b> 칸은 배차가 아직 발표되지 않아 계산하지 않은 날입니다(범례 참고).' +
         ((fw !== 1 && !cur.haveActual) ? ' 12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
       '</div>';
   }

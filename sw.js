@@ -1,6 +1,6 @@
 /* 대진여객 배차 — 오프라인에서도 열리도록 최소 캐시만 둡니다. (네트워크 우선) */
-var CACHE = 'dj-baeccha-v127';
-var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=118', 'app.js?v=124', 'manifest.json',
+var CACHE = 'dj-baeccha-v128';
+var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=119', 'app.js?v=125', 'manifest.json',
   'data/monthly-2026-12.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'assets/monthly/115-1.jpg', 'assets/monthly/129-1.jpg', 'assets/monthly/187.jpg',
