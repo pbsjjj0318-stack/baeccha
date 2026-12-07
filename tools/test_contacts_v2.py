@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/workspace/downloads/baeccha'
-EXE = '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell'
+EXE = '/workspace/.cache/chs/chrome-headless-shell-linux64/chrome-headless-shell'
 os.makedirs(OUT, exist_ok=True)
 errors = []
 fails = []

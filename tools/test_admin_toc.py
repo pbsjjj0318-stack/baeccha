@@ -117,7 +117,21 @@ with sync_playwright() as pw:
     page.wait_for_timeout(400)
     print('edit opened:', page.locator('#adminDispatch .adrow.editing').count())
     shot(page, 'admin-toc-3b-timetable-edit-390.png')
-    page.locator('#adminDispatch [data-acancel]').first.click()
+    # 배차 수정 저장이 통합 화면에서 그대로 되는지
+    page.locator('#adminDispatch .adrow.editing [data-trip]').first.fill('05:05')
+    page.locator('#adminDispatch .adrow.editing [data-asave]').first.click()
+    page.wait_for_timeout(900)
+    dsav = page.evaluate("""() => ({msg: (document.querySelector('#adminEdit .adminmsg:not([hidden])')||{}).textContent,
+      on: (document.querySelector('#adminEditSeg .edittab.on')||{}).textContent,
+      dispatchShown: !document.querySelector('#adminDispatch').hidden,
+      editShown: !document.querySelector('#adminEdit').hidden,
+      firstTrips: (document.querySelector('#adminDispatch .adtrips')||{}).textContent})""")
+    print('DISPATCH SAVE:', json.dumps(dsav, ensure_ascii=False))
+    if page.locator('#adminDispatch [data-arevert]').count():
+        page.locator('#adminDispatch [data-arevert]').first.click()
+        page.wait_for_timeout(900)
+    print('after dispatch revert:', page.evaluate("() => localStorage.getItem('dj_admin_overrides_v1')"))
+    page.locator('#adminDispatch [data-acancel]').first.click() if page.locator('#adminDispatch [data-acancel]').count() else None
 
     # 전환 탭 → 식단표 수정
     page.click('#adminEditSeg [data-edittab="menu"]')
@@ -136,6 +150,24 @@ with sync_playwright() as pw:
         weeks.nth(0).click()
         page.wait_for_timeout(900)
         print('after week switch days:', page.locator('#adminMenu .mday').count())
+    # 식단 저장이 통합 화면에서 그대로 되는지 (저장 뒤에도 식단표 탭 유지)
+    first = page.locator('#adminMenu .mday').first
+    fdate = first.get_attribute('data-date')
+    first.locator('[data-mlunch]').fill('테스트메뉴')
+    first.locator('[data-msave]').click()
+    page.wait_for_timeout(900)
+    sav = page.evaluate("""() => ({msg: (document.querySelector('#adminEdit .adminmsg:not([hidden])')||{}).textContent,
+      on: (document.querySelector('#adminEditSeg .edittab.on')||{}).textContent,
+      menuShown: !document.querySelector('#adminMenu').hidden,
+      editShown: !document.querySelector('#adminEdit').hidden,
+      days: document.querySelectorAll('#adminMenu .mday').length})""")
+    print('MENU SAVE:', json.dumps(sav, ensure_ascii=False), 'date', fdate)
+    page.screenshot(path=os.path.join(OUT, 'admin-edit-merged-menu-save-390.png'))
+    # 되돌리기
+    page.click('#adminMenu [data-mrevert]')
+    page.wait_for_timeout(900)
+    print('after revert:', page.evaluate("() => localStorage.getItem('dj_admin_menu_v1')"))
+
     # 다시 배차 수정 탭
     page.click('#adminEditSeg [data-edittab="dispatch"]')
     page.wait_for_timeout(900)
