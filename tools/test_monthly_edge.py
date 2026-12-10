@@ -1,6 +1,7 @@
 """월배차 계산기 예외·비밀번호 재확인 경로 점검 (로컬)."""
 import sys, os, json
 from playwright.sync_api import sync_playwright
+from _pw import admin_pw
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/workspace/downloads/baeccha'
@@ -18,7 +19,7 @@ with sync_playwright() as pw:
     page.goto(BASE, wait_until='networkidle')
     page.wait_for_timeout(1000)
     page.get_by_role('button', name='⚙️ 관리').click()
-    page.fill('#adminPw', '4186'); page.click('#adminGo')
+    page.fill('#adminPw', admin_pw()); page.click('#adminGo')
     page.wait_for_timeout(600)
     page.click('#adminHome [data-asub="monthly"]')
     page.wait_for_timeout(1200)
@@ -53,30 +54,12 @@ with sync_playwright() as pw:
     print('115-1 selected after route switch:',
           page.evaluate("() => (document.querySelector('#adminMonthly .vchips .chip.on')||{}).textContent || null"))
 
-    # 관리자 잠금을 다시 푼 뒤 새로고침 → 세션 사본을 지우면 비밀번호 재확인 화면
+    # 비상연락망: 원본(contacts.enc.json)을 내린 뒤에는 목록 대신 안내 문구만, 콘솔 오류 없이
     page.click('#adminHomeBtn')
     page.click('#adminHome [data-asub="contacts"]')
     page.wait_for_timeout(1200)
-    print('contacts ready:', page.evaluate("() => document.querySelectorAll('#adminContacts .ctrow').length"))
-    page.reload(wait_until='networkidle')
-    page.wait_for_timeout(1200)
-    page.evaluate("() => sessionStorage.removeItem('dj_ct_plain_v1')")
-    page.get_by_role('button', name='⚙️ 관리').click()
-    page.wait_for_timeout(600)
-    page.click('#adminHome [data-asub="contacts"]')
-    page.wait_for_timeout(900)
-    print('after reload (no session copy):', page.evaluate("""() => ({
-      lock: !!document.querySelector('#adminContacts #ctPw'),
-      rows: document.querySelectorAll('#adminContacts .ctrow').length})"""))
-    page.fill('#adminContacts #ctPw', '0000')
-    page.click('#adminContacts [data-ctopen]')
-    page.wait_for_timeout(500)
-    print('wrong pw:', page.evaluate("() => [(document.querySelector('#adminContacts .lockerr')||{}).innerText, document.querySelectorAll('#adminContacts .ctrow').length]"))
-    page.fill('#adminContacts #ctPw', '4186')
-    page.click('#adminContacts [data-ctopen]')
-    page.wait_for_timeout(1200)
-    print('right pw:', page.evaluate("() => document.querySelectorAll('#adminContacts .ctrow').length"))
-    page.screenshot(path=os.path.join(OUT, 'admin-contacts-unlock-390.png'))
+    print('contacts panel:', page.evaluate("() => (document.querySelector('#adminContacts .emptybox')||{}).innerText || null"))
+    page.screenshot(path=os.path.join(OUT, 'admin-contacts-removed-390.png'))
     print('CONSOLE ERRORS:', len(errors))
     for e in errors[:8]:
         print('  !', e)

@@ -4,6 +4,7 @@
 """
 import sys, os, json
 from playwright.sync_api import sync_playwright
+from _pw import admin_pw
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'https://pbsjjj0318-stack.github.io/baeccha/'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/workspace/downloads/baeccha'
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
 
     page.get_by_role('button', name='⚙️ 관리').click()
     page.wait_for_timeout(500)
-    page.fill('#adminPw', '4186')
+    page.fill('#adminPw', admin_pw())
     page.click('#adminGo')
     page.wait_for_timeout(800)
     toc = page.eval_on_selector_all('#adminHome [data-asub]', 'els => els.map(e => e.dataset.asub)')

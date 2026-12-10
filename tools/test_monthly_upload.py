@@ -4,6 +4,7 @@
 """
 import sys, os, json
 from playwright.sync_api import sync_playwright
+from _pw import admin_pw
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/'
 EXE = '/workspace/.cache/chs/chrome-headless-shell-linux64/chrome-headless-shell'
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
     page.goto(BASE, wait_until='networkidle')
     page.wait_for_timeout(1200)
     page.get_by_role('button', name='⚙️ 관리').click()
-    page.fill('#adminPw', '4186')
+    page.fill('#adminPw', admin_pw())
     page.click('#adminGo')
     page.wait_for_timeout(400)
     page.click('#adminHome [data-asub="monthly"]')

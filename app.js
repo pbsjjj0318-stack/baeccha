@@ -1512,7 +1512,7 @@
     { key: 'monthly', ico: '📅', name: '월배차', sub: '노선별 월간 배차표 보기·교체' },
     { key: 'edit', ico: '📝', name: '배차 및 식단표 수정', sub: '운행시간표·배차 수정과 주간 식단표 메뉴 수정' },
     { key: 'routes', ico: '🕒', name: '노선별 운행시간표', sub: '노선·요일별 순번 회차 출발 시각 보기' },
-    { key: 'contacts', ico: '📞', name: '비상연락망', sub: '주요 연락처·조합원 211명 전화번호' }
+    { key: 'contacts', ico: '📞', name: '비상연락망', sub: '지금은 비공개 보호로 내려 두었습니다' }
   ];
   var ADMIN_PANELS = { home: '#adminHome', monthly: '#adminMonthly', edit: '#adminEdit',
     routes: '#adminRoutes', notice: '#adminNotice', contacts: '#adminContacts' };
@@ -2251,13 +2251,17 @@
   }
 
   /* ---- 목차 4) 비상연락망 ----
-     · data/contacts.enc.json 은 관리자 암호문과 같은 방식
-       (관리 비밀번호 '4186' + sha256 열쇠 스트림 XOR + base64)으로 잠가 둔다.
-     · 관리자 잠금을 풀고 이 화면을 열 때만 풀어서 보여 주고, 잠그면 메모리·세션에서 지운다.
+     · 연락처 원본(data/contacts.enc.json)은 공개 저장소에 두지 않는다. 2026-12-10 개인정보 보호를 위해
+       저장소에서 내렸고, 파일이 없으면 목록 대신 안내 문구만 보여 준다(오류·빈 화면 없이).
+     · 관리자 잠금을 풀고 이 화면을 열 때만 읽어서 보여 주고, 잠그면 메모리·세션에서 지운다.
      · 일반 탭(내 배차·전체 조회·주간 식단표)에서는 이 자료를 읽지도 그리지도 않는다.
-     · 이름·번호를 고치거나 추가·삭제한 '내역'만 이 기기(localStorage)에 남기고 원본(암호문)은 건드리지 않는다.
+     · 이름·번호를 고치거나 추가·삭제한 '내역'만 이 기기(localStorage)에 남기고 원본은 건드리지 않는다.
        '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
   var CT_URL = 'data/contacts.enc.json';
+  /* 연락처 원본을 공개 저장소에서 내렸다 (2026-12-10 개인정보 보호).
+     다시 올릴 때는 이 값을 false 로 바꾸면 아래 읽기·복호화 경로가 그대로 살아난다. */
+  var CT_OFF = true;
+  var CT_OFF_MSG = '비공개 보호를 위해 연락처 데이터가 제거되었습니다.';
   var CT_SS_KEY = 'dj_ct_plain_v1';          // sessionStorage: 이번에 연 동안만 두는 복호화본
   var CT_EDIT_KEY = 'dj_admin_contacts_v1';  // localStorage: 이 기기에서 고친 이름·번호·추가·삭제 내역
 
@@ -2411,7 +2415,11 @@
     ct.status = 'loading'; ct.error = '';
     ctRender();
     ct.loading = fetch(CT_URL + '?t=' + nowMs(), { cache: 'no-store' }).then(function (res) {
-      if (!res || !res.ok) { var e1 = new Error('http'); e1.code = 'http'; throw e1; }
+      if (!res || !res.ok) {
+        var e1 = new Error('http');
+        e1.code = (res && res.status === 404) ? 'gone' : 'http';
+        throw e1;
+      }
       return res.json();
     }).then(function (doc) {
       ct.loading = null;
@@ -2425,10 +2433,13 @@
     }).catch(function (err) {
       ct.loading = null;
       var dec = !!(err && err.code === 'decrypt');
-      ct.status = dec ? 'needpw' : 'error';
+      var gone = !!(err && err.code === 'gone');
+      ct.status = dec ? 'needpw' : (gone ? 'gone' : 'error');
       ct.error = dec
         ? '비밀번호가 맞지 않습니다. 관리 비밀번호로 다시 열어 주세요.'
-        : '연락처를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요.';
+        : (gone
+          ? CT_OFF_MSG
+          : '연락처를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요.');
       if (dec) ct.pw = '';
       ctRender();
     });
@@ -2685,6 +2696,11 @@
   function renderAdminContacts() {
     var box = $('#adminContacts');
     if (!box) return;
+    if (CT_OFF) {
+      box.innerHTML = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+        '<div class="emptybox">' + esc(CT_OFF_MSG) + '</div>';
+      return;
+    }
     if (ct.status === 'idle') { ctLoad(adminPwMem || null); if (ct.status === 'idle') return; }
     var body;
     if (ct.status === 'ready') body = ctBodyHtml();
@@ -2696,7 +2712,7 @@
         '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
         '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
-    } else if (ct.status === 'error') {
+    } else if (ct.status === 'gone' || ct.status === 'error') {
       body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
         '<div class="emptybox">' + esc(ct.error || '연락처를 불러오지 못했습니다.') + '</div>';
     } else {
