@@ -156,7 +156,7 @@ button{font-family:inherit;cursor:pointer}
 }
 .row.mine .rowname{font-size:22px;color:#0b2f7a}
 .row.mine .rowveh{color:#1a3f7d}
-.row.mine .rtrips{font-size:22px;color:#0f1f38}
+.row.mine .rtrips{font-size:24px;color:#0f1f38}
 .row.mine .rtrips .tr b{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 /* 오전 교대인 날은 내 배차 줄도 연한 연두색 계열로 */
 .row.mine.am{
@@ -176,9 +176,10 @@ button{font-family:inherit;cursor:pointer}
 .rowveh.warn{color:#b45309}
 .badge{background:var(--blue);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
 .qmark{color:#c2410c;font-weight:900}
+/* 전체 조회 카드의 회차시간 — 20px → 24px (390px 폰 폭에서 세 회차가 한 줄에 그대로 들어가는 최대 크기) */
 .rtrips{
   margin-top:7px;display:flex;flex-wrap:wrap;gap:4px 13px;
-  font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px;
+  font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px;
 }
 .rbig{display:none;margin-top:11px;grid-template-columns:1fr 1fr;gap:8px}
 .row.open .rtrips{display:none}
