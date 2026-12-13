@@ -181,6 +181,9 @@ button{font-family:inherit;cursor:pointer}
   margin-top:7px;display:flex;flex-wrap:wrap;gap:4px 13px;
   font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.2px;
 }
+/* 좁은 폰에서는 세 회차가 한 줄에 그대로 남도록 한 단계씩만 줄인다 (모양·간격은 그대로) */
+@media (max-width:387px){ #rows .rtrips{font-size:22px} }
+@media (max-width:371px){ #rows .rtrips{font-size:20px} }
 .rbig{display:none;margin-top:11px;grid-template-columns:1fr 1fr;gap:8px}
 .row.open .rtrips{display:none}
 .row.open .rbig{display:grid}
