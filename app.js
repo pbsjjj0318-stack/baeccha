@@ -797,6 +797,14 @@
     var ds = S.lookup.date, route = S.lookup.route, shift = S.lookup.shift;
     var box = $('#rows');
     var head = $('#listHead');
+    var dateEl = $('#lookupDate');
+    if (dateEl) {
+      if (ds) {
+        var dp = ds.split('-').map(Number);
+        dateEl.textContent = dp[0] + '년 ' + dp[1] + '월 ' + dp[2] + '일 ' + wdOf(ds) + '요일' +
+          (ds === kstToday() ? ' · 오늘' : '');
+      } else dateEl.textContent = '';
+    }
     var d = ds ? S.data[ds] : undefined;
     var note = $('#lookupNote');
     note.hidden = true;
