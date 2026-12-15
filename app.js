@@ -566,7 +566,7 @@
     }
 
     var pills = info.items.map(function (it) {
-      return (it.vno ? '<span class="pill pill-seq">순번 ' + it.vno + '</span>' : '') +
+      return (it.vno ? '<span class="pill pill-seq">순번 ' + redDigits(it.vno) + '</span>' : '') +
         '<span class="pill pill-shift ' + (it.shift === 'am' ? 'pill-am' : 'pill-pm') + '">' + (it.shift === 'am' ? '오전' : '오후') + '</span>';
     }).join('');
     /* popupBig: 전체 조회 달력에서 날짜를 눌러 여는 팝업용.
@@ -574,7 +574,7 @@
        citem tap 이 없으므로 눌러도 접히지 않는다. 내 배차 탭·아래 배차표는 이 옵션 없이 그대로 그린다. */
     var popBig = !!opts.popupBig;
     var body = info.items.map(function (it) {
-      var meta = it.route + '번 · ' + (it.vno ? ('순번 ' + it.vno + ' · ') : '') + (it.vehicle ? ('차량 ' + it.vehicle + '번') : (it.company || '차량 정보 없음'));
+      var meta = esc(it.route) + '번 · ' + (it.vno ? ('순번 ' + redDigits(it.vno) + ' · ') : '') + (it.vehicle ? ('차량 ' + redDigits(it.vehicle) + '번') : esc(it.company || '차량 정보 없음'));
       var trips = it.trips.length
         ? it.trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
