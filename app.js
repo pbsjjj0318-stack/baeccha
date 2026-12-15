@@ -591,7 +591,7 @@
       var clickable = it.trips.length && !popBig;
       return '<div class="citem' + (it.trips.length ? (popBig ? ' open' : ' tap') : '') + '"' +
         (clickable ? ' role="button" tabindex="0"' : '') +
-        '><div class="cmeta">' + esc(meta) + '</div>' +
+        '><div class="cmeta">' + meta + '</div>' +
         (popBig && it.trips.length ? '' : '<div class="ctrips">' + trips + '</div>') +
         bigTrips + extra + '</div>';
     }).join('');
