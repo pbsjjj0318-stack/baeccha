@@ -592,7 +592,7 @@
       return '<div class="citem' + (it.trips.length ? (popBig ? ' open' : ' tap') : '') + '"' +
         (clickable ? ' role="button" tabindex="0"' : '') +
         '><div class="cmeta">' + meta + '</div>' +
-        (popBig && it.trips.length ? '' : '<div class="ctrips">' + trips + '</div>') +
+        (popBig && it.trips.length ? '' : '<div class="ctrips' + ((it.trips.length === 2 || it.trips.length === 3) ? ' spread' : '') + '">' + trips + '</div>') +
         bigTrips + extra + '</div>';
     }).join('');
 
@@ -867,7 +867,7 @@
         esc(key) + '"><div class="rowline">' + nameHtml +
         '<span class="rowveh">' + veh + '</span>' +
         (mine ? '<span class="badge">내 배차</span>' : '') + '</div>' +
-        '<div class="rtrips">' + tripsHtml + '</div>' +
+        '<div class="rtrips' + ((trips.length === 2 || trips.length === 3) ? ' spread' : '') + '">' + tripsHtml + '</div>' +
         '<div class="rbig">' + bigHtml + '</div>' + unsure + '</div>';
     }).join('');
 
