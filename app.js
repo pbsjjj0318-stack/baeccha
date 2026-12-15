@@ -52,6 +52,10 @@
     });
   }
   function norm(s) { return String(s == null ? '' : s).replace(/[\s?？]/g, ''); }
+  /* 전체 조회 아래 카드에서 순번·차량번호의 숫자만 빨갛게 보이도록 감싼다. */
+  function redDigits(s) {
+    return esc(s).replace(/\d+/g, '<span class="vehnum">$&</span>');
+  }
 
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -842,7 +846,8 @@
       var nameHtml = driver
         ? '<span class="rowname">' + esc(driver) + (unc ? '<span class="qmark">?</span>' : '') + '</span>'
         : '<span class="rowname muted">이름 없음</span>';
-      var veh = (v.no ? '순번 ' + v.no + ' · ' : '') + (v.vehicle ? ('차량 ' + v.vehicle + '번') : (v.company || '차량 정보 없음'));
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') +
+        (v.vehicle ? ('차량 ' + redDigits(v.vehicle) + '번') : esc(v.company || '차량 정보 없음'));
       var tripsHtml = trips.length
         ? trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
@@ -852,7 +857,7 @@
         : '';
       return '<div class="row' + (mine ? ' mine' : '') + (mine && shift === 'am' ? ' am' : '') + (open ? ' open' : '') + '" role="button" tabindex="0" data-key="' +
         esc(key) + '"><div class="rowline">' + nameHtml +
-        '<span class="rowveh">' + esc(veh) + '</span>' +
+        '<span class="rowveh">' + veh + '</span>' +
         (mine ? '<span class="badge">내 배차</span>' : '') + '</div>' +
         '<div class="rtrips">' + tripsHtml + '</div>' +
         '<div class="rbig">' + bigHtml + '</div>' + unsure + '</div>';
