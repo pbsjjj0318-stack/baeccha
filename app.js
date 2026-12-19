@@ -884,15 +884,22 @@
       '</span></div>' + tripsHtml + '</div>';
   }
 
+  /* 한 자리만 입력하면 앞에 0을 붙여 두 자리로 본다 (5 → 05 차량만 찾는다. 끝자리 5인 25·85 등은 찾지 않음) */
+  function vehMatchQ(q) {
+    q = String(q == null ? '' : q);
+    return q.length === 1 ? ('0' + q) : q;
+  }
+
   /* 검색 결과 — 그 날짜 배차표의 모든 노선에서 찾은 차량을 기존 배차 행과 같은 카드 모양으로
      노선·차량 번호를 위에 두고, 오전 기사 회차와 오후 기사 회차를 한 목록으로 합치지 않고
      각각의 교대 칸에 나눠 보여 준다. */
   function renderVehResults(ds, d, q) {
     var box = $('#rows'), head = $('#listHead');
-    var list = vehResults(d, q);
-    head.innerHTML = '<span>차량 번호 ‘' + esc(q) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
+    var mq = vehMatchQ(q);
+    var list = vehResults(d, mq);
+    head.innerHTML = '<span>차량 번호 ‘' + esc(mq) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
     if (!list.length) {
-      box.innerHTML = '<div class="emptybox">그 날짜에 ‘' + esc(q) + '’ 로 끝나는 차량 번호가 없습니다.' +
+      box.innerHTML = '<div class="emptybox">그 날짜에 끝자리 ‘' + esc(mq) + '’인 차량이 없습니다.' +
         '<br><small>끝자리를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
       $('#lookupFoot').innerHTML = '';
       revealVehResults();
@@ -914,7 +921,7 @@
         '</div>';
     }).join('');
     box.innerHTML = html;
-    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
+    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 5 → 05, 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
     revealVehResults();
   }
 

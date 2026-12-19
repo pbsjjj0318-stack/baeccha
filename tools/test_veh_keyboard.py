@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     # 입력칸을 실제로 눌러 포커스하고 숫자 키보드처럼 입력
     vin = page.locator('#vehSearch')
     vin.click()
-    page.keyboard.type('8', delay=60)
+    page.keyboard.type('70', delay=60)
     page.wait_for_timeout(500)
 
     def info():
@@ -76,12 +76,12 @@ with sync_playwright() as pw:
 
     # ---------- 1) 390×844 (키보드 없음) ----------
     s = info()
-    check(s['active'] and s['val'] == '8', '844: 입력칸 포커스 유지·값 8 (%s)' % (s['val'],))
+    check(s['active'] and s['val'] == '70', '844: 입력칸 포커스 유지·값 70 (%s)' % (s['val'],))
     check(s['rows'] > 1, '844: 검색 결과 %d건' % s['rows'])
     check(s['searching'] and s['fieldPos'] == 'sticky', '844: 검색 중 입력칸 상단 고정(sticky)')
     check(s['visibleRows'] >= 1, '844: 보이는 결과 카드 %d건' % s['visibleRows'])
     check(s['overX'] <= 0, '844: 가로 넘침 없음 (%s)' % s['overX'])
-    page.screenshot(path=os.path.join(OUT, 'search_8_390x844.png'))
+    page.screenshot(path=os.path.join(OUT, 'search_70_390x844.png'))
     # 아래 끝까지 스크롤
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
     page.wait_for_timeout(350)
@@ -89,7 +89,7 @@ with sync_playwright() as pw:
     check(s['lastBottom'] <= (s['tabTop'] if not s['tabHidden'] else s['vh']) + 1,
           '844: 끝까지 스크롤하면 마지막 결과가 탭바 위에 보임 (마지막 아래 %.1f / 탭바 위 %.1f)' % (s['lastBottom'], s['tabTop']))
     check(s['vinTop'] >= -1 and s['vinBottom'] <= s['vh'], '844: 스크롤해도 입력칸 화면 위에 남음 (%.1f~%.1f)' % (s['vinTop'], s['vinBottom']))
-    page.screenshot(path=os.path.join(OUT, 'search_8_390x844_bottom.png'))
+    page.screenshot(path=os.path.join(OUT, 'search_70_390x844_bottom.png'))
     page.evaluate("() => window.scrollTo(0, 0)")
     page.wait_for_timeout(200)
 
@@ -98,12 +98,12 @@ with sync_playwright() as pw:
     page.wait_for_timeout(500)
     s = info()
     check(s['kbopen'] and s['tabHidden'], '430: 키보드 감지 → 탭바 숨김 (kbopen=%s tabHidden=%s)' % (s['kbopen'], s['tabHidden']))
-    check(s['active'] and s['val'] == '8', '430: 입력칸 포커스 유지·값 8')
+    check(s['active'] and s['val'] == '70', '430: 입력칸 포커스 유지·값 70')
     check(s['vinTop'] >= -1 and s['vinBottom'] <= 430, '430: 입력칸이 키보드 위에 보임 (%.1f~%.1f)' % (s['vinTop'], s['vinBottom']))
     check(s['visibleRows'] >= 1, '430: 키보드 위에 결과 카드 %d건 보임 (전체 %d건)' % (s['visibleRows'], s['rows']))
     check(s['fieldTop'] >= -1, '430: 검색칸이 화면 위에 고정 (top %.1f)' % s['fieldTop'])
     check(s['overX'] <= 0, '430: 가로 넘침 없음 (%s)' % s['overX'])
-    page.screenshot(path=os.path.join(OUT, 'search_8_390x430_keyboard.png'))
+    page.screenshot(path=os.path.join(OUT, 'search_70_390x430_keyboard.png'))
 
     # 결과 목록 끝까지 스크롤
     page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
@@ -113,7 +113,7 @@ with sync_playwright() as pw:
     check(s['lastTop'] >= s['fieldBottom'] - 1, '430: 마지막 결과 머리줄이 고정된 입력칸 아래에 그대로 보임 (카드 위 %.1f / 입력칸 아래 %.1f)' % (s['lastTop'], s['fieldBottom']))
     check(s['lastBottom'] > 430 - 110, '430: 마지막 결과가 화면 아래쪽까지 내려옴 (%.1f)' % s['lastBottom'])
     check(s['vinTop'] >= -1 and s['vinBottom'] <= 430, '430: 스크롤 중에도 입력칸이 화면 위에 남음 (%.1f~%.1f)' % (s['vinTop'], s['vinBottom']))
-    page.screenshot(path=os.path.join(OUT, 'search_8_390x430_keyboard_bottom.png'))
+    page.screenshot(path=os.path.join(OUT, 'search_70_390x430_keyboard_bottom.png'))
 
     # ⌫ 로 지우고 다시 입력 — 포커스 유지, 새로고침 없음
     page.locator('#vehSearch').focus()
