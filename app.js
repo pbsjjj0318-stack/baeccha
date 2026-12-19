@@ -1069,6 +1069,7 @@
     if (vl) vl.classList.toggle('searching', !!vehQuery());
     /* 검색 중에는 상단 머리글을 접고 차량 번호 입력칸을 화면 위에 고정한다 (키보드가 올라와도 입력칸이 남게).
        검색어를 다 지워 일반 조회로 돌아오면 달력이 보이게 맨 위로 올린다 (결과 카드로 넘어갈 때는 건드리지 않음). */
+    var vcl = $('#vehClose'); if (vcl) vcl.hidden = !vehQuery();
     var wasSearch = document.body.classList.contains('vehsearching');
     var isSearch = !!vehQuery();
     document.body.classList.toggle('vehsearching', isSearch);
@@ -1795,7 +1796,12 @@
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
     $('#viewAdmin').hidden = tab !== 'admin';
-    if (tab !== 'lookup') { document.body.classList.remove('vehsearching'); fitVehList(); }
+    if (tab !== 'lookup') {
+      document.body.classList.remove('vehsearching');
+      document.body.classList.remove('vehpadopen');
+      var vp = $('#vehPad'); if (vp) vp.hidden = true;
+      fitVehList();
+    }
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
@@ -3765,6 +3771,39 @@
       vehInput.addEventListener('search', onVehInput);
       vehInput.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); try { e.target.blur(); } catch (err) {} }
+      });
+      /* 앱 안 자판 — 시스템 자판이 화면 아래에서 잘리는 기기라 입력칸은 읽기 전용으로 두고
+         누르면 앱 자체 숫자 키패드(1~9·0·지움·닫기)를 펼친다. */
+      var vehPad = $('#vehPad');
+      var padOpen = function (on) {
+        if (!vehPad) return;
+        vehPad.hidden = !on;
+        if (on) { document.body.classList.add('vehpadopen'); fitVehList(); }
+        else { document.body.classList.remove('vehpadopen'); fitVehList(); }
+      };
+      vehInput.addEventListener('focus', function (e) { try { e.target.blur(); } catch (err) {} padOpen(true); });
+      vehInput.addEventListener('click', function (e) { try { e.target.blur(); } catch (err) {} padOpen(true); });
+      var vehClose = $('#vehClose');
+      if (vehClose) vehClose.addEventListener('click', function () {
+        S.lookup.find = '';
+        vehInput.value = '';
+        S.lookup.focus = null;
+        padOpen(false);
+        renderLookup();
+        try { window.scrollTo(0, 0); } catch (err) {}
+      });
+      if (vehPad) vehPad.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-k]') : null;
+        if (!b) return;
+        var k = b.getAttribute('data-k');
+        var cur = (S.lookup.find || '').replace(/\D/g, '');
+        if (k === 'close') { padOpen(false); return; }
+        if (k === 'del') cur = cur.slice(0, -1);
+        else if (cur.length < 4) cur = cur + k;
+        vehInput.value = cur;
+        S.lookup.find = cur;
+        S.lookup.focus = null;
+        renderLookup();
       });
     }
     /* 검색 중 날짜 좌우 화살표 — 같은 번호로 하루씩 옮겨 가며 찾아본다 */
