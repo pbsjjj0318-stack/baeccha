@@ -850,8 +850,18 @@
   function vehQuery() { return String(S.lookup.find || '').replace(/\D/g, ''); }
   function vehDigits(x) { return String(x == null ? '' : x).replace(/\D/g, ''); }
 
-  /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어로 끝나는(끝자리 일치) 차량만 모은다.
-     예: 85 → 85·1885 (중간에 85가 든 1853은 제외). 숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
+  /* 차량 번호가 표에 인쇄되는 형태들. 4자리 차는 앞 두 자리(18)를 떼고 적히고(1870 → 70),
+     27으로 시작하는 차는 앞 한 자리를 떼고 적힌다(2770 → 770). 그래서 70을 치면 1870만 걸리고
+     다른 차 770은 걸리지 않는다. */
+  function vehForms(num) {
+    var out = [num];
+    if (/^18\d{2}$/.test(num)) out.push(num.slice(-2));
+    else if (/^27\d{2}$/.test(num)) out.push(num.slice(-3));
+    return out;
+  }
+
+  /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어와 같은(또는 그 차의 인쇄 표기와 같은) 차량만 모은다.
+     예: 85 → 85·1885 (중간에 85가 든 1853은 제외), 70 → 70·1870 (770은 제외). 숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
   function vehResults(d, q) {
     var out = [];
     if (!d || !d.routes || !q) return out;
@@ -860,7 +870,7 @@
     d.routes.forEach(function (r, ri) {
       (r.vehicles || []).forEach(function (v) {
         var num = vehDigits(v.vehicle);
-        if (!num || (num !== q && num.slice(-q.length) !== q)) return;
+        if (!num || vehForms(num).indexOf(q) < 0) return;
         out.push({
           route: r.route, v: v,
           exact: num === q ? 0 : 1,
