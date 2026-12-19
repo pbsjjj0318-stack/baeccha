@@ -17,6 +17,8 @@
 
 `data/YYYY-MM-DD.json` — 날짜별 배차표. `data/index.json` 이 날짜 목록입니다.
 `data/app-config.json` 이 기본 이름과 이름 가림 설정을 담습니다.
+`data/vehicle-class.json` — 차량 번호별 구분(`수소`·`전기`·`일반`) 배지용 표입니다. `build_data.py` 가 만들지 않고
+사람이 손으로 적는 별도 파일이며, 값이 없는 차량에는 배지를 그리지 않습니다(값을 더 적으면 그대로 나타남).
 
 원본은 워크스페이스의 `data/baeccha/` 에 있고, 이 저장소의 `data/` 는 `build_data.py` 가
 만든 **배포용 사본**입니다. 둘을 직접 손으로 맞추지 말고 아래 `sync.sh` 를 쓰세요.
@@ -60,6 +62,7 @@ sh sync.sh /workspace
 | `manifest.json` | 홈 화면 앱 설정 (이름·아이콘·standalone) |
 | `sw.js` | 오프라인에서도 열리게 하는 최소 캐시 (네트워크 우선) |
 | `icons/` | 앱 아이콘 (PNG·SVG) |
+| `data/vehicle-class.json` | 차량 번호별 수소·전기·일반 구분 (손으로 적는 별도 파일, `build_data.py` 결과물 아님) |
 | `build_data.py` | 배포용 데이터 만들기 |
 | `sync.sh` | 데이터 갱신 + commit + push |
 | `tools/make_icons.py` | 아이콘 다시 만들기 |

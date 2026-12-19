@@ -28,6 +28,7 @@
     raw: {},            // date -> 카페 원본 배차 JSON (수정 되돌리기용)
     loading: {},
     config: null,
+    vehicleClass: {},   // 차량 번호 -> '수소'·'전기'·'일반' (data/vehicle-class.json, 손으로 굽는 별도 파일) | 값 없는 차는 미정
     lookup: { date: null, route: null, shift: 'am', find: '', focus: null },   // find: 차량 번호 검색어, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
@@ -55,6 +56,22 @@
   /* 전체 조회 아래 카드에서 순번·차량번호의 숫자만 빨갛게 보이도록 감싼다. */
   function redDigits(s) {
     return esc(s).replace(/\d+/g, '<span class="vehnum">$&</span>');
+  }
+  /* 차량 구분 배지(수소·전기·일반) — data/vehicle-class.json 에 값이 있는 차량에만 붙인다.
+     그 파일은 사람이 손으로 굽는 별도 파일이며(build_data.py 결과물 아님), 값이 없는 차량은 미정이라 아무것도 그리지 않는다. */
+  function vehClassOf(vehicle) {
+    var k = String(vehicle == null ? '' : vehicle).trim();
+    var c = k && S.vehicleClass ? S.vehicleClass[k] : '';
+    return (c === '수소' || c === '전기' || c === '일반') ? c : '';
+  }
+  function vehBadge(vehicle) {
+    var c = vehClassOf(vehicle);
+    if (!c) return '';
+    return '<span class="vcls vcls-' + (c === '수소' ? 'h' : (c === '전기' ? 'e' : 'g')) + '">' + c + '</span>';
+  }
+  /* '차량 1821번' + 배지 (차량 번호가 없으면 회사명만, 배지 없음) */
+  function vehLabel(vehicle, company) {
+    return vehicle ? ('차량 ' + redDigits(vehicle) + '번' + vehBadge(vehicle)) : esc(company || '차량 정보 없음');
   }
 
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -270,6 +287,25 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (c) { S.config = c || {}; return S.config; });
+  }
+
+  /* 차량 구분(수소·전기·일반) — data/vehicle-class.json. 손으로 굽는 별도 파일이라
+     없거나 일부만 채워져 있어도 빈 객체로 두고 앱은 그대로 동작한다. */
+  function loadVehicleClass() {
+    return fetch('data/vehicle-class.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
+      .catch(function () { return null; })
+      .then(function (j) {
+        var out = {};
+        if (j && typeof j === 'object' && !Array.isArray(j)) {
+          Object.keys(j).forEach(function (k) {
+            var v = j[k];
+            if (v === '수소' || v === '전기' || v === '일반') out[String(k).trim()] = v;
+          });
+        }
+        S.vehicleClass = out;
+        return out;
+      });
   }
 
   function loadIndex() {
@@ -574,7 +610,7 @@
        citem tap 이 없으므로 눌러도 접히지 않는다. 내 배차 탭·아래 배차표는 이 옵션 없이 그대로 그린다. */
     var popBig = !!opts.popupBig;
     var body = info.items.map(function (it) {
-      var meta = esc(it.route) + '번 · ' + (it.vno ? ('순번 ' + redDigits(it.vno) + ' · ') : '') + (it.vehicle ? ('차량 ' + redDigits(it.vehicle) + '번') : esc(it.company || '차량 정보 없음'));
+      var meta = esc(it.route) + '번 · ' + (it.vno ? ('순번 ' + redDigits(it.vno) + ' · ') : '') + vehLabel(it.vehicle, it.company);
       var trips = it.trips.length
         ? it.trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
@@ -859,6 +895,7 @@
       box.innerHTML = '<div class="emptybox">그 날짜에 ‘' + esc(q) + '’ 차량 번호가 없습니다.' +
         '<br><small>번호를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
       $('#lookupFoot').innerHTML = '';
+      revealVehResults();
       return;
     }
     var html = list.map(function (it) {
@@ -867,8 +904,7 @@
       var b = boundaryOf(route, v);
       var lastNo = 0;
       trips.forEach(function (t) { if (t.no > lastNo) lastNo = t.no; });
-      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') +
-        (v.vehicle ? ('차량 ' + redDigits(v.vehicle) + '번') : esc(v.company || '차량 정보 없음'));
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company);
       return '<div class="row vres" role="button" tabindex="0" data-vres="1" data-route="' + esc(route) +
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
@@ -879,6 +915,25 @@
     }).join('');
     box.innerHTML = html;
     $('#lookupFoot').innerHTML = '번호는 끝자리 일부만 넣어도 찾습니다 (예: 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
+    revealVehResults();
+  }
+
+  /* 검색 결과가 키보드·화면 아래에 가려 있으면 날짜줄과 첫 결과가 보이도록 스크롤한다.
+     이미 보이면 건드리지 않는다 (입력 중 화면이 흔들리지 않게). */
+  function revealVehResults() {
+    var dnav = $('#lookupDate');
+    var field = document.querySelector('#viewLookup .vehfield');
+    if (!dnav || !field || !dnav.classList.contains('vehdate')) return;
+    var fr = field.getBoundingClientRect();
+    var r = dnav.getBoundingClientRect();
+    var vv = window.visualViewport;
+    var pan = vv ? vv.offsetTop : 0;
+    var visBottom = pan + (vv ? vv.height : window.innerHeight);
+    var visTop = pan + fr.bottom;
+    if (r.top >= visTop - 1 && r.bottom <= visBottom - 8) return;
+    var y = Math.max(0, r.top + (window.pageYOffset || 0) - fr.height - 6);
+    try { window.scrollTo({ top: y, behavior: 'smooth' }); }
+    catch (e) { try { window.scrollTo(0, y); } catch (e2) {} }
   }
 
   /* 검색 결과를 누르면 그 노선으로 넘어가 차량 줄을 가운데로 데려오고 잠깐 테두리를 칠한다 */
@@ -918,6 +973,14 @@
     if (vin && vin.value !== (S.lookup.find || '')) vin.value = S.lookup.find || '';
     var vl = $('#viewLookup');
     if (vl) vl.classList.toggle('searching', !!vehQuery());
+    /* 검색 중에는 상단 머리글을 접고 차량 번호 입력칸을 화면 위에 고정한다 (키보드가 올라와도 입력칸이 남게).
+       검색어를 다 지워 일반 조회로 돌아오면 달력이 보이게 맨 위로 올린다 (결과 카드로 넘어갈 때는 건드리지 않음). */
+    var wasSearch = document.body.classList.contains('vehsearching');
+    var isSearch = !!vehQuery();
+    document.body.classList.toggle('vehsearching', isSearch);
+    if (wasSearch && !isSearch && !S.lookup.focus && (window.pageYOffset || 0) > 0) {
+      try { window.scrollTo(0, 0); } catch (e) {}
+    }
 
     /* 날짜 칩 */
     var dc = $('#dateChips');
@@ -1020,8 +1083,7 @@
       var nameHtml = driver
         ? '<span class="rowname">' + esc(driver) + (unc ? '<span class="qmark">?</span>' : '') + '</span>'
         : '<span class="rowname muted">이름 없음</span>';
-      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') +
-        (v.vehicle ? ('차량 ' + redDigits(v.vehicle) + '번') : esc(v.company || '차량 정보 없음'));
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company);
       var tripsHtml = trips.length
         ? trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
@@ -1639,6 +1701,7 @@
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
     $('#viewAdmin').hidden = tab !== 'admin';
+    if (tab !== 'lookup') document.body.classList.remove('vehsearching');
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
@@ -4002,12 +4065,53 @@
     $('#adminExport').addEventListener('click', adminCopyExport);
   }
 
+  /* ---------------- 소프트 키보드 (2026-12-19) ---------------- */
+  /* Android Chrome: viewport meta 의 interactive-widget=resizes-content 로 키보드가 올라오면 layout viewport 가
+     줄어들어 결과 목록을 끝까지 스크롤할 수 있다. 그 옵션을 따르지 않아 visualViewport 만 줄어드는 기기에서도
+     결과가 키보드에 가리지 않게, 키보드 높이만큼 아래 여백(--kbextra)을 보충한다.
+     키보드가 올라와 있는 동안에는 탭바를 숨겨 결과에 화면을 내어 준다. */
+  var kbBaseH = 0, kbLastW = 0;
+  function kbTouch() { return (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window; }
+  function kbIsOpen() {
+    var h = window.innerHeight || 0;
+    if (!kbTouch() || !h) return false;
+    if (kbBaseH && h < kbBaseH - 120) return true;
+    var vv = window.visualViewport;
+    if (vv && vv.scale < 1.05 && h - vv.height > 120) return true;
+    return false;
+  }
+  function syncKeyboard() {
+    var h = window.innerHeight || 0, w = window.innerWidth || 0;
+    var vv = window.visualViewport;
+    if (kbLastW && Math.abs(w - kbLastW) > 50) kbBaseH = h;   /* 회전 등 폭이 바뀌면 기준 높이를 다시 잡는다 */
+    kbLastW = w;
+    var open = kbIsOpen();
+    if (h && (!kbBaseH || (!open && h > kbBaseH))) kbBaseH = h;
+    var extra = 0;
+    if (open && vv && vv.scale < 1.05) extra = Math.max(0, Math.round(h - vv.height));
+    document.body.classList.toggle('kbopen', open);
+    document.documentElement.style.setProperty('--kbextra', (extra > 120 ? extra : 0) + 'px');
+    /* 키보드가 올라온 채 차량 검색 중이면 결과가 가려지지 않게 자리를 맞춘다 */
+    if (open && document.body.classList.contains('vehsearching')) setTimeout(revealVehResults, 80);
+  }
+  function wireKeyboard() {
+    kbBaseH = window.innerHeight || 0;
+    kbLastW = window.innerWidth || 0;
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncKeyboard);
+      window.visualViewport.addEventListener('scroll', syncKeyboard);
+    }
+    window.addEventListener('resize', syncKeyboard);
+    window.addEventListener('orientationchange', function () { setTimeout(syncKeyboard, 300); });
+    syncKeyboard();
+  }
+
   /* ---------------- 시작 ---------------- */
   var lastLoad = 0;
 
   /* 앱을 다시 열었을 때 새 배차표를 다시 확인한다 */
   function refreshData() {
-    return loadIndex().then(function () {
+    return loadVehicleClass().then(loadIndex).then(function () {
       var today = kstToday();
       var todo = S.index.map(function (x) { return x.date; }).filter(function (d) {
         return d >= today || !Object.prototype.hasOwnProperty.call(S.data, d);
@@ -4026,6 +4130,7 @@
 
   function boot() {
     wire();
+    wireKeyboard();
     ensureStart();
     lastLoad = Date.now();
     /* 앱을 새로 열면 늘 '내 배차'부터 보여 준다 (지난 탭을 기억해 두지 않는다) */
@@ -4041,7 +4146,7 @@
     var today = kstToday();
     var first = pickDate(today);
 
-    Promise.all([loadConfig(), loadIndex(), loadMenu()]).then(function () {
+    Promise.all([loadConfig(), loadIndex(), loadMenu(), loadVehicleClass()]).then(function () {
       var savedMe = myName();
       S.person = savedMe || '';
       first = pickDate(today);
