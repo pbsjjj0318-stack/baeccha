@@ -989,7 +989,7 @@
         '</div>';
     }).join('');
     box.innerHTML = html;
-    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 5 → 05, 70 → 70·770·1870).';
+    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 5 → 05, 70 → 70·1870, 770 → 770·2770).';
     revealVehResults();
   }
 
