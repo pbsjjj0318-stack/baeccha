@@ -158,17 +158,30 @@ with sync_playwright() as pw:
     page.wait_for_timeout(200)
     check(page.locator('#rows .row.vres').count() == 1 and '1870' in page.locator('#rows').inner_text(), '12/20 ‘1870’ → 1870만')
 
-    # 오전/오후 분리·카드 탭 이동 유지 (12/19 ‘85’ 결과 첫 카드)
+    # 오전/오후 분리 유지 + 결과 카드는 눌러도 넘어가지 않음 (12/19 ‘85’ 결과 첫 카드)
     page.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-19', 'route': '115-1', 'shift': 'am', 'find': '85'})
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(300)
     n_res = page.locator('#rows .row.vres').count()
     if n_res:
         sh = page.locator('#rows .row.vres').first.locator('.vshift').count()
         check(sh == 2, '결과 카드에 오전/오후 칸 2개 (실제 %d)' % sh)
+        meta = page.evaluate("""() => { const c = document.querySelector('#rows .row.vres');
+            return { role: c.getAttribute('role'), tab: c.getAttribute('tabindex'), cursor: getComputedStyle(c).cursor,
+                     html: document.querySelector('#rows').innerText, head: document.querySelector('#listHead').innerText,
+                     find: window.__dj.state.lookup.find, route: window.__dj.state.lookup.route, tab_: window.__dj.state.tab, y: Math.round(scrollY) }; }""")
+        check(meta['role'] is None and meta['tab'] is None and meta['cursor'] == 'default',
+              '결과 카드 읽기 전용 속성 (role=%s tabindex=%s cursor=%s)' % (meta['role'], meta['tab'], meta['cursor']))
+        page.screenshot(path=os.path.join(OUT, 'search_85_card_before_tap_390.png'))
         page.locator('#rows .row.vres').first.click()
-        page.wait_for_timeout(500)
-        st = page.evaluate("() => ({find: window.__dj.state.lookup.find, vres: document.querySelectorAll('#rows .vres').length, rows: document.querySelectorAll('#rows .row').length, hit: document.querySelectorAll('#rows .vhit').length})")
-        check(st['find'] == '' and st['vres'] == 0 and st['rows'] > 0, '결과 카드 누르면 노선 표로 이동·강조 (%s)' % st)
+        page.wait_for_timeout(600)
+        after = page.evaluate("""() => { return { html: document.querySelector('#rows').innerText, head: document.querySelector('#listHead').innerText,
+                     find: window.__dj.state.lookup.find, route: window.__dj.state.lookup.route, tab_: window.__dj.state.tab, y: Math.round(scrollY),
+                     vres: document.querySelectorAll('#rows .vres').length, hit: document.querySelectorAll('#rows .vhit').length,
+                     search: document.body.classList.contains('vehsearching') }; }""")
+        check(after['find'] == '85' and after['tab_'] == 'lookup' and after['vres'] == n_res and after['hit'] == 0
+              and after['html'] == meta['html'] and after['head'] == meta['head'],
+              '결과 카드를 눌러도 화면·검색 상태 그대로 (%s)' % {k: after[k] for k in ('find', 'route', 'tab_', 'vres', 'hit')})
+        page.screenshot(path=os.path.join(OUT, 'search_85_card_after_tap_390.png'))
 
     check(not errors, '콘솔 에러 0건 (%s)' % errors[:3])
     b.close()

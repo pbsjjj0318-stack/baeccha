@@ -58,11 +58,31 @@
     return esc(s).replace(/\d+/g, '<span class="vehnum">$&</span>');
   }
   /* 차량 구분 배지(수소·전기·일반) — data/vehicle-class.json 에 값이 있는 차량에만 붙인다.
-     그 파일은 사람이 손으로 굽는 별도 파일이며(build_data.py 결과물 아님), 값이 없는 차량은 미정이라 아무것도 그리지 않는다. */
+     그 파일은 사람이 손으로 굽는 별도 파일이며(build_data.py 결과물 아님), 값이 없는 차량은 미정이라 아무것도 그리지 않는다.
+     배차표에는 같은 차가 4자리(예: 1864)로도, 인쇄 표기대로 2~3자리(예: 64)로도 적히므로
+     1) 번호가 그대로 키로 있으면 그것을 쓰고,
+     2) 없으면 분류 키가 이 번호로 끝나는 경우(64 → 1864)에만 쓴다.
+        걸린 키들의 분류가 서로 다르면(예: 70 → 1870 전기 · 2770 수소) 추측하지 않고 배지를 생략한다. */
   function vehClassOf(vehicle) {
-    var k = String(vehicle == null ? '' : vehicle).trim();
-    var c = k && S.vehicleClass ? S.vehicleClass[k] : '';
-    return (c === '수소' || c === '전기' || c === '일반') ? c : '';
+    var k = String(vehicle == null ? '' : vehicle).replace(/\s+/g, '');
+    if (!k || !S.vehicleClass) return '';
+    if (Object.prototype.hasOwnProperty.call(S.vehicleClass, k)) {
+      var e = S.vehicleClass[k];
+      if (e === '수소' || e === '전기' || e === '일반') return e;
+    }
+    if (!/^\d{2,}$/.test(k)) return '';
+    var hit = '';
+    var keys = Object.keys(S.vehicleClass);
+    for (var i = 0; i < keys.length; i++) {
+      var kk = keys[i];
+      if (kk.length <= k.length || !/^\d+$/.test(kk)) continue;
+      if (kk.slice(-k.length) !== k) continue;
+      var c = S.vehicleClass[kk];
+      if (c !== '수소' && c !== '전기' && c !== '일반') continue;
+      if (!hit) hit = c;
+      else if (hit !== c) return '';
+    }
+    return hit;
   }
   function vehBadge(vehicle) {
     var c = vehClassOf(vehicle);
@@ -912,7 +932,7 @@
       var lastNo = 0;
       trips.forEach(function (t) { if (t.no > lastNo) lastNo = t.no; });
       var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company);
-      return '<div class="row vres" role="button" tabindex="0" data-vres="1" data-route="' + esc(route) +
+      return '<div class="row vres" data-route="' + esc(route) +
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
         '<span class="rowveh">' + veh + '</span></div>' +
@@ -921,7 +941,7 @@
         '</div>';
     }).join('');
     box.innerHTML = html;
-    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 5 → 05, 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
+    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 5 → 05, 70 → 70·770·1870).';
     revealVehResults();
   }
 
@@ -941,18 +961,6 @@
     var y = Math.max(0, r.top + (window.pageYOffset || 0) - fr.height - 6);
     try { window.scrollTo({ top: y, behavior: 'smooth' }); }
     catch (e) { try { window.scrollTo(0, y); } catch (e2) {} }
-  }
-
-  /* 검색 결과를 누르면 그 노선으로 넘어가 차량 줄을 가운데로 데려오고 잠깐 테두리를 칠한다 */
-  function openVehResult(row) {
-    var route = row.getAttribute('data-route');
-    var vno = row.getAttribute('data-vno');
-    if (!route) return;
-    S.lookup.focus = S.lookup.date + '|' + route + '|' + S.lookup.shift + '|' + vno;
-    S.lookup.find = '';
-    S.lookup.route = route;
-    S.open = null;
-    renderLookup();
   }
 
   function vehApplyFocus() {
@@ -3761,7 +3769,8 @@
     $('#rows').addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.row') : null;
       if (!row) return;
-      if (row.getAttribute('data-vres')) { openVehResult(row); return; }
+      /* 차량 번호 검색 결과 카드는 결과를 읽는 용도만 — 눌러도 화면이 넘어가지 않는다 (2026-12-19) */
+      if (row.classList.contains('vres')) return;
       var key = row.getAttribute('data-key');
       S.open = (S.open === key) ? null : key;
       renderRows();
@@ -3771,8 +3780,8 @@
       if (e.key !== 'Enter' && e.key !== ' ') return;
       var row = e.target.closest ? e.target.closest('.row') : null;
       if (!row || e.target !== row) return;
+      if (row.classList.contains('vres')) return;
       e.preventDefault();
-      if (row.getAttribute('data-vres')) { openVehResult(row); return; }
       var key = row.getAttribute('data-key');
       S.open = (S.open === key) ? null : key;
       renderRows();

@@ -130,14 +130,16 @@ with sync_playwright() as pw:
     check(s['kept'], '430: 입력 중 새로고침 없음')
     page.screenshot(path=os.path.join(OUT, 'search_70_390x430_keyboard.png'))
 
-    # 결과 카드를 눌러 노선 배차표로 이동 (기존 동작)
+    # 결과 카드를 눌러도 화면이 넘어가지 않음 (읽기 전용 카드)
     page.locator('#rows .row').first.click()
     page.wait_for_timeout(600)
-    moved = page.evaluate("""() => ({ find: window.__dj.state.lookup.find, route: window.__dj.state.lookup.route,
+    stayed = page.evaluate("""() => ({ find: window.__dj.state.lookup.find, route: window.__dj.state.lookup.route,
       vres: document.querySelectorAll('#rows .vres').length, rows: document.querySelectorAll('#rows .row').length,
-      searching: document.body.classList.contains('vehsearching') })""")
-    check(moved['find'] == '' and moved['route'] and moved['vres'] == 0 and moved['rows'] > 0 and not moved['searching'],
-          '430: 결과 카드 누르면 노선 배차표로 이동 (%s)' % moved)
+      searching: document.body.classList.contains('vehsearching'), tab: window.__dj.state.tab,
+      active: document.activeElement && document.activeElement.id })""")
+    check(stayed['find'] == '70' and stayed['vres'] == 2 and stayed['searching'] and stayed['tab'] == 'lookup',
+          '430: 결과 카드를 눌러도 화면 유지·검색어 70 남음 (%s)' % stayed)
+    page.screenshot(path=os.path.join(OUT, 'search_70_390x430_card_tap.png'))
 
     # ---------- 3) 키보드 내려간 상태로 복귀 ----------
     page.set_viewport_size({'width': 390, 'height': 844})

@@ -841,5 +841,7 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .vshift .rtrips{margin-top:6px}
 .vshift .rtrips.spread{column-gap:12px}
 .row.vhit{outline:3px solid #2563eb;outline-offset:2px}
+/* 차량 번호 검색 결과 카드는 읽기 전용 — 눌러도 넘어가지 않으므로 눌림·커서 효과를 주지 않는다 */
+.row.vres{cursor:default;-webkit-tap-highlight-color:transparent}
 @media (max-width:387px){ #rows .vres .rtrips{font-size:20px} }
 @media (max-width:387px){ #rows .vshift .rtrips.spread{column-gap:10px} }

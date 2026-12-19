@@ -59,7 +59,16 @@ def badges_in_cards(page):
 
 
 def expect_from_vc(veh):
-    return VC.get(veh, '')
+    """앱 규칙 그대로: 정확한 키가 있으면 그것, 없으면 끝자리(접미사)가 맞는 키들의 분류가 모두 같을 때만."""
+    if veh is None:
+        return ''
+    k = str(veh).strip()
+    if k in VC:
+        return VC[k]
+    if not k.isdigit() or len(k) < 2:
+        return ''
+    hits = {v for kk, v in VC.items() if kk.isdigit() and len(kk) > len(k) and kk.endswith(k)}
+    return hits.pop() if len(hits) == 1 else ''
 
 
 with sync_playwright() as pw:
@@ -99,7 +108,9 @@ with sync_playwright() as pw:
     combos = [('2026-12-19', '115-1', 'am'), ('2026-12-19', '189-1', 'am'), ('2026-12-19', '129-1', 'am'),
               ('2026-12-19', '189', 'am'), ('2026-12-19', '187', 'am'),
               ('2026-12-20', '115-1', 'am'), ('2026-12-20', '189-1', 'am'), ('2026-12-20', '187', 'am'),
-              ('2026-12-18', '115-1', 'am'), ('2026-12-21', '115-1', 'am'), ('2026-12-26', '129-1', 'am')]
+              ('2026-12-18', '115-1', 'am'), ('2026-12-21', '115-1', 'am'), ('2026-12-21', '189-1', 'am'),
+              ('2026-12-21', '129-1', 'am'), ('2026-12-21', '189', 'am'), ('2026-12-21', '187', 'am'),
+              ('2026-12-26', '115-1', 'am'), ('2026-12-26', '189-1', 'am'), ('2026-12-26', '129-1', 'am')]
     for ds, route, sh in combos:
         page.evaluate("(o) => window.__dj.lookup(o)", {'date': ds, 'route': route, 'shift': sh, 'find': ''})
         page.wait_for_timeout(250)
@@ -128,7 +139,40 @@ with sync_playwright() as pw:
     check(r1832 and r1832[0]['badge'] == '일반' and 'vcls-g' in r1832[0]['cls'], '1832 → 일반 배지')
     page.locator('#rows .row').first.screenshot(path=os.path.join(OUT, 'lookup_row_1832_390.png'))
 
+    # 12/21 189-1 — 2자리 '64'(박병수) → 1864 수소
+    page.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-21', 'route': '189-1', 'shift': 'am', 'find': ''})
+    page.wait_for_timeout(300)
+    r64 = [r for r in badges_in_rows(page) if r['veh'] == '64']
+    check(r64 and r64[0]['badge'] == '수소' and 'vcls-h' in r64[0]['cls'], '12/21 189-1 ‘64’ → 수소 배지 (박병수 차)')
+    mine = page.locator('#rows .row.mine')
+    if mine.count():
+        mine.first.screenshot(path=os.path.join(OUT, 'lookup_row_mine_64_390.png'))
+    # 12/19 189-1 — 3자리 '770' → 2770 수소
+    page.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-19', 'route': '189-1', 'shift': 'am', 'find': ''})
+    page.wait_for_timeout(300)
+    r770 = [r for r in badges_in_rows(page) if r['veh'] == '770']
+    check(r770 and r770[0]['badge'] == '수소', '12/19 189-1 ‘770’ → 수소 배지')
+    # 충돌 ‘70’(1870 전기 · 2770 수소)과 짝 없는 ‘278’ 은 배지 없음
+    page.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-19', 'route': '115-1', 'shift': 'am', 'find': ''})
+    page.wait_for_timeout(300)
+    rows115 = {r['veh']: r['badge'] for r in badges_in_rows(page)}
+    check(rows115.get('70') == '', '충돌 번호 ‘70’ 은 추측하지 않고 배지 없음 (%r)' % rows115.get('70'))
+    check(rows115.get('278') == '', '짝 없는 ‘278’ 은 배지 없음 (%r)' % rows115.get('278'))
+    check(rows115.get('05') == '수소' and rows115.get('25') == '전기' and rows115.get('32') == '일반',
+          '2자리 표기 배지: 05 수소·25 전기·32 일반 (%r/%r/%r)' % (rows115.get('05'), rows115.get('25'), rows115.get('32')))
+    page.screenshot(path=os.path.join(OUT, 'lookup_rows_115_390.png'))
+    page.locator('#rows .row').first.screenshot(path=os.path.join(OUT, 'lookup_row_1805_390.png'))
+
+    # 내 배차 카드에 2자리 ‘64’ 수소 배지 (12/21 카드)
+    page.evaluate("() => window.__dj.setTab('mine')")
+    page.wait_for_timeout(300)
+    cards2 = badges_in_cards(page)
+    c64 = [c for c in cards2 if c['veh'] == '64']
+    check(c64 and c64[0]['badge'] == '수소', '내 배차 카드 ‘64’ → 수소 배지 (%s)' % c64[:1])
+    page.screenshot(path=os.path.join(OUT, 'mine_390_short_badges.png'))
+
     # 12/19 187 — 1846 수소, 1815 수소, 1813 배지 없음
+    page.evaluate("() => window.__dj.setTab('lookup')")
     page.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-19', 'route': '187', 'shift': 'am', 'find': ''})
     page.wait_for_timeout(300)
     rows187 = {r['veh']: r['badge'] for r in badges_in_rows(page)}
@@ -175,6 +219,32 @@ with sync_playwright() as pw:
     check(pb == '수소', '날짜 팝업 내 배차 카드에도 배지 (1864 → %r)' % pb)
     page.screenshot(path=os.path.join(OUT, 'popup_390.png'))
     page.evaluate("() => window.__dj.popup.close()")
+
+    # 6-2) 분류 JSON 에 4자리 키만 있어도 2~3자리 표기가 끝자리로 이어지는지 (별칭 키 없이)
+    ctx3 = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx3.add_init_script("try{localStorage.setItem('dj_me_v1','박병수');}catch(e){}")
+    p3 = ctx3.new_page()
+    four_only = {k: v for k, v in VC.items() if k.isdigit() and len(k) == 4}
+    p3.route('**/vehicle-class.json', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(four_only, ensure_ascii=False)))
+    p3.goto(URL, wait_until='networkidle')
+    p3.wait_for_function('window.__dj && window.__dj.state.booted === true', timeout=15000)
+    p3.evaluate("() => window.__dj.setTab('lookup')")
+    p3.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-21', 'route': '189-1', 'shift': 'am', 'find': ''})
+    p3.wait_for_timeout(300)
+    rb = p3.evaluate("""() => { const out = {}; document.querySelectorAll('#rows .row').forEach(row => {
+        const m = row.querySelector('.rowveh').textContent.match(new RegExp('차량[ ]*([0-9()]+)[ ]*번')); const b = row.querySelector('.rowveh .vcls');
+        if (m) out[m[1]] = b ? b.textContent.trim() : ''; }); return out; }""")
+    check(rb.get('64') == '수소' and rb.get('63') == '수소' and rb.get('85') == '수소' and rb.get('770') == '수소',
+          '4자리 키만 있는 JSON: 2~3자리 64·63·85·770 도 끝자리로 연결 (%r/%r/%r/%r)'
+          % (rb.get('64'), rb.get('63'), rb.get('85'), rb.get('770')))
+    p3.evaluate("(o) => window.__dj.lookup(o)", {'date': '2026-12-19', 'route': '115-1', 'shift': 'am', 'find': ''})
+    p3.wait_for_timeout(300)
+    rb2 = p3.evaluate("""() => { const out = {}; document.querySelectorAll('#rows .row').forEach(row => {
+        const m = row.querySelector('.rowveh').textContent.match(new RegExp('차량[ ]*([0-9()]+)[ ]*번')); const b = row.querySelector('.rowveh .vcls');
+        if (m) out[m[1]] = b ? b.textContent.trim() : ''; }); return out; }""")
+    check(rb2.get('70') == '' and rb2.get('278') == '' and rb2.get('05') == '수소',
+          '4자리 키만 있는 JSON: 70(충돌)·278(짝 없음) 배지 없음, 05 수소 (%r/%r/%r)' % (rb2.get('70'), rb2.get('278'), rb2.get('05')))
+    ctx3.close()
 
     # 7) 콘솔 에러 0
     check(not errors, '콘솔 에러 0건 (%s)' % errors[:3])
