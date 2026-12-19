@@ -795,12 +795,12 @@
   }
 
   /* ---------------- 차량 번호 검색 (전체 조회) ---------------- */
-  /* 입력값에서 숫자만 남긴다 — 숫자 키보드로 번호 일부만 쳐도 찾을 수 있게 */
+  /* 입력값에서 숫자만 남긴다 — 숫자 키보드로 번호 끝자리만 쳐도 찾을 수 있게 */
   function vehQuery() { return String(S.lookup.find || '').replace(/\D/g, ''); }
   function vehDigits(x) { return String(x == null ? '' : x).replace(/\D/g, ''); }
 
-  /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어를 (부분 일치로) 포함하는 차량을 모은다.
-     숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
+  /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어로 끝나는(끝자리 일치) 차량만 모은다.
+     예: 85 → 85·1885 (중간에 85가 든 1853은 제외). 숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
   function vehResults(d, q) {
     var out = [];
     if (!d || !d.routes || !q) return out;
@@ -809,7 +809,7 @@
     d.routes.forEach(function (r, ri) {
       (r.vehicles || []).forEach(function (v) {
         var num = vehDigits(v.vehicle);
-        if (!num || num.indexOf(q) < 0) return;
+        if (!num || (num !== q && num.slice(-q.length) !== q)) return;
         out.push({
           route: r.route, v: v,
           exact: num === q ? 0 : 1,
@@ -892,8 +892,8 @@
     var list = vehResults(d, q);
     head.innerHTML = '<span>차량 번호 ‘' + esc(q) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
     if (!list.length) {
-      box.innerHTML = '<div class="emptybox">그 날짜에 ‘' + esc(q) + '’ 차량 번호가 없습니다.' +
-        '<br><small>번호를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
+      box.innerHTML = '<div class="emptybox">그 날짜에 ‘' + esc(q) + '’ 로 끝나는 차량 번호가 없습니다.' +
+        '<br><small>끝자리를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
       $('#lookupFoot').innerHTML = '';
       revealVehResults();
       return;
@@ -914,7 +914,7 @@
         '</div>';
     }).join('');
     box.innerHTML = html;
-    $('#lookupFoot').innerHTML = '번호는 끝자리 일부만 넣어도 찾습니다 (예: 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
+    $('#lookupFoot').innerHTML = '번호는 끝자리로 찾습니다 (예: 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
     revealVehResults();
   }
 
