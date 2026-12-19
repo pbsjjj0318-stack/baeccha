@@ -991,11 +991,21 @@
     box.innerHTML = html;
     $('#lookupFoot').innerHTML = '';
     revealVehResults();
+    box.scrollTop = 0;
+    fitVehList();
   }
 
   /* 검색 결과가 키보드·화면 아래에 가려 있으면 날짜줄과 첫 결과가 보이도록 스크롤한다.
      이미 보이면 건드리지 않는다 (입력 중 화면이 흔들리지 않게). */
   function revealVehResults() {
+    /* 차량 검색 중에는 창을 스크롤하지 않는다. 창이 스크롤되면 크롬이 주소줄을 숨기며 창 높이가 바뀌어
+       안드로이드 자판이 화면 아래로 넘어가 잘리는 일이 있다. 대신 목록 상자를 화면에 맞춰 안에서만 스크롤한다. */
+    if (document.body.classList.contains('vehsearching')) {
+      var rb = $('#rows');
+      if (rb) rb.scrollTop = 0;
+      fitVehList();
+      return;
+    }
     var dnav = $('#lookupDate');
     var field = document.querySelector('#viewLookup .vehfield');
     if (!dnav || !field || !dnav.classList.contains('vehdate')) return;
@@ -1009,6 +1019,27 @@
     var y = Math.max(0, r.top + (window.pageYOffset || 0) - fr.height - 6);
     try { window.scrollTo({ top: y, behavior: 'smooth' }); }
     catch (e) { try { window.scrollTo(0, y); } catch (e2) {} }
+  }
+
+  /* 차량 검색 중: 결과 목록을 자판 위 남은 화면에 맞춰 그 안에서만 스크롤한다 (창은 스크롤하지 않음) */
+  function fitVehList() {
+    var box = $('#rows');
+    if (!box) return;
+    if (!document.body.classList.contains('vehsearching')) {
+      box.style.maxHeight = ''; box.style.overflowY = '';
+      box.style.webkitOverflowScrolling = ''; box.style.overscrollBehavior = '';
+      return;
+    }
+    var vv = window.visualViewport;
+    var visTop = vv ? vv.offsetTop : 0;
+    var visH = vv ? vv.height : window.innerHeight;
+    var top = box.getBoundingClientRect().top - visTop;
+    var h = Math.round(visH - top - 12);
+    if (!(h > 140)) h = 140;
+    box.style.maxHeight = h + 'px';
+    box.style.overflowY = 'auto';
+    box.style.webkitOverflowScrolling = 'touch';
+    box.style.overscrollBehavior = 'contain';
   }
 
   function vehApplyFocus() {
@@ -1764,7 +1795,7 @@
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
     $('#viewAdmin').hidden = tab !== 'admin';
-    if (tab !== 'lookup') document.body.classList.remove('vehsearching');
+    if (tab !== 'lookup') { document.body.classList.remove('vehsearching'); fitVehList(); }
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
@@ -4156,7 +4187,7 @@
     document.body.classList.toggle('kbopen', open);
     document.documentElement.style.setProperty('--kbextra', (extra > 120 ? extra : 0) + 'px');
     /* 키보드가 올라온 채 차량 검색 중이면 결과가 가려지지 않게 자리를 맞춘다 */
-    if (open && document.body.classList.contains('vehsearching')) setTimeout(revealVehResults, 80);
+    if (document.body.classList.contains('vehsearching')) setTimeout(fitVehList, 80);
   }
   function wireKeyboard() {
     kbBaseH = window.innerHeight || 0;
