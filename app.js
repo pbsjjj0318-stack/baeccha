@@ -63,7 +63,26 @@
      1) 번호가 그대로 키로 있으면 그것을 쓰고,
      2) 없으면 분류 키가 이 번호로 끝나는 경우(64 → 1864)에만 쓴다.
         걸린 키들의 분류가 서로 다르면(예: 70 → 1870 전기 · 2770 수소) 추측하지 않고 배지를 생략한다. */
-  function vehClassOf(vehicle) {
+  var _vehKeyRoutes = null;
+  /* 차량 번호 키가 어느 노선에 다니는 차인지 — 같은 끝자리 차가 둘일 때(70 → 1870·2770) 노선으로 가른다 */
+  function vehKeyRoutes(kk) {
+    if (!_vehKeyRoutes) {
+      _vehKeyRoutes = {};
+      Object.keys(S.data || {}).forEach(function (ds) {
+        var d = S.data[ds];
+        (d.routes || []).forEach(function (r) {
+          (r.vehicles || []).forEach(function (v) {
+            var n = String(v.vehicle == null ? '' : v.vehicle).replace(/\s+/g, '');
+            if (!n) return;
+            var m = _vehKeyRoutes[n] || (_vehKeyRoutes[n] = {});
+            m[r.route] = 1;
+          });
+        });
+      });
+    }
+    return _vehKeyRoutes[kk] || null;
+  }
+  function vehClassOf(vehicle, route) {
     var k = String(vehicle == null ? '' : vehicle).replace(/\s+/g, '');
     if (!k || !S.vehicleClass) return '';
     if (Object.prototype.hasOwnProperty.call(S.vehicleClass, k)) {
@@ -71,7 +90,7 @@
       if (e === '수소' || e === '전기' || e === '일반') return e;
     }
     if (!/^\d{2,}$/.test(k)) return '';
-    var hit = '';
+    var hit = '', hitKey = '', clash = false;
     var keys = Object.keys(S.vehicleClass);
     for (var i = 0; i < keys.length; i++) {
       var kk = keys[i];
@@ -79,19 +98,31 @@
       if (kk.slice(-k.length) !== k) continue;
       var c = S.vehicleClass[kk];
       if (c !== '수소' && c !== '전기' && c !== '일반') continue;
-      if (!hit) hit = c;
-      else if (hit !== c) return '';
+      if (!hit) { hit = c; hitKey = kk; }
+      else if (hit !== c) clash = true;
     }
-    return hit;
+    if (!clash) return hit;
+    // 끝자리가 같은 차가 둘 이상 — 이 노선에 다니는 차로 가른다(70 → 115-1의 1870)
+    if (!route) return '';
+    for (var j = 0; j < keys.length; j++) {
+      var kk2 = keys[j];
+      if (kk2.length <= k.length || !/^\d+$/.test(kk2)) continue;
+      if (kk2.slice(-k.length) !== k) continue;
+      var c2 = S.vehicleClass[kk2];
+      if (c2 !== '수소' && c2 !== '전기' && c2 !== '일반') continue;
+      var rs = vehKeyRoutes(kk2);
+      if (rs && rs[String(route)]) return c2;
+    }
+    return '';
   }
-  function vehBadge(vehicle) {
-    var c = vehClassOf(vehicle);
+  function vehBadge(vehicle, route) {
+    var c = vehClassOf(vehicle, route);
     if (!c) return '';
     return '<span class="vcls vcls-' + (c === '수소' ? 'h' : (c === '전기' ? 'e' : 'g')) + '">' + c + '</span>';
   }
   /* '차량 1821번' + 배지 (차량 번호가 없으면 회사명만, 배지 없음) */
-  function vehLabel(vehicle, company) {
-    return vehicle ? ('차량 ' + redDigits(vehicle) + '번' + vehBadge(vehicle)) : esc(company || '차량 정보 없음');
+  function vehLabel(vehicle, company, route) {
+    return vehicle ? ('차량 ' + redDigits(vehicle) + '번' + vehBadge(vehicle, route)) : esc(company || '차량 정보 없음');
   }
 
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -630,7 +661,7 @@
        citem tap 이 없으므로 눌러도 접히지 않는다. 내 배차 탭·아래 배차표는 이 옵션 없이 그대로 그린다. */
     var popBig = !!opts.popupBig;
     var body = info.items.map(function (it) {
-      var meta = esc(it.route) + '번 · ' + (it.vno ? ('순번 ' + redDigits(it.vno) + ' · ') : '') + vehLabel(it.vehicle, it.company);
+      var meta = esc(it.route) + '번 · ' + (it.vno ? ('순번 ' + redDigits(it.vno) + ' · ') : '') + vehLabel(it.vehicle, it.company, it.route);
       var trips = it.trips.length
         ? it.trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
@@ -931,7 +962,7 @@
       var b = boundaryOf(route, v);
       var lastNo = 0;
       trips.forEach(function (t) { if (t.no > lastNo) lastNo = t.no; });
-      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company);
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company, route);
       return '<div class="row vres" data-route="' + esc(route) +
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
@@ -1098,7 +1129,7 @@
       var nameHtml = driver
         ? '<span class="rowname">' + esc(driver) + (unc ? '<span class="qmark">?</span>' : '') + '</span>'
         : '<span class="rowname muted">이름 없음</span>';
-      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company);
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') + vehLabel(v.vehicle, v.company, route);
       var tripsHtml = trips.length
         ? trips.map(function (t) { return tripHtml(t, false); }).join('')
         : '<span class="hint">이 교대 회차 없음</span>';
