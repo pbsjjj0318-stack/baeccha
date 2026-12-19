@@ -859,6 +859,13 @@
     else if (/^27\d{2}$/.test(num)) out.push(num.slice(-3));
     return out;
   }
+  /* 같은 차를 표에 다르게 적은 형태를 하나로 맞춘다 — 1870과 70, 2770과 770은 같은 차다.
+     어느 쪽으로 쳐도 그 차가 다 찾아지게. */
+  function vehCanon(num) {
+    if (/^18\d{2}$/.test(num)) return num.slice(-2);
+    if (/^27\d{2}$/.test(num)) return num.slice(-3);
+    return num;
+  }
 
   /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어와 같은(또는 그 차의 인쇄 표기와 같은) 차량만 모은다.
      예: 85 → 85·1885 (중간에 85가 든 1853은 제외), 70 → 70·1870 (770은 제외). 숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
@@ -870,7 +877,7 @@
     d.routes.forEach(function (r, ri) {
       (r.vehicles || []).forEach(function (v) {
         var num = vehDigits(v.vehicle);
-        if (!num || vehForms(num).indexOf(q) < 0) return;
+        if (!num || vehCanon(num) !== vehCanon(q)) return;
         out.push({
           route: r.route, v: v,
           exact: num === q ? 0 : 1,
