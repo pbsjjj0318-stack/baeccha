@@ -28,7 +28,7 @@
     raw: {},            // date -> 카페 원본 배차 JSON (수정 되돌리기용)
     loading: {},
     config: null,
-    lookup: { date: null, route: null, shift: 'am' },
+    lookup: { date: null, route: null, shift: 'am', find: '', focus: null },   // find: 차량 번호 검색어, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
     admin: { sub: 'home', date: null, route: null, edit: null, week: 0,
@@ -758,9 +758,150 @@
     return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
   }
 
+  /* ---------------- 차량 번호 검색 (전체 조회) ---------------- */
+  /* 입력값에서 숫자만 남긴다 — 숫자 키보드로 번호 일부만 쳐도 찾을 수 있게 */
+  function vehQuery() { return String(S.lookup.find || '').replace(/\D/g, ''); }
+  function vehDigits(x) { return String(x == null ? '' : x).replace(/\D/g, ''); }
+
+  /* 그 날짜 배차표 전체 노선에서 차량 번호가 검색어를 (부분 일치로) 포함하는 차량을 모은다.
+     숫자가 꼭 같은 번호를 먼저, 그 다음 노선 순서·순번 순. */
+  function vehResults(d, q) {
+    var out = [];
+    if (!d || !d.routes || !q) return out;
+    var order = {};
+    ROUTES.forEach(function (r, i) { order[r] = i; });
+    d.routes.forEach(function (r, ri) {
+      (r.vehicles || []).forEach(function (v) {
+        var num = vehDigits(v.vehicle);
+        if (!num || num.indexOf(q) < 0) return;
+        out.push({
+          route: r.route, v: v,
+          exact: num === q ? 0 : 1,
+          rorder: order[r.route] == null ? 90 + ri : order[r.route]
+        });
+      });
+    });
+    out.sort(function (a, b) {
+      if (a.exact !== b.exact) return a.exact - b.exact;
+      if (a.rorder !== b.rorder) return a.rorder - b.rorder;
+      return (a.v.no || 0) - (b.v.no || 0);
+    });
+    return out;
+  }
+
+  /* 검색 중에는 고른 날짜 위에 ◀ ▶로 하루씩 옮겨 가며 같은 번호를 찾아볼 수 있게 */
+  function vehDateHtml(ds) {
+    var dp = ds.split('-').map(Number);
+    var txt = dp[1] + '월 ' + dp[2] + '일 ' + wdOf(ds) + '요일' +
+      (ds === kstToday() ? ' · 오늘' : '');
+    var dates = S.index.map(function (x) { return x.date; });
+    var i = dates.indexOf(ds);
+    var prev = i > 0 ? dates[i - 1] : '';
+    var next = (i >= 0 && i < dates.length - 1) ? dates[i + 1] : '';
+    return '<button type="button" class="dnav" data-vday="' + prev + '"' + (prev ? '' : ' disabled') +
+      ' aria-label="이전 날짜">◀</button>' +
+      '<span class="dtxt">' + esc(txt) + '</span>' +
+      '<button type="button" class="dnav" data-vday="' + next + '"' + (next ? '' : ' disabled') +
+      ' aria-label="다음 날짜">▶</button>';
+  }
+
+  function vehGoDate(ds) {
+    if (!ds) return;
+    S.lookup.date = ds;
+    S.lookup.cal = ds.slice(0, 7);
+    S.lookup.focus = null;
+    S.open = null;
+    if (!Object.prototype.hasOwnProperty.call(S.data, ds) && !S.loading[ds]) {
+      S.loading[ds] = true;
+      renderLookup();
+      loadDate(ds).then(function () {
+        delete S.loading[ds];
+        if (S.tab === 'lookup') renderLookup();
+      });
+      return;
+    }
+    renderLookup();
+  }
+
+  /* 검색 결과 — 그 날짜 배차표의 모든 노선에서 찾은 차량을 기존 배차 행과 같은 카드 모양으로
+     노선·차량 번호·오전/오후 기사·1회차부터 마지막 회차까지 출발 시각을 보여 준다. */
+  function renderVehResults(ds, d, q) {
+    var box = $('#rows'), head = $('#listHead');
+    var list = vehResults(d, q);
+    head.innerHTML = '<span>차량 번호 ‘' + esc(q) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
+    if (!list.length) {
+      box.innerHTML = '<div class="emptybox">그 날짜에 ‘' + esc(q) + '’ 차량 번호가 없습니다.' +
+        '<br><small>번호를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
+      $('#lookupFoot').innerHTML = '';
+      return;
+    }
+    var html = list.map(function (it) {
+      var v = it.v, route = it.route;
+      var trips = (v.trips || []).slice();
+      var am = v.am_driver, pm = v.pm_driver;
+      var uncAm = !!am && isUncertainRow(ds, route, v.no, 'am');
+      var uncPm = !!pm && isUncertainRow(ds, route, v.no, 'pm');
+      var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') +
+        (v.vehicle ? ('차량 ' + redDigits(v.vehicle) + '번') : esc(v.company || '차량 정보 없음'));
+      var drv = '<div class="vdrivers">' +
+        '<span class="vdrv"><span class="pill pill-am">오전</span>' +
+        (am ? '<b>' + esc(am) + '</b>' + (uncAm ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
+        '</span>' +
+        '<span class="vdrv"><span class="pill pill-pm">오후</span>' +
+        (pm ? '<b>' + esc(pm) + '</b>' + (uncPm ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
+        '</span></div>';
+      var tripsHtml = trips.length
+        ? trips.map(function (t) { return tripHtml(t, false); }).join('')
+        : '<span class="hint">회차 없음</span>';
+      return '<div class="row vres" role="button" tabindex="0" data-vres="1" data-route="' + esc(route) +
+        '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
+        '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
+        '<span class="rowveh">' + veh + '</span></div>' +
+        drv +
+        '<div class="rtrips' + ((trips.length === 2 || trips.length === 3) ? ' spread' : '') + '">' + tripsHtml + '</div>' +
+        '</div>';
+    }).join('');
+    box.innerHTML = html;
+    $('#lookupFoot').innerHTML = '번호는 끝자리 일부만 넣어도 찾습니다 (예: 70 → 70·770·1870).<br>결과를 누르면 그 노선 배차표로 이동해 차량 줄을 보여 줍니다.';
+  }
+
+  /* 검색 결과를 누르면 그 노선으로 넘어가 차량 줄을 가운데로 데려오고 잠깐 테두리를 칠한다 */
+  function openVehResult(row) {
+    var route = row.getAttribute('data-route');
+    var vno = row.getAttribute('data-vno');
+    if (!route) return;
+    S.lookup.focus = S.lookup.date + '|' + route + '|' + S.lookup.shift + '|' + vno;
+    S.lookup.find = '';
+    S.lookup.route = route;
+    S.open = null;
+    renderLookup();
+  }
+
+  function vehApplyFocus() {
+    if (!S.lookup.focus) return;
+    var key = S.lookup.focus;
+    S.lookup.focus = null;
+    var rows = document.querySelectorAll('#rows .row');
+    var el = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute('data-key') === key) { el = rows[i]; break; }
+    }
+    if (!el) return;
+    el.classList.add('vhit');
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+    setTimeout(function () { el.classList.remove('vhit'); }, 3200);
+  }
+
   function renderLookup() {
     ensureLookup();
     var today = kstToday();
+
+    /* 차량 번호 입력칸과 상태를 맞추고, 검색 중이면 아래 달력·노선·교대 칸은 접는다 */
+    var vin = $('#vehSearch');
+    if (vin && vin.value !== (S.lookup.find || '')) vin.value = S.lookup.find || '';
+    var vl = $('#viewLookup');
+    if (vl) vl.classList.toggle('searching', !!vehQuery());
 
     /* 날짜 칩 */
     var dc = $('#dateChips');
@@ -798,11 +939,18 @@
     var box = $('#rows');
     var head = $('#listHead');
     var dateEl = $('#lookupDate');
+    var q = vehQuery();
     if (dateEl) {
       if (ds) {
-        var dp = ds.split('-').map(Number);
-        dateEl.textContent = dp[0] + '년 ' + dp[1] + '월 ' + dp[2] + '일 ' + wdOf(ds) + '요일' +
-          (ds === kstToday() ? ' · 오늘' : '');
+        if (q) {
+          dateEl.classList.add('vehdate');
+          dateEl.innerHTML = vehDateHtml(ds);
+        } else {
+          dateEl.classList.remove('vehdate');
+          var dp = ds.split('-').map(Number);
+          dateEl.textContent = dp[0] + '년 ' + dp[1] + '월 ' + dp[2] + '일 ' + wdOf(ds) + '요일' +
+            (ds === kstToday() ? ' · 오늘' : '');
+        }
       } else dateEl.textContent = '';
     }
     var d = ds ? S.data[ds] : undefined;
@@ -823,6 +971,8 @@
       $('#lookupFoot').innerHTML = '';
       return;
     }
+    /* 차량 번호를 입력한 때는 노선·교대와 상관없이 그 날짜 전체에서 찾는다 */
+    if (q) { renderVehResults(ds, d, q); return; }
     var r = null;
     (d.routes || []).forEach(function (x) { if (x.route === route) r = x; });
     if (!r) {
@@ -872,6 +1022,7 @@
     }).join('');
 
     box.innerHTML = html || '<div class="emptybox">이 교대에 근무자가 없습니다.</div>';
+    vehApplyFocus();
 
     var footLines = [];
     if (!BOUNDARY[route]) footLines.push('이 노선은 표에 오전/오후 굵은 구분선이 없어 차량 전체 회차를 보여줍니다.');
@@ -1241,6 +1392,8 @@
             var spot = personSpot(order[i], name);
             S.lookup.route = d.routes[r].route;
             if (spot && spot.shift) S.lookup.shift = spot.shift;
+            S.lookup.find = '';
+            S.lookup.focus = null;
             S.all.route = d.routes[r].route;
             S.all.find = '';
             return;
@@ -1493,6 +1646,8 @@
       var spL = personSpot(S.lookup.date, S.person);
       if (spL) { S.lookup.route = spL.route; if (spL.shift) S.lookup.shift = spL.shift; }
     }
+    /* 전체 조회를 떠나면 차량 번호 검색은 접는다 (다시 들어오면 평소 화면부터) */
+    if (S.tab === 'lookup' && tab !== 'lookup') { S.lookup.find = ''; S.lookup.focus = null; }
     /* 관리 탭에 들어오면 늘 목차부터 보여 준다 */
     if (tab === 'admin' && S.tab !== 'admin') { S.admin.sub = 'home'; S.admin.msg = ''; }
     S.tab = tab;
@@ -3395,6 +3550,7 @@
       var spotLook = personSpot(S.lookup.date, S.person);
       S.lookup.route = spotLook ? spotLook.route : null;
       if (spotLook && spotLook.shift) S.lookup.shift = spotLook.shift;
+      S.lookup.focus = null;
       S.open = null;
       ensureLookup();
       renderLookup();
@@ -3407,6 +3563,7 @@
       if (!c || c.disabled) return;
       S.lookup.route = c.getAttribute('data-route');
       S.open = null;
+      S.lookup.focus = null;
       renderLookup();
     });
 
@@ -3415,7 +3572,35 @@
       if (!c) return;
       S.lookup.shift = c.getAttribute('data-shift');
       S.open = null;
+      S.lookup.focus = null;
       renderLookup();
+    });
+
+    /* 차량 번호 검색 — 입력할 때마다 그 날짜 배차표 전체 노선에서 번호가 맞는 차량을 찾는다 */
+    var vehInput = $('#vehSearch');
+    if (vehInput) {
+      var onVehInput = function (e) {
+        var v = e.target.value || '';
+        var digits = v.replace(/\D/g, '');
+        if (digits !== v && !e.isComposing) { try { e.target.value = digits; } catch (err) {} }
+        S.lookup.find = digits;
+        S.lookup.focus = null;
+        renderLookup();
+      };
+      /* input: 타이핑·붙여넣기, search: 입력칸의 ✕ 지우개 */
+      vehInput.addEventListener('input', onVehInput);
+      vehInput.addEventListener('search', onVehInput);
+      vehInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); try { e.target.blur(); } catch (err) {} }
+      });
+    }
+    /* 검색 중 날짜 좌우 화살표 — 같은 번호로 하루씩 옮겨 가며 찾아본다 */
+    var lookupDateEl = $('#lookupDate');
+    if (lookupDateEl) lookupDateEl.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-vday]') : null;
+      if (!b || b.disabled) return;
+      var vd = b.getAttribute('data-vday');
+      if (vd) vehGoDate(vd);
     });
 
     $('#menuDays').addEventListener('click', function (e) {
@@ -3490,6 +3675,7 @@
     $('#rows').addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.row') : null;
       if (!row) return;
+      if (row.getAttribute('data-vres')) { openVehResult(row); return; }
       var key = row.getAttribute('data-key');
       S.open = (S.open === key) ? null : key;
       renderRows();
@@ -3500,6 +3686,7 @@
       var row = e.target.closest ? e.target.closest('.row') : null;
       if (!row || e.target !== row) return;
       e.preventDefault();
+      if (row.getAttribute('data-vres')) { openVehResult(row); return; }
       var key = row.getAttribute('data-key');
       S.open = (S.open === key) ? null : key;
       renderRows();
@@ -3893,6 +4080,7 @@
       if (o.date) S.lookup.date = o.date;
       if (o.route) S.lookup.route = o.route;
       if (o.shift) S.lookup.shift = o.shift;
+      if (o.find != null) S.lookup.find = o.find;
       S.open = null;
       render();
     },

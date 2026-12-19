@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=131">
+<link rel="stylesheet" href="app.css?v=132">
 </head>
 <body>
 
@@ -36,11 +36,15 @@
 </main>
 
 <main id="viewLookup" class="view" hidden>
-  <div class="field">
+  <div class="field vehfield">
+    <div class="label">차량 번호</div>
+    <input id="vehSearch" class="search vehsearch" type="search" inputmode="numeric" pattern="[0-9]*" placeholder="차량 번호로 찾기 (예: 70)" autocomplete="off" enterkeyhint="search" aria-label="차량 번호로 찾기">
+  </div>
+  <div class="field" id="dateField">
     <div class="label">날짜</div>
     <div class="chips" id="dateChips"></div>
   </div>
-  <div class="field">
+  <div class="field" id="routeField">
     <div class="label">노선</div>
     <div class="chips" id="routeChips"></div>
   </div>
@@ -171,6 +175,6 @@
   </div>
 </div>
 
-<script src="app.js?v=134"></script>
+<script src="app.js?v=135"></script>
 </body>
 </html>

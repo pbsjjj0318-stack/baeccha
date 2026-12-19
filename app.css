@@ -793,3 +793,26 @@ body.popopen{overflow:hidden}
 .ctrows{padding:0 0 6px}
 .ctrow .ctlink,.ctmain .ctlink{padding:11px 0}
 .ctediting{padding:14px 15px}
+
+/* ===== 전체 조회 · 차량 번호 검색 (2026-12-19) ===== */
+.vehfield{margin:0 0 13px}
+.vehsearch{background:#fff;font-size:19px;font-weight:800;padding:14px 15px;letter-spacing:.2px;margin-bottom:0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.vehsearch:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
+.vehsearch::placeholder{color:#9aa6b8;font-weight:700;letter-spacing:-.2px}
+#viewLookup.searching #dateField,
+#viewLookup.searching #routeField,
+#viewLookup.searching #shiftSeg{display:none}
+.lookup-date.vehdate{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.lookup-date.vehdate .dtxt{flex:1;text-align:center;font-size:20px;font-weight:900;letter-spacing:-.3px;line-height:1.3;white-space:nowrap;word-break:keep-all}
+.dnav{border:0;background:#eef2f9;color:#41506a;border-radius:11px;width:42px;height:42px;flex:0 0 auto;font-size:15px;font-weight:900}
+.dnav:disabled{opacity:.3}
+.dnav:active{background:#dfe7f5}
+.vroute{display:inline-block;background:#eaf1ff;color:#1d4ed8;border:1px solid #c7d8ff;border-radius:9px;padding:2px 9px;font-size:16px;font-weight:900;letter-spacing:-.2px;white-space:nowrap}
+.vdrivers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:7px}
+.vdrv{display:inline-flex;align-items:center;gap:6px;font-size:18px;font-weight:800;letter-spacing:-.2px}
+.vdrv .pill{font-size:12.5px;padding:2px 8px}
+.vdrv .muted{color:#98a2b3;font-weight:700}
+.vres .rtrips{font-size:22px;gap:4px 12px}
+.vres .rtrips.spread{column-gap:17px}
+.row.vhit{outline:3px solid #2563eb;outline-offset:2px}
+@media (max-width:387px){ #rows .vres .rtrips{font-size:20px} }
