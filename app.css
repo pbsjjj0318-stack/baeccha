@@ -808,11 +808,20 @@ body.popopen{overflow:hidden}
 .dnav:disabled{opacity:.3}
 .dnav:active{background:#dfe7f5}
 .vroute{display:inline-block;background:#eaf1ff;color:#1d4ed8;border:1px solid #c7d8ff;border-radius:9px;padding:2px 9px;font-size:16px;font-weight:900;letter-spacing:-.2px;white-space:nowrap}
-.vdrivers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:7px}
+/* 검색 결과 카드 — 오전 칸·오후 칸을 나눠 각 교대 회차만 보여 준다 (2026-12-19) */
+.vshifts{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.vshift{border:1px solid #e3eaf6;border-radius:13px;padding:8px 10px 10px;background:#f5f9ff}
+.vshift.pm{background:#fff8f1;border-color:#f8e4d1}
+.vsheadd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.vslab{font-size:15.5px;font-weight:900;letter-spacing:-.2px;color:#1d4ed8;white-space:nowrap}
+.vshift.pm .vslab{color:#c2410c}
 .vdrv{display:inline-flex;align-items:center;gap:6px;font-size:18px;font-weight:800;letter-spacing:-.2px}
 .vdrv .pill{font-size:12.5px;padding:2px 8px}
 .vdrv .muted{color:#98a2b3;font-weight:700}
 .vres .rtrips{font-size:22px;gap:4px 12px}
 .vres .rtrips.spread{column-gap:17px}
+.vshift .rtrips{margin-top:6px}
+.vshift .rtrips.spread{column-gap:12px}
 .row.vhit{outline:3px solid #2563eb;outline-offset:2px}
 @media (max-width:387px){ #rows .vres .rtrips{font-size:20px} }
+@media (max-width:387px){ #rows .vshift .rtrips.spread{column-gap:10px} }

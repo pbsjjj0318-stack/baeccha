@@ -823,8 +823,34 @@
     renderLookup();
   }
 
+  /* 검색 결과 카드의 한 교대 칸 — '오전 1~N회'/'오후 N+1~M회' 라벨, 기사 이름(없으면 없음),
+     그 기사 교대 회차(tripList 기준)만 보여 준다. 기사가 없으면 회차도 비운다. */
+  function vehShiftHtml(ds, route, v, shift, b, lastNo) {
+    var drv = shift === 'am' ? v.am_driver : v.pm_driver;
+    var sname = shift === 'am' ? '오전' : '오후';
+    var unc = !!drv && isUncertainRow(ds, route, v.no, shift);
+    var st = drv ? tripList(v, shift, route) : [];
+    var range;
+    if (!BOUNDARY[route]) range = sname + ' 전체 회차';
+    else if (shift === 'am') range = '오전 1~' + b + '회';
+    else range = '오후 ' + (b + 1) + '~' + (lastNo > b ? lastNo : b + 1) + '회';
+    var tripsHtml = '';
+    if (drv) {
+      tripsHtml = st.length
+        ? '<div class="rtrips' + ((st.length === 2 || st.length === 3) ? ' spread' : '') + '">' +
+          st.map(function (t) { return tripHtml(t, false); }).join('') + '</div>'
+        : '<div class="rtrips"><span class="hint">회차 없음</span></div>';
+    }
+    return '<div class="vshift ' + shift + '">' +
+      '<div class="vsheadd"><span class="vslab">' + range + '</span>' +
+      '<span class="vdrv"><span class="pill pill-' + shift + '">' + sname + '</span>' +
+      (drv ? '<b>' + esc(drv) + '</b>' + (unc ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
+      '</span></div>' + tripsHtml + '</div>';
+  }
+
   /* 검색 결과 — 그 날짜 배차표의 모든 노선에서 찾은 차량을 기존 배차 행과 같은 카드 모양으로
-     노선·차량 번호·오전/오후 기사·1회차부터 마지막 회차까지 출발 시각을 보여 준다. */
+     노선·차량 번호를 위에 두고, 오전 기사 회차와 오후 기사 회차를 한 목록으로 합치지 않고
+     각각의 교대 칸에 나눠 보여 준다. */
   function renderVehResults(ds, d, q) {
     var box = $('#rows'), head = $('#listHead');
     var list = vehResults(d, q);
@@ -837,28 +863,18 @@
     }
     var html = list.map(function (it) {
       var v = it.v, route = it.route;
-      var trips = (v.trips || []).slice();
-      var am = v.am_driver, pm = v.pm_driver;
-      var uncAm = !!am && isUncertainRow(ds, route, v.no, 'am');
-      var uncPm = !!pm && isUncertainRow(ds, route, v.no, 'pm');
+      var trips = v.trips || [];
+      var b = boundaryOf(route, v);
+      var lastNo = 0;
+      trips.forEach(function (t) { if (t.no > lastNo) lastNo = t.no; });
       var veh = (v.no ? '순번 ' + redDigits(v.no) + ' · ' : '') +
         (v.vehicle ? ('차량 ' + redDigits(v.vehicle) + '번') : esc(v.company || '차량 정보 없음'));
-      var drv = '<div class="vdrivers">' +
-        '<span class="vdrv"><span class="pill pill-am">오전</span>' +
-        (am ? '<b>' + esc(am) + '</b>' + (uncAm ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
-        '</span>' +
-        '<span class="vdrv"><span class="pill pill-pm">오후</span>' +
-        (pm ? '<b>' + esc(pm) + '</b>' + (uncPm ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
-        '</span></div>';
-      var tripsHtml = trips.length
-        ? trips.map(function (t) { return tripHtml(t, false); }).join('')
-        : '<span class="hint">회차 없음</span>';
       return '<div class="row vres" role="button" tabindex="0" data-vres="1" data-route="' + esc(route) +
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
         '<span class="rowveh">' + veh + '</span></div>' +
-        drv +
-        '<div class="rtrips' + ((trips.length === 2 || trips.length === 3) ? ' spread' : '') + '">' + tripsHtml + '</div>' +
+        '<div class="vshifts">' + vehShiftHtml(ds, route, v, 'am', b, lastNo) +
+        vehShiftHtml(ds, route, v, 'pm', b, lastNo) + '</div>' +
         '</div>';
     }).join('');
     box.innerHTML = html;
