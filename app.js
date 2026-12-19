@@ -1056,6 +1056,7 @@
   }
 
   function renderLookup() {
+    var _rb = $('#rows'); if (_rb) { _rb.style.maxHeight=''; _rb.style.overflowY=''; }
     ensureLookup();
     var today = kstToday();
 
@@ -1073,7 +1074,8 @@
     var wasSearch = !!S.lookup._vehWas;
     var isSearch = !!vehQuery();
     S.lookup._vehWas = isSearch;
-    document.body.classList.toggle('vehsearching', isSearch);
+    /* 목록을 따로 스크롤하는 상자로 만들지 않는다 — 화면 전체만 스크롤되게 (이중 스크롤 방지) */
+    document.body.classList.remove('vehsearching');
     if (wasSearch && !isSearch && !S.lookup.focus && (window.pageYOffset || 0) > 0) {
       try { window.scrollTo(0, 0); } catch (e) {}
     }
