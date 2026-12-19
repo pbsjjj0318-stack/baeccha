@@ -1798,8 +1798,6 @@
     $('#viewAdmin').hidden = tab !== 'admin';
     if (tab !== 'lookup') {
       document.body.classList.remove('vehsearching');
-      document.body.classList.remove('vehpadopen');
-      var vp = $('#vehPad'); if (vp) vp.hidden = true;
       fitVehList();
     }
     if (tab === 'mine') renderMine();
@@ -3772,38 +3770,13 @@
       vehInput.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); try { e.target.blur(); } catch (err) {} }
       });
-      /* 앱 안 자판 — 시스템 자판이 화면 아래에서 잘리는 기기라 입력칸은 읽기 전용으로 두고
-         누르면 앱 자체 숫자 키패드(1~9·0·지움·닫기)를 펼친다. */
-      var vehPad = $('#vehPad');
-      var padOpen = function (on) {
-        if (!vehPad) return;
-        vehPad.hidden = !on;
-        if (on) { document.body.classList.add('vehpadopen'); fitVehList(); }
-        else { document.body.classList.remove('vehpadopen'); fitVehList(); }
-      };
-      vehInput.addEventListener('focus', function (e) { try { e.target.blur(); } catch (err) {} padOpen(true); });
-      vehInput.addEventListener('click', function (e) { try { e.target.blur(); } catch (err) {} padOpen(true); });
       var vehClose = $('#vehClose');
       if (vehClose) vehClose.addEventListener('click', function () {
         S.lookup.find = '';
         vehInput.value = '';
         S.lookup.focus = null;
-        padOpen(false);
         renderLookup();
         try { window.scrollTo(0, 0); } catch (err) {}
-      });
-      if (vehPad) vehPad.addEventListener('click', function (e) {
-        var b = e.target.closest ? e.target.closest('[data-k]') : null;
-        if (!b) return;
-        var k = b.getAttribute('data-k');
-        var cur = (S.lookup.find || '').replace(/\D/g, '');
-        if (k === 'close') { padOpen(false); return; }
-        if (k === 'del') cur = cur.slice(0, -1);
-        else if (cur.length < 4) cur = cur + k;
-        vehInput.value = cur;
-        S.lookup.find = cur;
-        S.lookup.focus = null;
-        renderLookup();
       });
     }
     /* 검색 중 날짜 좌우 화살표 — 같은 번호로 하루씩 옮겨 가며 찾아본다 */

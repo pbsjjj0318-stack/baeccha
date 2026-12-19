@@ -847,14 +847,6 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 @media (max-width:387px){ #rows .vres .rtrips{font-size:20px} }
 @media (max-width:387px){ #rows .vshift .rtrips.spread{column-gap:10px} }
 
-/* 차량 번호 검색 자판(2026-12-19) — 폰 시스템 자판이 화면 아래에서 잘리는 기기라 앱 안에 숫자 키패드를 둔다.
-   3열 격자, 오른쪽 아래 '지움'·'닫기'는 글자 버튼 */
-.vehpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 2px}
-.vehpad[hidden]{display:none}
-.vehpad button{border:1px solid var(--line);background:#fff;color:#101828;border-radius:13px;padding:15px 0;font-size:23px;font-weight:800;line-height:1;box-shadow:0 1px 2px rgba(16,24,40,.06)}
-.vehpad button:active{background:#eef3ff;border-color:#bfcdf7}
-.vehpad button.pk{font-size:16px;font-weight:800;color:#41506a;background:#f2f5fa}
-
 /* 차량 번호 검색을 끝내는 버튼(2026-12-19) — 검색 중일 때만 라벨 오른쪽에 나타난다 */
 .vlabel{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .vehclose{border:1px solid #d9e0e8;background:#fff;color:#41506a;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;line-height:1.2}
