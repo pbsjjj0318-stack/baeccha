@@ -851,3 +851,6 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .vlabel{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .vehclose{border:1px solid #d9e0e8;background:#fff;color:#41506a;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;line-height:1.2}
 .vehclose[hidden]{display:none}
+
+/* 전체 조회: 스크롤해도 차량 번호 입력칸은 위에 붙어 있게 (2026-12-19) */
+#viewLookup .vehfield{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0 8px;margin-top:-10px}
