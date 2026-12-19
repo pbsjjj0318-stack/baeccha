@@ -46,6 +46,7 @@ body.kbopen .tabbar{display:none}
 body.kbopen #lookupFoot{display:none}
 body.kbopen #viewLookup{padding-bottom:10px}
 .loading{padding:48px 0;text-align:center;color:var(--muted);font-weight:700}
+.vehhint{margin:7px 2px 0;color:#8791a3;font-size:12.5px;line-height:1.55;font-weight:700;word-break:keep-all}
 .footnote{margin:16px 2px 0;color:#8791a3;font-size:13.5px;line-height:1.6}
 .footnote b{color:#6b7688}
 .emptybox{background:#f7f9fc;border:1px dashed var(--line);border-radius:16px;padding:30px 16px;text-align:center;color:var(--muted);font-weight:700}
