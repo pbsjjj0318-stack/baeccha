@@ -1070,7 +1070,10 @@
     /* 검색 중에는 상단 머리글을 접고 차량 번호 입력칸을 화면 위에 고정한다 (키보드가 올라와도 입력칸이 남게).
        검색어를 다 지워 일반 조회로 돌아오면 달력이 보이게 맨 위로 올린다 (결과 카드로 넘어갈 때는 건드리지 않음). */
     var vcl = $('#vehClose'); if (vcl) vcl.hidden = !vehQuery();
-    var wasSearch = document.body.classList.contains('vehsearching');
+    /* 차량 검색에서도 화면을 따로 바꾸지 않는다 — 내 배차 이름 검색과 같은 방식(그냥 입력칸·목록)으로 두면
+       휴대폰 자판이 정상으로 뜬다. 예전의 머리글 접기·입력칸 고정은 쓰지 않는다. */
+    document.body.classList.remove('vehsearching');
+    var wasSearch = false;
     var isSearch = !!vehQuery();
     document.body.classList.toggle('vehsearching', isSearch);
     if (wasSearch && !isSearch && !S.lookup.focus && (window.pageYOffset || 0) > 0) {
