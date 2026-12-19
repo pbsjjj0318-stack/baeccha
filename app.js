@@ -998,14 +998,11 @@
   /* 검색 결과가 키보드·화면 아래에 가려 있으면 날짜줄과 첫 결과가 보이도록 스크롤한다.
      이미 보이면 건드리지 않는다 (입력 중 화면이 흔들리지 않게). */
   function revealVehResults() {
-    /* 차량 검색 중에는 창을 스크롤하지 않는다. 창이 스크롤되면 크롬이 주소줄을 숨기며 창 높이가 바뀌어
-       안드로이드 자판이 화면 아래로 넘어가 잘리는 일이 있다. 대신 목록 상자를 화면에 맞춰 안에서만 스크롤한다. */
-    if (document.body.classList.contains('vehsearching')) {
-      var rb = $('#rows');
-      if (rb) rb.scrollTop = 0;
-      fitVehList();
-      return;
-    }
+    /* 검색해도 화면을 저절로 스크롤하지 않는다 — 처음 전체 조회 화면처럼 손으로만 움직이게.
+       입력칸은 화면 위에 붙어 있으니 자판이 올라와도 가리지 않는다. */
+    var rb = $('#rows');
+    if (rb) rb.scrollTop = 0;
+    return;
     var dnav = $('#lookupDate');
     var field = document.querySelector('#viewLookup .vehfield');
     if (!dnav || !field || !dnav.classList.contains('vehdate')) return;
@@ -1073,8 +1070,9 @@
     /* 차량 검색에서도 화면을 따로 바꾸지 않는다 — 내 배차 이름 검색과 같은 방식(그냥 입력칸·목록)으로 두면
        휴대폰 자판이 정상으로 뜬다. 예전의 머리글 접기·입력칸 고정은 쓰지 않는다. */
     document.body.classList.remove('vehsearching');
-    var wasSearch = false;
+    var wasSearch = !!S.lookup._vehWas;
     var isSearch = !!vehQuery();
+    S.lookup._vehWas = isSearch;
     document.body.classList.toggle('vehsearching', isSearch);
     if (wasSearch && !isSearch && !S.lookup.focus && (window.pageYOffset || 0) > 0) {
       try { window.scrollTo(0, 0); } catch (e) {}
