@@ -482,17 +482,16 @@ body.popopen{overflow:hidden}
   --mc-quiet:#6B7078;
   --mc-key:#111214;
   --mc-on-key:#FFFFFF;
-  --mc-a-bg:#DCEEFF;
-  --mc-a-fg:#0A4D94;
-  --mc-p-bg:#E5E0FF;
-  --mc-p-fg:#43289C;
+  --mc-a-bg:#DBEAFE;
+  --mc-a-fg:#1D4ED8;
+  --mc-p-bg:#FEF3C7;
+  --mc-p-fg:#B45309;
   --mc-off-bg:#E8436D;
   --mc-off-fg:#FFFFFF;
-  --mc-seq-bg:#EEF2F7;
-  --mc-seq-fg:#1F2937;
+  --mc-seq-fg:#111214;
   --mc-sun:#D92D20;
   --mc-sat:#1570EF;
-  --mc-cell-bg:#FAFBFD;
+  --mc-row-line:#ECEEF2;
   color:var(--mc-text);
   font-variant-numeric:tabular-nums;
   word-break:keep-all;
@@ -506,17 +505,16 @@ body.popopen{overflow:hidden}
     --mc-quiet:#B6BAC4;
     --mc-key:#F4F5F7;
     --mc-on-key:#111214;
-    --mc-a-bg:rgb(56 189 248 / .24);
-    --mc-a-fg:#BAE6FD;
-    --mc-p-bg:rgb(167 139 250 / .26);
-    --mc-p-fg:#DDD6FE;
+    --mc-a-bg:rgb(59 130 246 / .26);
+    --mc-a-fg:#93C5FD;
+    --mc-p-bg:rgb(245 158 11 / .24);
+    --mc-p-fg:#FCD34D;
     --mc-off-bg:#E11D48;
     --mc-off-fg:#FFFFFF;
-    --mc-seq-bg:rgb(255 255 255 / .09);
-    --mc-seq-fg:#E5E7EB;
+    --mc-seq-fg:#F4F5F7;
     --mc-sun:#F97066;
     --mc-sat:#60A5FA;
-    --mc-cell-bg:rgb(255 255 255 / .035);
+    --mc-row-line:rgb(255 255 255 / .08);
   }
 }
 #adminCal .mc-wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
@@ -557,30 +555,30 @@ body.popopen{overflow:hidden}
 #adminCal .mc-dow.sun{color:var(--mc-sun)}
 #adminCal .mc-dow.sat{color:var(--mc-sat)}
 
-#adminCal .mc-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#adminCal .mc-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:0 3px}
 #adminCal .mc-day-cell{
-  appearance:none;border:0;background:var(--mc-cell-bg);color:var(--mc-text);
-  border-radius:10px;padding:5px 3px 6px;min-height:82px;
-  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;
+  appearance:none;border:0;border-top:1px solid var(--mc-row-line);background:transparent;color:var(--mc-text);
+  border-radius:0;padding:6px 2px 8px;min-height:82px;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;
   cursor:pointer;font-family:inherit;transition:transform 120ms ease-out;position:relative;
 }
 #adminCal .mc-day-cell:active{transform:scale(.97)}
 #adminCal .mc-day-cell.empty{background:transparent;cursor:default}
-#adminCal .mc-day-cell.selected{box-shadow:inset 0 0 0 2px var(--mc-key)}
-#adminCal .mc-day-num-wrap{display:flex;align-items:center;justify-content:flex-start;padding-left:3px;height:20px}
-#adminCal .mc-day-num{font-size:12px;font-weight:600;color:var(--mc-quiet);line-height:20px}
+#adminCal .mc-day-cell.selected{background:var(--mc-fill);border-radius:10px;border-top-color:transparent}
+#adminCal .mc-day-num-wrap{display:flex;align-items:center;justify-content:center;height:20px}
+#adminCal .mc-day-num{font-size:13px;font-weight:700;color:var(--mc-quiet);line-height:20px}
 #adminCal .mc-day-num.sun{color:var(--mc-sun)}
 #adminCal .mc-day-num.sat{color:var(--mc-sat)}
 #adminCal .mc-day-cell.today .mc-day-num{
   background:var(--mc-key);color:var(--mc-on-key);border-radius:999px;
-  width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;
 }
 #adminCal .mc-bar-shift{font-size:12.5px;font-weight:800;padding:4px 0;border-radius:6px;text-align:center;line-height:1.2}
 #adminCal .mc-bar-shift.A{background:var(--mc-a-bg);color:var(--mc-a-fg)}
 #adminCal .mc-bar-shift.P{background:var(--mc-p-bg);color:var(--mc-p-fg)}
 #adminCal .mc-bar-shift.OFF{background:var(--mc-off-bg);color:var(--mc-off-fg)}
-#adminCal .mc-bar-seq{font-size:13px;font-weight:800;background:var(--mc-seq-bg);color:var(--mc-seq-fg);padding:3px 0;border-radius:6px;text-align:center;line-height:1.2}
-#adminCal .mc-bar-seq span{font-size:10.5px;font-weight:600;color:var(--mc-quiet);margin-left:1px}
+#adminCal .mc-bar-seq{font-size:14px;font-weight:800;color:var(--mc-seq-fg);padding:2px 0;text-align:center;line-height:1.2}
+#adminCal .mc-bar-seq span{font-size:11px;font-weight:600;color:var(--mc-quiet);margin-left:1px}
 #adminCal .mc-dot-mod{position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:999px;background:var(--mc-key)}
 
 #adminCal .mc-detail-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
