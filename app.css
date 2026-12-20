@@ -491,7 +491,7 @@ body.popopen{overflow:hidden}
   --mc-seq-fg:#111214;
   --mc-sun:#D92D20;
   --mc-sat:#1570EF;
-  --mc-row-line:#ECEEF2;
+  --mc-row-line:#CFD5DF;
   color:var(--mc-text);
   font-variant-numeric:tabular-nums;
   word-break:keep-all;
@@ -514,7 +514,7 @@ body.popopen{overflow:hidden}
     --mc-seq-fg:#F4F5F7;
     --mc-sun:#F97066;
     --mc-sat:#60A5FA;
-    --mc-row-line:rgb(255 255 255 / .08);
+    --mc-row-line:rgb(255 255 255 / .22);
   }
 }
 #adminCal .mc-wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
@@ -555,10 +555,10 @@ body.popopen{overflow:hidden}
 #adminCal .mc-dow.sun{color:var(--mc-sun)}
 #adminCal .mc-dow.sat{color:var(--mc-sat)}
 
-#adminCal .mc-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:0 3px}
+#adminCal .mc-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 3px}
 #adminCal .mc-day-cell{
-  appearance:none;border:0;border-top:1px solid var(--mc-row-line);background:transparent;color:var(--mc-text);
-  border-radius:0;padding:6px 2px 8px;min-height:82px;
+  appearance:none;border:0;border-top:1.5px solid var(--mc-row-line);background:transparent;color:var(--mc-text);
+  border-radius:0;padding:8px 2px 9px;min-height:86px;
   display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;
   cursor:pointer;font-family:inherit;transition:transform 120ms ease-out;position:relative;
 }
