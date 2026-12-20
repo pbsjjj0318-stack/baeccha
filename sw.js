@@ -1,11 +1,11 @@
 /* 대진여객 배차 — 오프라인에서도 열리도록 최소 캐시만 둡니다. (네트워크 우선) */
-var CACHE = 'dj-baeccha-v172';
-var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=136', 'app.js?v=143', 'manifest.json',
-  'data/monthly-2026-12.json',
+var CACHE = 'dj-baeccha-v173';
+var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=141', 'app.js?v=164', 'manifest.json',
+  'data/monthly-2026-12.json', 'data/monthly-2027-01.json',
   'data/vehicle-class.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'assets/monthly/115-1.jpg', 'assets/monthly/129-1.jpg', 'assets/monthly/187.jpg',
-  'assets/monthly/189.jpg', 'assets/monthly/189-1.jpg'];
+  'assets/monthly/189.jpg', 'assets/monthly/189-1.jpg', 'assets/monthly/189-1-2027-01.jpg'];
 
 self.addEventListener('install', function (e) {
   self.skipWaiting();

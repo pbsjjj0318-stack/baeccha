@@ -492,6 +492,9 @@ body.popopen{overflow:hidden}
 /* ===== 관리 · 월배차 ===== */
 .mchips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:2px 1px 4px}
 .mchips .chip{padding:10px 2px;font-size:14.5px;text-align:center;border-radius:11px}
+.mchips.mfew{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+.mmonths{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:2px 1px 4px}
+.mmonths .chip{padding:10px 2px;font-size:14.5px;text-align:center;border-radius:11px}
 .mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px 8px}
 .mtitle{font-size:16px;font-weight:900;letter-spacing:-.3px;display:flex;align-items:center;gap:6px}
 .mbadge{font-size:10.5px;font-weight:900;color:#0f766e;background:#dcf5ee;border:1px solid #b7e6da;border-radius:999px;padding:2px 8px;letter-spacing:0}
@@ -726,7 +729,7 @@ body.popopen{overflow:hidden}
 #viewAdmin .tripin span{font-size:12.5px}
 #viewAdmin .tripin input{font-size:16.5px}
 #viewAdmin .chip{font-size:15px}
-#viewAdmin .adroutes .chip,#viewAdmin .mchips .chip,#viewAdmin .vchips .chip{font-size:15.5px;padding:11px 1px}
+#viewAdmin .adroutes .chip,#viewAdmin .mchips .chip,#viewAdmin .mmonths .chip,#viewAdmin .vchips .chip{font-size:15.5px;padding:11px 1px}
 #viewAdmin .field{margin:0 0 16px}
 #viewAdmin .adminnote{font-size:14px;line-height:1.65}
 #viewAdmin .exportbtn{font-size:15px;padding:11px 16px}

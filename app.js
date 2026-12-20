@@ -34,8 +34,8 @@
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
     admin: { sub: 'home', date: null, route: null, edit: null, week: 0,
       noticeEdit: null, del: null, msg: '',                      // 관리 탭
-      mroute: null, mZoom: false,                                // 월배차
-      mveh: {}, mstart: '', mfocus: '',                          // 월배차 계산기 (노선별 차량·시작 교대·보는 기사)
+      mmonth: null, mroute: null, mZoom: false,                // 월배차 (달·노선·확대) — 달을 고르기 전에는 이번 달
+      mveh: {}, mstart: '', mfocus: '',                          // 월배차 계산기 (달|노선별 차량·시작 교대·보는 기사)
       editTab: 'dispatch',                                       // 배차 및 식단표 수정 — 안쪽 전환 탭
       rt: null },                                                // 노선별 운행시간표
     open: null,
@@ -1933,45 +1933,73 @@
 
   /* ---- 목차 1) 월배차 ---- */
   var MONTHLY_ROUTES = ['189-1', '115-1', '129-1', '189', '187'];
+  /* 달마다 따로 둔다 — 2026년 12월은 5개 노선, 2027년 1월은 지금 189-1번 표만 들어 있다.
+     사진은 12월 assets/monthly/<노선>.jpg, 다른 달은 assets/monthly/<노선>-<연월>.jpg */
+  var MONTHLY_MONTHS = [
+    { key: '2026-12', name: '2026년 12월', short: '12월', routes: ['189-1', '115-1', '129-1', '189', '187'] },
+    { key: '2027-01', name: '2027년 1월', short: '1월', routes: ['189-1'] }
+  ];
   var MONTHLY_KEY = 'dj_monthly_imgs_v1';       // 노선별로 바꾼 월배차 사진 (dataURL)
 
+  function monthlyMonth(key) {
+    for (var i = 0; i < MONTHLY_MONTHS.length; i++) if (MONTHLY_MONTHS[i].key === key) return MONTHLY_MONTHS[i];
+    return MONTHLY_MONTHS[0];
+  }
+  /* 처음 열 때 보여 줄 달 — 이번 달 표가 있으면 이번 달, 없으면 첫 달(2026년 12월) */
+  function monthlyDefaultMonth() {
+    var ym = String(kstToday()).slice(0, 7);
+    for (var i = 0; i < MONTHLY_MONTHS.length; i++) if (MONTHLY_MONTHS[i].key === ym) return ym;
+    return MONTHLY_MONTHS[0].key;
+  }
   function monthlyImgs() {
     var o = storeJson(MONTHLY_KEY, {});
     return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
   }
-  function monthlyCustom(route) { return !!monthlyImgs()[route]; }
-  function monthlySrc(route) {
+  /* 12월은 예전처럼 노선 이름으로, 다른 달은 '연월:노선'으로 기기에 바꾼 사진을 둔다 */
+  function monthlyImgKey(month, route) { return month === '2026-12' ? route : (month + ':' + route); }
+  function monthlyCustom(month, route) { return !!monthlyImgs()[monthlyImgKey(month, route)]; }
+  function monthlySrc(month, route) {
     var imgs = monthlyImgs();
-    return imgs[route] || ('assets/monthly/' + route + '.jpg');
+    return imgs[monthlyImgKey(month, route)] ||
+      ('assets/monthly/' + route + (month === '2026-12' ? '' : '-' + month) + '.jpg');
   }
 
   function renderAdminMonthly() {
     var box = $('#adminMonthly');
     if (!box) return;
-    var route = MONTHLY_ROUTES.indexOf(S.admin.mroute) >= 0 ? S.admin.mroute : MONTHLY_ROUTES[0];
+    var meta = monthlyMonth(S.admin.mmonth || monthlyDefaultMonth());
+    var month = meta.key;
+    S.admin.mmonth = month;
+    var route = meta.routes.indexOf(S.admin.mroute) >= 0 ? S.admin.mroute : meta.routes[0];
     S.admin.mroute = route;
-    var custom = monthlyCustom(route);
-    var chips = MONTHLY_ROUTES.map(function (rt) {
+    var custom = monthlyCustom(month, route);
+    var monthChips = MONTHLY_MONTHS.map(function (mm) {
+      return '<button type="button" class="chip' + (mm.key === month ? ' on' : '') +
+        '" data-mmonth="' + mm.key + '">' + esc(mm.name) + '</button>';
+    }).join('');
+    var chips = meta.routes.map(function (rt) {
       return '<button type="button" class="chip' + (rt === route ? ' on' : '') +
         '" data-mroute="' + rt + '">' + rt + '</button>';
     }).join('');
+    var mtitle = esc(route) + '번 ' + esc(meta.short) + ' 배차표';
     box.innerHTML = adminMsgHtml() +
       '<div class="adtochead">📅 월배차</div>' +
-      '<div class="field"><div class="label">노선</div><div class="chips mchips">' + chips + '</div></div>' +
-      '<div class="mbar"><b class="mtitle">' + esc(route) + '번 12월 배차표' +
+      '<div class="field"><div class="label">달</div><div class="chips mmonths">' + monthChips + '</div></div>' +
+      '<div class="field"><div class="label">노선</div><div class="chips mchips' + (meta.routes.length < 3 ? ' mfew' : '') + '">' + chips + '</div></div>' +
+      '<div class="mbar"><b class="mtitle">' + mtitle +
         (custom ? '<span class="mbadge">내 사진</span>' : '') + '</b>' +
         '<button type="button" class="mzoom" data-mzoom="1">' +
         (S.admin.mZoom ? '작게 보기' : '🔍 크게 보기') + '</button></div>' +
       '<div class="mwrap' + (S.admin.mZoom ? ' big' : '') + '" id="mWrap">' +
-        '<img id="mImg" src="' + esc(monthlySrc(route)) + '" alt="' + esc(route) + '번 12월 배차표">' +
+        '<img id="mImg" src="' + esc(monthlySrc(month, route)) + '" alt="' + mtitle + '">' +
       '</div>' +
       '<div class="adrowacts macts">' +
         '<button type="button" class="adbtn" data-mupload="1">+ 사진 바꾸기(기기 저장)</button>' +
         (custom ? '<button type="button" class="adbtn danger" data-mreset="1">원본으로 되돌리기</button>' : '') +
       '</div>' +
       '<input id="mFile" type="file" accept="image/*" hidden>' +
-      '<p class="adhelp">순번과 <b>휴</b> 표시만 있는 12월 배차표입니다. 글씨가 작으면 <b>크게 보기</b>를 눌러 옆으로 밀어 보세요. 사진을 바꾸면 이 기기에만 저장되고 언제든 원본으로 되돌릴 수 있습니다.</p>' +
-      mcalcHtml(route);
+      '<p class="adhelp">순번과 <b>휴</b> 표시만 있는 ' + esc(meta.short) + ' 배차표입니다. 글씨가 작으면 <b>크게 보기</b>를 눌러 옆으로 밀어 보세요. 사진을 바꾸면 이 기기에만 저장되고 언제든 원본으로 되돌릴 수 있습니다.</p>' +
+      mcalcHtml(month, route);
     var im = $('#mImg');
     if (im) im.addEventListener('error', function () {
       var wrap = $('#mWrap');
@@ -1980,30 +2008,45 @@
   }
 
   /* ---- 목차 1-2) 월배차 계산: 차량(순번)별 휴무일과 오전(A)/오후(P)·총 근무 일수 ----
-     · 표에서 읽은 '휴' 칸은 data/monthly-2026-12.json 에 있다. (월배차표 계획값)
+     · 표에서 읽은 '휴' 칸은 data/monthly-<연월>.json 에 있다. (월배차표 계획값 — 12월 5개 노선, 2027년 1월 189-1번)
      · 기준은 '실제 일배차표(data/YYYY-MM-DD.json)가 있는 날'만이다 (2026-12-07 병수 님 지시).
-       - 지금은 12/1~11. 12/12 이후는 카페에 아직 안 나와서 계산에도 달력 색에도 넣지 않고 '미정'으로 둔다.
-       - index.json 의 날짜 목록을 따르므로 자료가 늘면 자동으로 범위가 늘어난다.
+       - index.json 의 날짜 목록을 그대로 따르므로 자료가 늘면 자동으로 범위가 늘어난다.
+       - 아직 그 달 일배차표가 하나도 없으면 계산·달력에 넣지 않고 모두 '미정'으로 둔다.
      · 발표된 날의 근무/휴무는 실제 일배차표를 그대로 쓴다 (다른 차량 대무 포함).
      · 규칙: 휴무일 다음 날마다 오전(A) ↔ 오후(P)가 바뀐다.
-       - 12월 첫 근무일의 시작 교대는 '전 달(11월) 마지막 상태'로 정한다 (2026-12-07 병수 님 확정).
-         ① 11/30이 근무일이면 그날의 오전/오후를 그대로 이어받는다.
-         ② 11/30이 휴무면 그 전 마지막 근무일에서 휴무로 한 번 뒤집는다(오전이었으면 12월은 오후).
-         ③ 12월 안에서는 휴무 다음 날마다 오전↔오후가 뒤집힌다.
-       - 11월 자료로도 판단이 안 되는 차량만 발표된 날 실제 배차표와 맞춰 보고 '확인 필요'로 표시한다.
+       - 그 달 첫 근무일의 시작 교대는 '전 달 마지막 상태'로 정한다 (2026-12-07 병수 님 확정).
+         ① 전 달 말일이 근무일이면 그날의 오전/오후를 그대로 이어받는다.
+         ② 전 달 말일이 휴무면 그 전 마지막 근무일에서 휴무로 한 번 뒤집는다(오전이었으면 이 달은 오후).
+         ③ 이 달 안에서는 휴무 다음 날마다 오전↔오후가 뒤집힌다.
+       - 전 달 자료로도 판단이 안 되는 차량만 발표된 날 실제 배차표와 맞춰 보고 '확인 필요'로 표시한다.
      · 사용자가 [오전 시작]/[오후 시작]을 눌러 직접 바꿔 볼 수 있다 (발표된 날 안에서만). ---- */
-  var MCAL_URL = 'data/monthly-2026-12.json';
-  var MCAL_MONTH = '2026-12';
-  var MDRV_NOV = ['2026-11-30', '2026-11-29', '2026-11-28', '2026-11-27', '2026-11-26',
-    '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-22'];
+  function mcalUrl(month) { return 'data/monthly-' + month + '.json'; }
+
+  /* 전 달 마지막 9일 — 그 달 첫 근무일의 시작 교대를 전 달 말일에서 이어받을 때 본다
+     (2026-12 이면 2026-11-30 ~ 2026-11-22) */
+  function mdrvPrevDates(month) {
+    var y = parseInt(String(month).slice(0, 4), 10), m = parseInt(String(month).slice(5, 7), 10);
+    var d = new Date(Date.UTC(y, m - 1, 0)), out = [], i, mm, dd;
+    for (i = 0; i < 9; i++) {
+      mm = d.getUTCMonth() + 1; dd = d.getUTCDate();
+      out.push(d.getUTCFullYear() + '-' + (mm < 10 ? '0' : '') + mm + '-' + (dd < 10 ? '0' : '') + dd);
+      d.setUTCDate(dd - 1);
+    }
+    return out;
+  }
+  function mdrvPrevLabel(month) {
+    var p = mdrvPrevDates(month)[0] || '';
+    return parseInt(p.slice(5, 7), 10) + '월 ' + parseInt(p.slice(8, 10), 10) + '일';
+  }
+  function mdrvMonthNum(month) { return parseInt(String(month).slice(5, 7), 10); }
+  function mdrvYearNum(month) { return parseInt(String(month).slice(0, 4), 10); }
 
   /* 이 달에 실제 일배차표(data/YYYY-MM-DD.json)가 있는 날짜만 계산에 쓴다.
-     index.json 의 날짜 목록을 그대로 따르므로 자료가 늘거나 줄면 범위도 자동으로 따라간다.
-     (2026-12-07 기준 12/1~11. 12/12 이후는 카페에 아직 안 나와서 계산에서 뺀다 — 병수 님 지시) */
-  function mdrvMonthDates() {
+     index.json 의 날짜 목록을 그대로 따르므로 자료가 늘거나 줄면 범위도 자동으로 따라간다. */
+  function mdrvMonthDates(month) {
     var out = [];
     (S.index || []).forEach(function (x) {
-      if (String(x.date).slice(0, 7) === MCAL_MONTH) out.push(String(x.date));
+      if (String(x.date).slice(0, 7) === month) out.push(String(x.date));
     });
     out.sort();
     return out;
@@ -2015,23 +2058,28 @@
     return m;
   }
 
-  var mcal = { status: 'idle', data: null, error: '' };
+  var mcalByMonth = {};      // 연월 -> { status, data, error }
   var mdrvCache = {};
-  var mdrvInfo = { route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am', drv: {} };
+  var mdrvInfo = { month: '', route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am', drv: {} };
 
-  function mcalLoad() {
-    if (mcal.status === 'loading' || mcal.status === 'ready') return;
-    mcal.status = 'loading'; mcal.error = '';
-    fetch(MCAL_URL + '?t=' + nowMs(), { cache: 'no-store' })
+  function mcalEntry(month) {
+    if (!mcalByMonth[month]) mcalByMonth[month] = { status: 'idle', data: null, error: '' };
+    return mcalByMonth[month];
+  }
+  function mcalLoad(month) {
+    var me = mcalEntry(month);
+    if (me.status === 'loading' || me.status === 'ready') return;
+    me.status = 'loading'; me.error = '';
+    fetch(mcalUrl(month) + '?t=' + nowMs(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
-      .then(function (j) { mcal.data = j; mcal.status = 'ready'; mcalRerender(); })
-      .catch(function () { mcal.status = 'error'; mcal.error = '계산 자료를 불러오지 못했습니다.'; mcalRerender(); });
+      .then(function (j) { me.data = j; me.status = 'ready'; mcalRerender(); })
+      .catch(function () { me.status = 'error'; me.error = '계산 자료를 불러오지 못했습니다.'; mcalRerender(); });
   }
   function mcalRerender() {
     if (S.tab === 'admin' && S.admin.sub === 'monthly' && adminAuthed()) renderAdminMonthly();
   }
-  function mcalRouteData(route) {
-    var rs = (mcal.data && mcal.data.routes) || [], i;
+  function mcalRouteData(month, route) {
+    var rs = (mcalEntry(month).data && mcalEntry(month).data.routes) || [], i;
     for (i = 0; i < rs.length; i++) if (rs[i].route === route) return rs[i];
     return null;
   }
@@ -2138,9 +2186,9 @@
   }
   /* 12월 1~11일 배차표로 이 차량의 두 기사를 찾고, 두 기사 각각의 실제 근무(대무 포함)를 모은다.
      (시작 교대는 아래에서 11월 말일 기준으로 다시 정한다. 이 대조는 확인이 안 될 때의 대비책) */
-  function mdrvLoad(route, no, off) {
-    mdrvInfo = { route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am', drv: {}, dates: [] };
-    var dates = mdrvMonthDates();
+  function mdrvLoad(month, route, no, off) {
+    mdrvInfo = { month: month, route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am', drv: {}, dates: [] };
+    var dates = mdrvMonthDates(month);
     Promise.all(dates.map(function (ds) { return mdrvDay(ds); })).then(function (list) {
       var days = [], pairs = {}, best = '', bestN = 0, byDay = {}, okDays = {};
       list.forEach(function (doc, i) {
@@ -2171,7 +2219,7 @@
         drv[name].twin = twin;
       });
       var info = {
-        route: route, no: String(no), status: 'ready', days: days,
+        month: month, route: route, no: String(no), status: 'ready', days: days,
         byDay: byDay, okDays: okDays, dates: dates,
         crew: crew, focus: focus, drv: drv, start: 'am', decStart: 'am',
         basis: 'dec', novDate: '', novRole: '', match: 0, seen: 0
@@ -2179,13 +2227,14 @@
       mdrvInfo = info;
       mcalRerender();
 
-      /* 11월 말일 기준으로 시작 교대를 다시 정한다 (기사 두 명 각각)
-         · 11/30 근무 → 그날 교대를 그대로 이어받아 12/1 상태가 된다
-         · 11/30 휴무 → 그 전 마지막 근무일에서 휴무 횟수만큼 뒤집는다
-         · 11/30에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다 (다른 차 대무도 근무로 센다)
-         · 12/1이 휴무면 첫 근무일에서 한 번 더 뒤집힌다 (12월 규칙) */
+      /* 전 달 말일 기준으로 시작 교대를 다시 정한다 (기사 두 명 각각)
+         · 전 달 말일 근무 → 그날 교대를 그대로 이어받아 이 달 첫 상태가 된다
+         · 전 달 말일 휴무 → 그 전 마지막 근무일에서 휴무 횟수만큼 뒤집는다
+         · 전 달 말일에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다 (다른 차 대무도 근무로 센다)
+         · 이 달 첫날이 휴무면 첫 근무일에서 한 번 더 뒤집힌다 (이 달 규칙) */
       if (!crew || !crew.length) return;
-      Promise.all(MDRV_NOV.map(function (ds) { return mdrvDay(ds); })).then(function (nov) {
+      var prev = mdrvPrevDates(month);
+      Promise.all(prev.map(function (ds) { return mdrvDay(ds); })).then(function (nov) {
         if (mdrvInfo !== info) return;
         crew.forEach(function (name) {
           var d = drv[name];
@@ -2195,7 +2244,7 @@
             hit = mdrvFindDriver(nov[i], name, route, no, d.twin);
             if (!hit) { if (!prevOff) flips += 1; prevOff = true; continue; }
             prevOff = false;
-            role = hit.role; lastDs = MDRV_NOV[i]; at30 = (i === 0);
+            role = hit.role; lastDs = prev[i]; at30 = (i === 0);
             break;
           }
           if (!role) return;
@@ -2225,7 +2274,7 @@
         mcalRerender();
       }).catch(function () {});
     }).catch(function () {
-      mdrvInfo = { route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', drv: {}, basis: 'dec' };
+      mdrvInfo = { month: month, route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', drv: {}, basis: 'dec' };
       mcalRerender();
     });
   }
@@ -2288,8 +2337,8 @@
     });
     return n;
   }
-  function mcalcCalHtml(seq, annCount) {
-    var y = parseInt(MCAL_MONTH.slice(0, 4), 10), m = parseInt(MCAL_MONTH.slice(5, 7), 10);
+  function mcalcCalHtml(seq, annCount, month) {
+    var y = parseInt(month.slice(0, 4), 10), m = parseInt(month.slice(5, 7), 10);
     var firstW = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
     var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
     var wd = ['일', '월', '화', '수', '목', '금', '토'], cells = '', i, d, s;
@@ -2327,9 +2376,9 @@
      · 실제 배차표가 있는 날(현재 12/1~11)은 그 표 그대로(다른 차 대무 포함)
      · 배차가 아직 발표되지 않은 날은 '미정'으로 두고 일수에 넣지 않는다
      · manualStart 가 있으면 발표된 날 안에서만 규칙으로 다시 계산한다 (직접 바꿔 보기) */
-  function mcalcDriver(info, off, who, manualStart) {
+  function mcalcDriver(info, off, who, manualStart, month) {
     var act = mcalcActualMap(info, who);
-    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates();
+    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates(month);
     var ann = mdrvAnnMap(dates);
     var haveActual = !manualStart && dates.length > 0 && act.ok >= dates.length;
     var d = (info && info.drv) ? info.drv[who] : null;
@@ -2347,20 +2396,20 @@
     return { who: who, act: act, haveActual: haveActual, fw: fw, start: start,
       seq: seq, cnt: cnt, work: cnt.am + cnt.pm, drv: d };
   }
-  function mcalcBody(route, v) {
+  function mcalcBody(month, route, v) {
     var off = v.off || [];
-    var info = (mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
+    var info = (mdrvInfo.month === month && mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
     var manual = (S.admin.mstart === 'am' || S.admin.mstart === 'pm');
     var ready = !!(info && info.status === 'ready' && info.crew && info.crew.length === 2 && info.drv);
     var crew = ready ? info.crew : null;
     var focus = ready ? ((S.admin.mfocus && crew.indexOf(S.admin.mfocus) >= 0) ? S.admin.mfocus : info.focus) : '';
-    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates();
+    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates(month);
     var ann = mdrvAnnMap(dates);
     var lastDs = dates.length ? dates[dates.length - 1] : '';
     var rangeTxt = dates.length ? (dLabel(dates[0]) + '~' + dLabel(lastDs)) : '';
     var cur, i, fw0, st0, seq0, c0;
     if (ready) {
-      cur = mcalcDriver(info, off, focus, manual ? S.admin.mstart : '');
+      cur = mcalcDriver(info, off, focus, manual ? S.admin.mstart : '', month);
     } else {
       fw0 = mcalFirstWork(off);
       st0 = manual ? S.admin.mstart : ((info && info.status === 'ready' && info.start) || 'am');
@@ -2370,16 +2419,22 @@
         start: st0, seq: seq0, cnt: c0, work: c0.am + c0.pm, drv: null };
     }
     var cnt = cur.cnt, work = cur.work, seq = cur.seq, fw = cur.fw, start = cur.start;
-    var fwLab = (fw === 1 ? '12/1' : '12/' + fw);
-    var offTxt = off.map(function (d) { return dLabel(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(MCAL_MONTH + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
+    var fwLab = mdShort(month + '-' + (fw < 10 ? '0' : '') + fw);
+    var mFirst = mdShort(month + '-01');
+    var mNum = mdrvMonthNum(month), yNum = mdrvYearNum(month);
+    var prevLab = mdrvPrevLabel(month);
+    var prevNum = mNum - 1; if (prevNum < 1) prevNum = 12;
+    var prevMonthTxt = prevNum + '월';
+    var noData = dates.length === 0;
+    var offTxt = off.map(function (d) { return dLabel(month + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(month + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
     var roleTxt = function (r) { return r === 'am' ? '오전(A)' : '오후(P)'; };
     var drvD = cur.drv;
     var needCheck = !manual && ready && !cur.haveActual && !!drvD &&
       (drvD.basis === 'dec' || drvD.basis === 'decx');
-    var seg = '<div class="mstartseg">' +
+    var seg = noData ? '' : ('<div class="mstartseg">' +
       '<button type="button" class="' + (start === 'am' ? 'on' : '') + '" data-mstart="am">' + fwLab + ' 오전(A) 시작</button>' +
       '<button type="button" class="' + (start === 'pm' ? 'on' : '') + '" data-mstart="pm">' + fwLab + ' 오후(P) 시작</button>' +
-      '</div>';
+      '</div>');
     var notes = [];
     if (dates.length) {
       notes.push('<b>' + rangeTxt + ' 실제 배차표 ' + dates.length + '일치 기준</b>입니다. 배차가 아직 발표되지 않은 ' +
@@ -2407,34 +2462,40 @@
     } else if (manual) {
       notes.push('직접 고른 시작 교대로 발표된 날만 규칙으로 다시 계산한 화면입니다. 실제 배차표와 다를 수 있습니다.');
     } else if (info && info.status === 'ready') {
-      if (drvD && drvD.basis === 'nov30') {
-        notes.push('11월 30일 배차표에서 ' + esc(focus) + ' 님이 ' + roleTxt(drvD.novRole) +
-          ' 근무였습니다. 그 교대를 그대로 이어 ' + fwLab + '은 ' + roleTxt(start) + '입니다.');
-      } else if (drvD && drvD.basis === 'novoff') {
-        notes.push('11월 30일은 이 차에 타지 않아, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
-          '에서 한 번 뒤집힌 ' + roleTxt(start) + '으로 시작합니다.');
-      } else if (drvD && drvD.basis === 'novlast') {
-        notes.push('11월 30일은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
-          ' 교대를 이어받았습니다.');
+      if (noData) {
+        notes.push(yNum + '년 ' + mNum + '월 일배차표가 아직 카페에 올라오지 않아 발표된 날이 없습니다. 일배차표가 올라오면 그날부터 오전(A)·오후(P)·총 근무 일수를 그 표대로 반영합니다.');
       } else {
-        notes.push('11월 자료에서 기사 교대를 확인하지 못해 12월 발표된 날 기록과 맞췄습니다. 확인이 필요합니다.');
+        if (drvD && drvD.basis === 'nov30') {
+          notes.push(prevLab + ' 배차표에서 ' + esc(focus) + ' 님이 ' + roleTxt(drvD.novRole) +
+            ' 근무였습니다. 그 교대를 그대로 이어 ' + fwLab + '은 ' + roleTxt(start) + '입니다.');
+        } else if (drvD && drvD.basis === 'novoff') {
+          notes.push(prevLab + '은 이 차에 타지 않아, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
+            '에서 한 번 뒤집힌 ' + roleTxt(start) + '으로 시작합니다.');
+        } else if (drvD && drvD.basis === 'novlast') {
+          notes.push(prevLab + '은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
+            ' 교대를 이어받았습니다.');
+        } else {
+          notes.push(prevMonthTxt + ' 자료에서 기사 교대를 확인하지 못해 ' + mNum + '월 발표된 날 기록과 맞췄습니다. 확인이 필요합니다.');
+        }
+        notes.push('발표된 날의 실제 배차표를 읽지 못해 위 기준으로 계산했습니다.');
       }
-      notes.push('발표된 날의 실제 배차표를 읽지 못해 위 기준으로 계산했습니다.');
     }
     var crewHtml = '';
     if (ready) {
       var rows = crew.map(function (name) {
         var c = (name === focus) ? cur
-          : mcalcDriver(info, off, name, manual ? (S.admin.mstart === 'am' ? 'pm' : 'am') : '');
+          : mcalcDriver(info, off, name, manual ? (S.admin.mstart === 'am' ? 'pm' : 'am') : '', month);
         return '<button type="button" class="mdrvrow' + (name === focus ? ' on' : '') + '" data-mfocus="' + esc(name) + '">' +
           '<span class="mname">' + esc(name) + ' 님</span>' + (S.person === name ? '<span class="me">나</span>' : '') +
           '<span class="mtot">오전 ' + c.cnt.am + '일 · 오후 ' + c.cnt.pm + '일 · <b>총 근무 ' + c.work + '일</b> · 휴무 ' + c.cnt.off + '일</span></button>';
       }).join('');
       crewHtml = '<div class="mdrv">' + rows + '</div>' +
         '<p class="mcalnote mdrvhint">이름을 누르면 그 기사 기준으로 달력과 일수가 바뀝니다.</p>';
-      if (needCheck) crewHtml += '<p class="mcalnote">기사 교대를 11월 자료로 확정하지 못했습니다. <span class="mchk">확인 필요</span></p>';
+      if (needCheck) crewHtml += '<p class="mcalnote">기사 교대를 ' + prevMonthTxt + ' 자료로 확정하지 못했습니다. <span class="mchk">확인 필요</span></p>';
     } else if (info && info.status === 'loading') {
       crewHtml = '<p class="mcalnote">이 차량 기사 이름을 배차표에서 확인하는 중…</p>';
+    } else if (noData) {
+      crewHtml = '<p class="mcalnote">일배차표가 아직 없어 기사 이름은 표가 올라온 뒤에 보입니다.</p>';
     } else {
       crewHtml = '<p class="mcalnote">이 차량의 기사 이름을 배차표에서 찾지 못했습니다. 일수 계산은 그대로 볼 수 있습니다.</p>';
     }
@@ -2443,36 +2504,39 @@
         '<span class="moffplan">월배차표 계획값 · 실제와 다를 수 있음</span></p>' +
       crewHtml +
       seg +
-      '<div class="msum">' +
+      (noData ? '' : ('<div class="msum">' +
         '<div class="msumbox tot"><b>' + work + '</b><span>총 근무</span></div>' +
         '<div class="msumbox am"><b>' + cnt.am + '</b><span>오전 A</span></div>' +
         '<div class="msumbox pm"><b>' + cnt.pm + '</b><span>오후 P</span></div>' +
         '<div class="msumbox off"><b>' + cnt.off + '</b><span>휴무</span></div>' +
-      '</div>' +
+      '</div>')) +
       (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
-      '<p class="mcalnote mcalwork">발표된 ' + dates.length + '일 기준 총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일 · 휴무 ' + cnt.off + '일</p>' +
-      mcalcCalHtml(seq, dates.length) +
+      (noData ? '' : ('<p class="mcalnote mcalwork">발표된 ' + dates.length + '일 기준 총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일 · 휴무 ' + cnt.off + '일</p>')) +
+      mcalcCalHtml(seq, dates.length, month) +
       '<p class="mcalnote">월배차표 계산 규칙은 휴무일 다음 날마다 오전과 오후가 바뀌는 것입니다. 회색 <b>미정</b> 칸은 배차가 아직 발표되지 않아 계산하지 않은 날입니다(범례 참고).' +
-        ((fw !== 1 && !cur.haveActual) ? ' 12/1은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
+        ((!noData && fw !== 1 && !cur.haveActual) ? ' ' + mFirst + '은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
       '</div>';
   }
-  function mcalcHtml(route) {
-    if (mcal.status === 'idle') { mcalLoad(); return '<div class="loading">계산 자료를 불러오는 중…</div>'; }
-    if (mcal.status === 'loading') return '<div class="loading">계산 자료를 불러오는 중…</div>';
-    if (mcal.status === 'error') return '<div class="emptybox">' + esc(mcal.error) + '<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
-    var rd = mcalRouteData(route);
+  function mcalcHtml(month, route) {
+    var me = mcalEntry(month);
+    if (me.status === 'idle') { mcalLoad(month); return '<div class="loading">계산 자료를 불러오는 중…</div>'; }
+    if (me.status === 'loading') return '<div class="loading">계산 자료를 불러오는 중…</div>';
+    if (me.status === 'error') return '<div class="emptybox">' + esc(me.error) + '<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
+    var rd = mcalRouteData(month, route);
     if (!rd) return '';
     var list = rd.vehicles || [];
-    var sel = (S.admin.mveh && S.admin.mveh[route]) || '';
+    var mkey = month + '|' + route;
+    var sel = (S.admin.mveh && S.admin.mveh[mkey]) || '';
     var cur = null;
     list.forEach(function (v) { if (v.no === sel) cur = v; });
     var chips = list.map(function (v) {
       return '<button type="button" class="chip' + (v.no === sel ? ' on' : '') + '" data-mveh="' + esc(v.no) + '">' + esc(v.no) + '</button>';
     }).join('');
+    var mm = monthlyMonth(month);
     var html = '<div class="adtochead mcalc-head">🧮 휴무·오전/오후·총 근무일 계산</div>' +
       '<div class="field"><div class="label">차량번호(순번)</div><div class="chips vchips">' + chips + '</div></div>';
-    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 12월 휴무일과 오전(A)·오후(P)·총 근무 일수를 계산합니다.</p>';
-    return html + mcalcBody(route, cur);
+    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 ' + esc(mm.short) + ' 휴무일과 오전(A)·오후(P)·총 근무 일수를 계산합니다.</p>';
+    return html + mcalcBody(month, route, cur);
   }
 
   /* ---- 목차 3) 노선별 운행시간표 — 보기 전용.
@@ -3146,7 +3210,9 @@
       renderAdmin();
       return;
     }
-    var route = S.admin.mroute || MONTHLY_ROUTES[0];
+    var month = S.admin.mmonth || monthlyDefaultMonth();
+    var route = S.admin.mroute || monthlyMonth(month).routes[0];
+    var mkey = monthlyImgKey(month, route);
     var fr = new FileReader();
     fr.onload = function () {
       var img = new Image();
@@ -3162,7 +3228,7 @@
           data = (cut || cv).toDataURL('image/jpeg', 0.82);
         } catch (e) {}
         var all = monthlyImgs();
-        all[route] = data;
+        all[mkey] = data;
         try {
           window.localStorage.setItem(MONTHLY_KEY, JSON.stringify(all));
         } catch (e) {
@@ -3170,7 +3236,7 @@
           renderAdmin();
           return;
         }
-        S.admin.msg = route + '번 월배차 사진을 바꿨습니다. (이 기기에만 저장) 원본으로 되돌리려면 아래 버튼을 누르세요.';
+        S.admin.msg = route + '번 ' + monthlyMonth(month).short + ' 배차표 사진을 바꿨습니다. (이 기기에만 저장) 원본으로 되돌리려면 아래 버튼을 누르세요.';
         renderAdmin();
       };
       img.onerror = function () {
@@ -3187,12 +3253,14 @@
   }
 
   function monthlyReset() {
-    var route = S.admin.mroute || MONTHLY_ROUTES[0];
+    var month = S.admin.mmonth || monthlyDefaultMonth();
+    var route = S.admin.mroute || monthlyMonth(month).routes[0];
+    var mkey = monthlyImgKey(month, route);
     var all = monthlyImgs();
-    if (!all[route]) return;
-    delete all[route];
+    if (!all[mkey]) return;
+    delete all[mkey];
     storeJsonSet(MONTHLY_KEY, all);
-    S.admin.msg = route + '번 월배차를 원본 사진으로 되돌렸습니다.';
+    S.admin.msg = route + '번 ' + monthlyMonth(month).short + ' 배차표를 원본 사진으로 되돌렸습니다.';
     renderAdmin();
   }
 
@@ -3942,15 +4010,16 @@
       var vb = t.closest('[data-mveh]');
       if (vb) {
         var no = vb.getAttribute('data-mveh');
+        var month0 = S.admin.mmonth || monthlyDefaultMonth();
         var route0 = S.admin.mroute;
         if (!S.admin.mveh) S.admin.mveh = {};
-        S.admin.mveh[route0] = no;
+        S.admin.mveh[month0 + '|' + route0] = no;
         S.admin.mstart = '';
         S.admin.mfocus = '';
         S.admin.msg = '';
-        var rd0 = mcalRouteData(route0), off0 = [];
+        var rd0 = mcalRouteData(month0, route0), off0 = [];
         ((rd0 && rd0.vehicles) || []).forEach(function (v) { if (v.no === no) off0 = v.off || []; });
-        mdrvLoad(route0, no, off0);
+        mdrvLoad(month0, route0, no, off0);
         renderAdmin();
         return;
       }
@@ -3963,6 +4032,16 @@
       var sb = t.closest('[data-mstart]');
       if (sb) {
         S.admin.mstart = sb.getAttribute('data-mstart');
+        renderAdmin();
+        return;
+      }
+      var mb = t.closest('[data-mmonth]');
+      if (mb) {
+        S.admin.mmonth = mb.getAttribute('data-mmonth');
+        S.admin.mroute = null;
+        S.admin.mstart = '';
+        S.admin.mfocus = '';
+        S.admin.msg = '';
         renderAdmin();
         return;
       }
