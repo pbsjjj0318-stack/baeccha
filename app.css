@@ -488,6 +488,8 @@ body.popopen{overflow:hidden}
   --mc-p-fg:#B45309;
   --mc-off-bg:#E8436D;
   --mc-off-fg:#FFFFFF;
+  --mc-cus-bg:#DCFCE7;
+  --mc-cus-fg:#15803D;
   --mc-seq-fg:#111214;
   --mc-sun:#D92D20;
   --mc-sat:#1570EF;
@@ -511,6 +513,8 @@ body.popopen{overflow:hidden}
     --mc-p-fg:#FCD34D;
     --mc-off-bg:#E11D48;
     --mc-off-fg:#FFFFFF;
+    --mc-cus-bg:rgb(34 197 94 / .24);
+    --mc-cus-fg:#86EFAC;
     --mc-seq-fg:#F4F5F7;
     --mc-sun:#F97066;
     --mc-sat:#60A5FA;
@@ -573,10 +577,12 @@ body.popopen{overflow:hidden}
   background:var(--mc-key);color:var(--mc-on-key);border-radius:999px;
   width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;
 }
-#adminCal .mc-bar-shift{font-size:12.5px;font-weight:800;padding:4px 0;border-radius:6px;text-align:center;line-height:1.2}
+#adminCal .mc-bar-shift{font-size:12.5px;font-weight:800;padding:4px 1px;border-radius:6px;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#adminCal .mc-bar-shift.long{font-size:11px}
 #adminCal .mc-bar-shift.A{background:var(--mc-a-bg);color:var(--mc-a-fg)}
 #adminCal .mc-bar-shift.P{background:var(--mc-p-bg);color:var(--mc-p-fg)}
 #adminCal .mc-bar-shift.OFF{background:var(--mc-off-bg);color:var(--mc-off-fg)}
+#adminCal .mc-bar-shift.CUS{background:var(--mc-cus-bg);color:var(--mc-cus-fg)}
 #adminCal .mc-bar-seq{font-size:14px;font-weight:800;color:var(--mc-seq-fg);padding:2px 0;text-align:center;line-height:1.2}
 #adminCal .mc-bar-seq span{font-size:11px;font-weight:600;color:var(--mc-quiet);margin-left:1px}
 #adminCal .mc-dot-mod{position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:999px;background:var(--mc-key)}
@@ -592,6 +598,13 @@ body.popopen{overflow:hidden}
 }
 #adminCal .mc-btn-pill.active{background:var(--mc-key);color:var(--mc-on-key)}
 #adminCal .mc-btn-pill:active{transform:scale(.97)}
+#adminCal .mc-quick-cus{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#adminCal .mc-quick-chip{appearance:none;border:0;background:var(--mc-fill);color:var(--mc-text);font-family:inherit;font-size:12.5px;font-weight:700;min-height:36px;padding:0 11px;border-radius:999px;cursor:pointer;transition:transform 120ms ease-out}
+#adminCal .mc-quick-chip.active{background:var(--mc-key);color:var(--mc-on-key)}
+#adminCal .mc-quick-chip:active{transform:scale(.97)}
+#adminCal .mc-custom-ov{display:flex;gap:6px;margin-top:8px}
+#adminCal .mc-custom-ov input{appearance:none;border:0;background:var(--mc-fill);color:var(--mc-text);font-family:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 12px;border-radius:12px;flex:1;min-width:0;outline:none}
+#adminCal .mc-custom-ov button{appearance:none;border:0;background:var(--mc-key);color:var(--mc-on-key);font-family:inherit;font-size:13px;font-weight:700;min-height:44px;padding:0 14px;border-radius:12px;cursor:pointer;white-space:nowrap}
 #adminCal .mc-off-others{margin-top:10px;font-size:13px;color:var(--mc-quiet);line-height:1.5}
 
 /* 월배차 입력 모드 */

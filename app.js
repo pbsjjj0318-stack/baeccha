@@ -1921,7 +1921,9 @@
      · 189-1번 14대 차량. 64번이 맨 위 기본값(★).
      · 2027년 1월·2026년 12월은 내장 데이터(MC_BUILTIN). 다른 달은 지난달 마지막 날에서 이어 계산한다.
      · 달력 칸: 날짜(왼쪽 위 작고 옅게) · A/P/휴무 막대 · 순번 막대(14번)
-     · 날짜를 누르면 아래 상세 카드에서 오전 A / 오후 P / 휴무 / 자동복원(수동 변경)
+     · 날짜를 누르면 아래 상세 카드에서 오전 A / 오후 P / 휴무 / 자동복원(수동 변경),
+       빠른 칩(대휴·대무A·대무P·연차·교육)과 직접 입력(다른 근무형태)을 고를 수 있다
+     · 직접 입력한 근무형태는 초록 배지(CUS)로 표시하고, 입력 텍스트는 textContent로만 그린다(XSS 방지)
      · '월배차 입력' 모드: 1일 순번·1일 교대, 1~31 휴무 날짜 탭, 쉼표로 숫자 입력, 달력 보기
      · 이 기기에만 저장: localStorage mc_veh · mc_data_<연월>_<차량> · mc_ov_<연월>_<차량>, sessionStorage mc_ym */
   var MC_VEHICLES = ['64', '81', '18', '85', '63', '77', '770', '9', '8', '89', '40', '75', '95', '28'];
@@ -2068,13 +2070,20 @@
     vSel.value = mc.veh;
 
     var rows = mcComputeMonth(mc.ym, mc.veh);
-    var cntA = 0, cntP = 0, cntOff = 0;
+    /* 요약 집계: OFF·휴무·대휴·연차는 휴무 일수, 그 외(직접 입력한 근무형태 포함)는 근무 일수.
+       끝 글자가 A면 오전, P면 오후에도 함께 센다 (예: 대무A → 근무·오전). */
+    var cntA = 0, cntP = 0, cntOff = 0, cntWork = 0;
     rows.forEach(function (r) {
-      if (r.status === 'A') cntA++;
-      else if (r.status === 'P') cntP++;
-      else cntOff++;
+      var st = String(r.status == null ? '' : r.status);
+      if (st === 'OFF' || st === '휴무' || st === '대휴' || st === '연차') {
+        cntOff++;
+      } else {
+        cntWork++;
+        if (st === 'A' || st.slice(-1) === 'A') cntA++;
+        else if (st === 'P' || st.slice(-1) === 'P') cntP++;
+      }
     });
-    $('#mcStWork').textContent = (cntA + cntP) + '일';
+    $('#mcStWork').textContent = cntWork + '일';
     $('#mcStA').textContent = cntA + '일';
     $('#mcStP').textContent = cntP + '일';
     $('#mcStOff').textContent = cntOff + '일';
@@ -2099,11 +2108,33 @@
         + (r.day === mc.day ? ' selected' : '')
         + (isThisMonth && r.day === todayDate ? ' today' : '');
       var dowCls = r.dow === 0 ? 'sun' : (r.dow === 6 ? 'sat' : '');
-      var label = r.status === 'OFF' ? '휴무' : r.status;
-      btn.innerHTML = (r.modified ? '<span class="mc-dot-mod"></span>' : '') +
-        '<div class="mc-day-num-wrap"><span class="mc-day-num ' + dowCls + '">' + r.day + '</span></div>' +
-        '<div class="mc-bar-shift ' + r.status + '">' + label + '</div>' +
-        '<div class="mc-bar-seq">' + r.seq + '<span>번</span></div>';
+      var st = String(r.status == null ? '' : r.status);
+      var label = st === 'OFF' ? '휴무' : st;
+      var cls = (st === 'A' || st === 'P' || st === 'OFF') ? st : 'CUS';
+      /* 직접 입력한 근무형태가 섞이므로 innerHTML 대신 textContent 로만 그린다 (XSS 방지) */
+      if (r.modified) {
+        var dot = document.createElement('span');
+        dot.className = 'mc-dot-mod';
+        btn.appendChild(dot);
+      }
+      var numWrap = document.createElement('div');
+      numWrap.className = 'mc-day-num-wrap';
+      var num = document.createElement('span');
+      num.className = 'mc-day-num' + (dowCls ? ' ' + dowCls : '');
+      num.textContent = String(r.day);
+      numWrap.appendChild(num);
+      btn.appendChild(numWrap);
+      var bar = document.createElement('div');
+      bar.className = 'mc-bar-shift ' + cls + (label.length >= 3 ? ' long' : '');
+      bar.textContent = label;
+      btn.appendChild(bar);
+      var seqEl = document.createElement('div');
+      seqEl.className = 'mc-bar-seq';
+      seqEl.appendChild(document.createTextNode(String(r.seq)));
+      var seqUnit = document.createElement('span');
+      seqUnit.textContent = '번';
+      seqEl.appendChild(seqUnit);
+      btn.appendChild(seqEl);
       btn.onclick = function () { mc.day = r.day; mcRender(); };
       grid.appendChild(btn);
     });
@@ -2111,12 +2142,13 @@
     var sel = rows[mc.day - 1] || rows[0];
     if (!sel) return;
     var dows = ['일', '월', '화', '수', '목', '금', '토'];
-    var stName = sel.status === 'OFF' ? '휴무' : (sel.status === 'A' ? '오전 (A)' : '오후 (P)');
+    var selSt = String(sel.status == null ? '' : sel.status);
+    var stName = selSt === 'OFF' ? '휴무' : (selSt === 'A' ? '오전 (A)' : (selSt === 'P' ? '오후 (P)' : selSt));
     $('#mcDetDate').textContent = m + '월 ' + sel.day + '일 (' + dows[sel.dow] + ')';
     $('#mcDetMeta').textContent = mc.veh + '번 · ' + stName + ' · 순번 ' + sel.seq + '번';
 
     var ov = mcOverrides(mc.ym, mc.veh);
-    Array.prototype.forEach.call(document.querySelectorAll('#mcOvRow .mc-btn-pill'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#mcOvRow .mc-btn-pill, #mcQuickCus .mc-quick-chip'), function (b) {
       var code = b.getAttribute('data-ov');
       var isAct = code === '' ? !ov[sel.day] : ov[sel.day] === code;
       if (isAct) b.classList.add('active'); else b.classList.remove('active');
@@ -2128,6 +2160,23 @@
         mcRender();
       };
     });
+    /* 빠른 칩에 없는 근무형태는 직접 입력칸에 그대로 보여 준다 */
+    var MC_PRESET_OV = ['', 'A', 'P', 'OFF', '대휴', '대무A', '대무P', '연차', '교육'];
+    var curOvVal = String(ov[sel.day] == null ? '' : ov[sel.day]);
+    var customIn = $('#mcInCustomOv');
+    customIn.value = MC_PRESET_OV.indexOf(curOvVal) < 0 ? curOvVal : '';
+    var mcApplyCustomOv = function () {
+      var val = String(customIn.value || '').trim();
+      if (!val) return;
+      var nextOv = mcOverrides(mc.ym, mc.veh);
+      nextOv[sel.day] = val;
+      mcSaveOverrides(mc.ym, mc.veh, nextOv);
+      mcRender();
+    };
+    $('#mcBtnCustomOv').onclick = mcApplyCustomOv;
+    customIn.onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); mcApplyCustomOv(); }
+    };
 
     var offVehs = [];
     MC_VEHICLES.forEach(function (v) {

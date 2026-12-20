@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=144">
+<link rel="stylesheet" href="app.css?v=145">
 </head>
 <body>
 
@@ -155,6 +155,17 @@
             <button class="mc-btn-pill" type="button" data-ov="OFF">휴무</button>
             <button class="mc-btn-pill" type="button" data-ov="">자동복원</button>
           </div>
+          <div class="mc-quick-cus" id="mcQuickCus">
+            <button class="mc-quick-chip" type="button" data-ov="대휴">대휴</button>
+            <button class="mc-quick-chip" type="button" data-ov="대무A">대무A</button>
+            <button class="mc-quick-chip" type="button" data-ov="대무P">대무P</button>
+            <button class="mc-quick-chip" type="button" data-ov="연차">연차</button>
+            <button class="mc-quick-chip" type="button" data-ov="교육">교육</button>
+          </div>
+          <div class="mc-custom-ov">
+            <input id="mcInCustomOv" type="text" maxlength="10" placeholder="다른 근무형태 직접 입력 (예: 반차, 대무)" aria-label="다른 근무형태 직접 입력">
+            <button id="mcBtnCustomOv" type="button">적용</button>
+          </div>
           <div class="mc-off-others" id="mcDetOthers"></div>
         </div>
 
@@ -241,6 +252,6 @@
   </div>
 </div>
 
-<script src="app.js?v=166"></script>
+<script src="app.js?v=167"></script>
 </body>
 </html>
