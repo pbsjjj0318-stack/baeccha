@@ -32,12 +32,7 @@
     lookup: { date: null, route: null, shift: 'am', find: '', focus: null },   // find: 차량 번호 검색어, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
-    admin: { sub: 'home', date: null, route: null, edit: null, week: 0,
-      noticeEdit: null, del: null, msg: '',                      // 관리 탭
-      mmonth: null, mroute: null, mZoom: false,                // 월배차 (달·노선·확대) — 달을 고르기 전에는 이번 달
-      mveh: {}, mstart: '', mfocus: '',                          // 월배차 계산기 (달|노선별 차량·시작 교대·보는 기사)
-      editTab: 'dispatch',                                       // 배차 및 식단표 수정 — 안쪽 전환 탭
-      rt: null },                                                // 노선별 운행시간표
+    admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망)
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
     popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
@@ -1828,8 +1823,8 @@
     }
     /* 전체 조회를 떠나면 차량 번호 검색은 접는다 (다시 들어오면 평소 화면부터) */
     if (S.tab === 'lookup' && tab !== 'lookup') { S.lookup.find = ''; S.lookup.focus = null; }
-    /* 관리 탭에 들어오면 늘 목차부터 보여 준다 */
-    if (tab === 'admin' && S.tab !== 'admin') { S.admin.sub = 'home'; S.admin.msg = ''; }
+    /* 관리 탭에 들어오면 늘 월배차 달력부터 보여 준다 */
+    if (tab === 'admin' && S.tab !== 'admin') { S.admin.tab = 'cal'; }
     S.tab = tab;
     storeSet('dj_tab_v1', tab);
     if (tab !== 'admin') {
@@ -1842,28 +1837,12 @@
   }
 
   /* ---------------- 관리 탭 ---------------- */
+  /* 비밀번호(4186)를 풀면 상단 두 개의 전환 탭(📅 월배차 달력 / 📞 비상연락망)이 뜬다.
+     - 기본 화면: 📅 월배차 달력 (미니앱 work/monthly-calendar/index.html 을 그대로 옮김)
+     - 📞 비상연락망: 전화번호는 공개 저장소에 두지 않는다. 폰에 보관한 contacts.enc.json
+       (또는 평문 contacts.json)을 한 번 골라 이 기기(localStorage)에만 저장하고, 관리 비밀번호로 풀어 보여 준다.
+     - 나머지 관리 기능(월배차 사진·배차/식단표 수정·노선별 운행시간표·공지)은 2026-12-20 사용자 요청으로 제거했다. */
   function adminAuthed() { return ssGet(ADMIN_AUTH_KEY) === '1'; }
-
-  function adminMsgHtml() {
-    return '<p class="adminmsg"' + (S.admin.msg ? '' : ' hidden') + '>' + esc(S.admin.msg || '') + '</p>';
-  }
-  /* 다시 그리지 않고 지금 보이는 패널의 안내줄만 바꾼다 (입력하던 값을 잃지 않게) */
-  function setPanelMsg(txt) {
-    var el = document.querySelector('#adminPanel .apanel:not([hidden]) .adminmsg');
-    if (!el) return;
-    el.textContent = txt || '';
-    el.hidden = !txt;
-  }
-
-  /* 관리 목차 — 병수 님이 정한 4개만 노출한다 (배차·식단표 수정은 한 화면에서 탭으로 전환) */
-  var ADMIN_MENU = [
-    { key: 'monthly', ico: '📅', name: '월배차', sub: '노선별 월간 배차표 보기·교체' },
-    { key: 'edit', ico: '📝', name: '배차 및 식단표 수정', sub: '운행시간표·배차 수정과 주간 식단표 메뉴 수정' },
-    { key: 'routes', ico: '🕒', name: '노선별 운행시간표', sub: '노선·요일별 순번 회차 출발 시각 보기' },
-    { key: 'contacts', ico: '📞', name: '비상연락망', sub: '지금은 비공개 보호로 내려 두었습니다' }
-  ];
-  var ADMIN_PANELS = { home: '#adminHome', monthly: '#adminMonthly', edit: '#adminEdit',
-    routes: '#adminRoutes', notice: '#adminNotice', contacts: '#adminContacts' };
 
   function renderAdmin() {
     var lock = $('#adminLock'), panel = $('#adminPanel');
@@ -1874,811 +1853,335 @@
     if (!on) {
       var err = $('#adminErr');
       if (err) err.hidden = true;
-      /* 잠긴 뒤에는 비상연락망 목록을 화면(DOM)에서도 지운다 */
-      var cel0 = $('#adminContacts');
-      if (cel0 && cel0.innerHTML) cel0.innerHTML = '';
       return;
     }
-    var sub = S.admin.sub || 'home';
-    Object.keys(ADMIN_PANELS).forEach(function (k) {
-      var el = $(ADMIN_PANELS[k]);
-      if (el) el.hidden = (k !== sub);
-    });
-    /* 비상연락망은 그 화면을 열 때만 그려 두고, 다른 화면으로 옮기면 바로 지운다 */
-    if (sub !== 'contacts') {
-      var cel = $('#adminContacts');
-      if (cel && cel.innerHTML) cel.innerHTML = '';
-    }
-    var back = $('#adminHomeBtn');
-    if (back) back.hidden = (sub === 'home');
-    if (sub === 'home') renderAdminHome();
-    else if (sub === 'monthly') renderAdminMonthly();
-    else if (sub === 'edit') renderAdminEdit();
-    else if (sub === 'routes') renderAdminRoutes();
-    else if (sub === 'notice') renderAdminNotice();
-    else if (sub === 'contacts') renderAdminContacts();
-  }
-
-  /* ---- 목차 2) 배차 및 식단표 수정 — 한 화면 안에서 탭(🚌 배차 수정 / 🍚 식단표 수정)으로 전환한다 ---- */
-  function renderAdminEdit() {
-    var tab = S.admin.editTab === 'menu' ? 'menu' : 'dispatch';
-    var seg = $('#adminEditSeg');
-    if (seg) {
-      Array.prototype.forEach.call(seg.querySelectorAll('[data-edittab]'), function (b) {
-        var on = b.getAttribute('data-edittab') === tab;
-        if (on) b.classList.add('on'); else b.classList.remove('on');
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
+    var tab = S.admin.tab === 'contacts' ? 'contacts' : 'cal';
+    var tabs = $('#adminTabs');
+    if (tabs) {
+      Array.prototype.forEach.call(tabs.querySelectorAll('[data-atab]'), function (b) {
+        var active = b.getAttribute('data-atab') === tab;
+        if (active) b.classList.add('on'); else b.classList.remove('on');
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
     }
-    var d = $('#adminDispatch'), m = $('#adminMenu');
-    if (d) d.hidden = (tab !== 'dispatch');
-    if (m) m.hidden = (tab !== 'menu');
-    if (tab === 'menu') renderAdminMenu();
-    else renderAdminDispatch();
-  }
-
-  function renderAdminHome() {
-    var box = $('#adminHome');
-    if (!box) return;
-    box.innerHTML = adminMsgHtml() +
-      '<div class="adtochead">관리 목차</div>' +
-      '<div class="adtoc">' + ADMIN_MENU.map(function (m) {
-        return '<button type="button" class="adtoccard" data-asub="' + m.key + '">' +
-          '<span class="adtocico" aria-hidden="true">' + m.ico + '</span>' +
-          '<span class="adtocmain"><b>' + m.name + '</b><small>' + m.sub + '</small></span>' +
-          '<span class="adtocarrow" aria-hidden="true">›</span></button>';
-      }).join('') + '</div>' +
-      '<p class="adtocnote">고친 배차·식단은 이 기기에만 저장되고 다른 기사님 폰에는 보이지 않습니다.</p>';
-  }
-
-  /* ---- 목차 1) 월배차 ---- */
-  var MONTHLY_ROUTES = ['189-1', '115-1', '129-1', '189', '187'];
-  /* 달마다 따로 둔다 — 2026년 12월은 5개 노선, 2027년 1월은 지금 189-1번 표만 들어 있다.
-     사진은 12월 assets/monthly/<노선>.jpg, 다른 달은 assets/monthly/<노선>-<연월>.jpg */
-  var MONTHLY_MONTHS = [
-    { key: '2026-12', name: '2026년 12월', short: '12월', routes: ['189-1', '115-1', '129-1', '189', '187'] },
-    { key: '2027-01', name: '2027년 1월', short: '1월', routes: ['189-1'] }
-  ];
-  var MONTHLY_KEY = 'dj_monthly_imgs_v1';       // 노선별로 바꾼 월배차 사진 (dataURL)
-
-  function monthlyMonth(key) {
-    for (var i = 0; i < MONTHLY_MONTHS.length; i++) if (MONTHLY_MONTHS[i].key === key) return MONTHLY_MONTHS[i];
-    return MONTHLY_MONTHS[0];
-  }
-  /* 처음 열 때 보여 줄 달 — 이번 달 표가 있으면 이번 달, 없으면 첫 달(2026년 12월) */
-  function monthlyDefaultMonth() {
-    var ym = String(kstToday()).slice(0, 7);
-    for (var i = 0; i < MONTHLY_MONTHS.length; i++) if (MONTHLY_MONTHS[i].key === ym) return ym;
-    return MONTHLY_MONTHS[0].key;
-  }
-  function monthlyImgs() {
-    var o = storeJson(MONTHLY_KEY, {});
-    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
-  }
-  /* 12월은 예전처럼 노선 이름으로, 다른 달은 '연월:노선'으로 기기에 바꾼 사진을 둔다 */
-  function monthlyImgKey(month, route) { return month === '2026-12' ? route : (month + ':' + route); }
-  function monthlyCustom(month, route) { return !!monthlyImgs()[monthlyImgKey(month, route)]; }
-  function monthlySrc(month, route) {
-    var imgs = monthlyImgs();
-    return imgs[monthlyImgKey(month, route)] ||
-      ('assets/monthly/' + route + (month === '2026-12' ? '' : '-' + month) + '.jpg');
-  }
-
-  function renderAdminMonthly() {
-    var box = $('#adminMonthly');
-    if (!box) return;
-    var meta = monthlyMonth(S.admin.mmonth || monthlyDefaultMonth());
-    var month = meta.key;
-    S.admin.mmonth = month;
-    var route = meta.routes.indexOf(S.admin.mroute) >= 0 ? S.admin.mroute : meta.routes[0];
-    S.admin.mroute = route;
-    var custom = monthlyCustom(month, route);
-    var monthChips = MONTHLY_MONTHS.map(function (mm) {
-      return '<button type="button" class="chip' + (mm.key === month ? ' on' : '') +
-        '" data-mmonth="' + mm.key + '">' + esc(mm.name) + '</button>';
-    }).join('');
-    var chips = meta.routes.map(function (rt) {
-      return '<button type="button" class="chip' + (rt === route ? ' on' : '') +
-        '" data-mroute="' + rt + '">' + rt + '</button>';
-    }).join('');
-    var mtitle = esc(route) + '번 ' + esc(meta.short) + ' 배차표';
-    box.innerHTML = adminMsgHtml() +
-      '<div class="adtochead">📅 월배차</div>' +
-      '<div class="field"><div class="label">달</div><div class="chips mmonths">' + monthChips + '</div></div>' +
-      '<div class="field"><div class="label">노선</div><div class="chips mchips' + (meta.routes.length < 3 ? ' mfew' : '') + '">' + chips + '</div></div>' +
-      '<div class="mbar"><b class="mtitle">' + mtitle +
-        (custom ? '<span class="mbadge">내 사진</span>' : '') + '</b>' +
-        '<button type="button" class="mzoom" data-mzoom="1">' +
-        (S.admin.mZoom ? '작게 보기' : '🔍 크게 보기') + '</button></div>' +
-      '<div class="mwrap' + (S.admin.mZoom ? ' big' : '') + '" id="mWrap">' +
-        '<img id="mImg" src="' + esc(monthlySrc(month, route)) + '" alt="' + mtitle + '">' +
-      '</div>' +
-      '<div class="adrowacts macts">' +
-        '<button type="button" class="adbtn" data-mupload="1">+ 사진 바꾸기(기기 저장)</button>' +
-        (custom ? '<button type="button" class="adbtn danger" data-mreset="1">원본으로 되돌리기</button>' : '') +
-      '</div>' +
-      '<input id="mFile" type="file" accept="image/*" hidden>' +
-      '<p class="adhelp">순번과 <b>휴</b> 표시만 있는 ' + esc(meta.short) + ' 배차표입니다. 글씨가 작으면 <b>크게 보기</b>를 눌러 옆으로 밀어 보세요. 사진을 바꾸면 이 기기에만 저장되고 언제든 원본으로 되돌릴 수 있습니다.</p>' +
-      mcalcHtml(month, route);
-    var im = $('#mImg');
-    if (im) im.addEventListener('error', function () {
-      var wrap = $('#mWrap');
-      if (wrap) wrap.innerHTML = '<div class="emptybox">배차표 사진을 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
-    });
-  }
-
-  /* ---- 목차 1-2) 월배차 계산: 차량(순번)별 휴무일과 오전(A)/오후(P)·총 근무 일수 ----
-     · 표에서 읽은 '휴' 칸은 data/monthly-<연월>.json 에 있다. (월배차표 계획값 — 12월 5개 노선, 2027년 1월 189-1번)
-     · 기준은 '실제 일배차표(data/YYYY-MM-DD.json)가 있는 날'만이다 (2026-12-07 병수 님 지시).
-       - index.json 의 날짜 목록을 그대로 따르므로 자료가 늘면 자동으로 범위가 늘어난다.
-       - 아직 그 달 일배차표가 하나도 없으면 계산·달력에 넣지 않고 모두 '미정'으로 둔다.
-     · 발표된 날의 근무/휴무는 실제 일배차표를 그대로 쓴다 (다른 차량 대무 포함).
-     · 규칙: 휴무일 다음 날마다 오전(A) ↔ 오후(P)가 바뀐다.
-       - 그 달 첫 근무일의 시작 교대는 '전 달 마지막 상태'로 정한다 (2026-12-07 병수 님 확정).
-         ① 전 달 말일이 근무일이면 그날의 오전/오후를 그대로 이어받는다.
-         ② 전 달 말일이 휴무면 그 전 마지막 근무일에서 휴무로 한 번 뒤집는다(오전이었으면 이 달은 오후).
-         ③ 이 달 안에서는 휴무 다음 날마다 오전↔오후가 뒤집힌다.
-       - 전 달 자료로도 판단이 안 되는 차량만 발표된 날 실제 배차표와 맞춰 보고 '확인 필요'로 표시한다.
-     · 사용자가 [오전 시작]/[오후 시작]을 눌러 직접 바꿔 볼 수 있다 (발표된 날 안에서만). ---- */
-  function mcalUrl(month) { return 'data/monthly-' + month + '.json'; }
-
-  /* 전 달 마지막 9일 — 그 달 첫 근무일의 시작 교대를 전 달 말일에서 이어받을 때 본다
-     (2026-12 이면 2026-11-30 ~ 2026-11-22) */
-  function mdrvPrevDates(month) {
-    var y = parseInt(String(month).slice(0, 4), 10), m = parseInt(String(month).slice(5, 7), 10);
-    var d = new Date(Date.UTC(y, m - 1, 0)), out = [], i, mm, dd;
-    for (i = 0; i < 9; i++) {
-      mm = d.getUTCMonth() + 1; dd = d.getUTCDate();
-      out.push(d.getUTCFullYear() + '-' + (mm < 10 ? '0' : '') + mm + '-' + (dd < 10 ? '0' : '') + dd);
-      d.setUTCDate(dd - 1);
+    var calBox = $('#adminCal'), ctBox = $('#adminContacts');
+    if (calBox) calBox.hidden = (tab !== 'cal');
+    if (ctBox) ctBox.hidden = (tab !== 'contacts');
+    if (tab === 'contacts') {
+      renderAdminContacts();
+    } else {
+      /* 비상연락망 화면을 떠나면 화면(DOM)에서 목록을 지운다 (자료는 잠글 때 지운다) */
+      if (ctBox && ctBox.innerHTML) ctBox.innerHTML = '';
+      mcRender();
     }
-    return out;
-  }
-  function mdrvPrevLabel(month) {
-    var p = mdrvPrevDates(month)[0] || '';
-    return parseInt(p.slice(5, 7), 10) + '월 ' + parseInt(p.slice(8, 10), 10) + '일';
-  }
-  function mdrvMonthNum(month) { return parseInt(String(month).slice(5, 7), 10); }
-  function mdrvYearNum(month) { return parseInt(String(month).slice(0, 4), 10); }
-
-  /* 이 달에 실제 일배차표(data/YYYY-MM-DD.json)가 있는 날짜만 계산에 쓴다.
-     index.json 의 날짜 목록을 그대로 따르므로 자료가 늘거나 줄면 범위도 자동으로 따라간다. */
-  function mdrvMonthDates(month) {
-    var out = [];
-    (S.index || []).forEach(function (x) {
-      if (String(x.date).slice(0, 7) === month) out.push(String(x.date));
-    });
-    out.sort();
-    return out;
-  }
-  function mdrvDayNum(ds) { return parseInt(String(ds).slice(8, 10), 10) || 0; }
-  function mdrvAnnMap(dates) {
-    var m = {};
-    (dates || []).forEach(function (ds) { m[mdrvDayNum(ds)] = true; });
-    return m;
   }
 
-  var mcalByMonth = {};      // 연월 -> { status, data, error }
-  var mdrvCache = {};
-  var mdrvInfo = { month: '', route: '', no: '', status: 'idle', days: [], crew: null, focus: '', start: 'am', drv: {} };
-
-  function mcalEntry(month) {
-    if (!mcalByMonth[month]) mcalByMonth[month] = { status: 'idle', data: null, error: '' };
-    return mcalByMonth[month];
-  }
-  function mcalLoad(month) {
-    var me = mcalEntry(month);
-    if (me.status === 'loading' || me.status === 'ready') return;
-    me.status = 'loading'; me.error = '';
-    fetch(mcalUrl(month) + '?t=' + nowMs(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
-      .then(function (j) { me.data = j; me.status = 'ready'; mcalRerender(); })
-      .catch(function () { me.status = 'error'; me.error = '계산 자료를 불러오지 못했습니다.'; mcalRerender(); });
-  }
-  function mcalRerender() {
-    if (S.tab === 'admin' && S.admin.sub === 'monthly' && adminAuthed()) renderAdminMonthly();
-  }
-  function mcalRouteData(month, route) {
-    var rs = (mcalEntry(month).data && mcalEntry(month).data.routes) || [], i;
-    for (i = 0; i < rs.length; i++) if (rs[i].route === route) return rs[i];
-    return null;
-  }
-  /* 휴무일 다음 근무일마다 교대가 바뀌는 1~31일 교대표 */
-  function mcalSeq(off, start) {
-    var isOff = {}, seq = [], cur = start, prevOff = false, started = false, d;
-    (off || []).forEach(function (x) { isOff[x] = true; });
-    for (d = 1; d <= 31; d++) {
-      if (isOff[d]) { seq.push('off'); prevOff = true; continue; }
-      if (started && prevOff) cur = (cur === 'am' ? 'pm' : 'am');
-      started = true; prevOff = false;
-      seq.push(cur);
+  function adminTryUnlock() {
+    var input = $('#adminPw'), err = $('#adminErr'), card = $('#lockCard');
+    var v = input ? input.value : '';
+    if (sha256Hex(v) === ADMIN_PW_HASH) {
+      ssSet(ADMIN_AUTH_KEY, '1');
+      adminPwMem = v;
+      if (input) input.value = '';
+      if (err) err.hidden = true;
+      renderAdmin();
+      return true;
     }
-    return seq;
-  }
-  function mcalFirstWork(off) {
-    var isOff = {};
-    (off || []).forEach(function (x) { isOff[x] = true; });
-    for (var d = 1; d <= 31; d++) if (!isOff[d]) return d;
-    return 1;
-  }
-  function mdrvDay(ds) {
-    if (mdrvCache[ds]) return mdrvCache[ds];
-    mdrvCache[ds] = fetch('data/' + ds + '.json', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; });
-    return mdrvCache[ds];
-  }
-  /* 표의 순번(예: 64, 770, 05)과 배차 자료의 차량번호(예: 64, 2770, 1805)를 같은 차로 본다 */
-  function mdrvMatch(val, no) {
-    var a = parseInt(String(val == null ? '' : val).replace(/[^0-9]/g, ''), 10);
-    var b = parseInt(String(no == null ? '' : no).replace(/[^0-9]/g, ''), 10);
-    if (!a || !b) return false;
-    return a === b || a === 1800 + b || a === 2000 + b;
-  }
-  /* 한 날짜 자료에서 그 노선·차량(순번)을 찾는다 (그날 휴무면 null) */
-  function mdrvInDay(doc, route, no) {
-    var rs = (doc && doc.routes) || [], r = null, x;
-    for (x = 0; x < rs.length; x++) if (rs[x].route === route) r = rs[x];
-    if (!r) return null;
-    for (x = 0; x < (r.vehicles || []).length; x++) {
-      var v = r.vehicles[x];
-      if (mdrvMatch(v.vehicle, no) && v.am_driver && v.pm_driver) return v;
+    if (err) err.hidden = false;
+    if (card) {
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
     }
-    return null;
-  }
-  function mdrvRoleOf(v, who) {
-    if (!v || !who) return '';
-    if (v.am_driver === who) return 'am';
-    if (v.pm_driver === who) return 'pm';
-    return '';
-  }
-  /* 하루 자료 전체(모든 노선·모든 차량)에서 그 기사가 탄 칸을 찾는다 — 다른 차로 대신 근무(대무)까지 포함.
-     같은 이름이 하루에 여러 칸에 보이면(동명이인) ① 보던 차 ② 같은 노선 ③ 먼저 나온 칸 순으로 고른다.
-     sameOnly 면 같은 노선 안의 칸만 본다(동명이인이 있는 이름은 다른 노선의 같은 이름을 대무로 오인하지 않게). */
-  function mdrvFindDriver(doc, who, prefRoute, prefNo, sameOnly) {
-    if (!doc || !who) return null;
-    var rs = doc.routes || [], x, y, r, v, role, sameRoute = null, first = null, hit;
-    for (x = 0; x < rs.length; x++) {
-      r = rs[x];
-      if (sameOnly && prefRoute && r.route !== prefRoute) continue;
-      for (y = 0; y < (r.vehicles || []).length; y++) {
-        v = r.vehicles[y];
-        role = (v.am_driver === who) ? 'am' : ((v.pm_driver === who) ? 'pm' : '');
-        if (!role) continue;
-        hit = { role: role, route: r.route, vehicle: String(v.vehicle == null ? '' : v.vehicle),
-          no: String(v.no == null ? '' : v.no) };
-        if (prefRoute && r.route === prefRoute && mdrvMatch(v.vehicle, prefNo)) return hit;
-        if (!sameRoute && prefRoute && r.route === prefRoute) sameRoute = hit;
-        if (!first) first = hit;
-      }
-    }
-    return sameRoute || first;
-  }
-  /* 12월 1~11일 사이 하루에 같은 이름이 두 칸 이상 나오면 동명이인이 있는 이름으로 본다 */
-  function mdrvNameTwin(list, who) {
-    var i, doc, rs, x, r, y, v, n;
-    if (!who) return false;
-    for (i = 0; i < list.length; i++) {
-      doc = list[i]; if (!doc) continue;
-      n = 0; rs = doc.routes || [];
-      for (x = 0; x < rs.length; x++) {
-        r = rs[x];
-        for (y = 0; y < (r.vehicles || []).length; y++) {
-          v = r.vehicles[y];
-          if (v.am_driver === who) n += 1;
-          if (v.pm_driver === who) n += 1;
-          if (n >= 2) return true;
-        }
-      }
+    if (input) {
+      input.value = '';
+      try { input.focus(); } catch (e) {}
     }
     return false;
   }
-  /* 그 기사가 12월 1~11일 어느 노선·차량에서 오전/오후를 뛰었는지 전부 훑는다 (어디에도 없으면 그날만 휴무) */
-  function mdrvScanDriver(list, who, prefRoute, prefNo, sameOnly) {
-    var map = {}, where = {}, i, hit, dn;
-    for (i = 0; i < list.length; i++) {
-      dn = mdrvDayNum(list[i] && list[i].date) || (i + 1);
-      hit = mdrvFindDriver(list[i], who, prefRoute, prefNo, sameOnly);
-      if (hit) { map[dn] = hit.role; where[dn] = hit; }
-      else map[dn] = 'off';
-    }
-    return { map: map, where: where };
+
+  function adminLockNow() {
+    ssSet(ADMIN_AUTH_KEY, null);
+    adminPwMem = '';
+    /* 비상연락망은 잠그면 메모리·세션에서 바로 지운다 (이 기기 localStorage 저장본은 남는다) */
+    ctClear();
+    var err = $('#adminErr');
+    if (err) err.hidden = true;
+    renderAdmin();
   }
-  /* 12월 1~11일 배차표로 이 차량의 두 기사를 찾고, 두 기사 각각의 실제 근무(대무 포함)를 모은다.
-     (시작 교대는 아래에서 11월 말일 기준으로 다시 정한다. 이 대조는 확인이 안 될 때의 대비책) */
-  function mdrvLoad(month, route, no, off) {
-    mdrvInfo = { month: month, route: route, no: String(no), status: 'loading', days: [], crew: null, focus: '', start: 'am', drv: {}, dates: [] };
-    var dates = mdrvMonthDates(month);
-    Promise.all(dates.map(function (ds) { return mdrvDay(ds); })).then(function (list) {
-      var days = [], pairs = {}, best = '', bestN = 0, byDay = {}, okDays = {};
-      list.forEach(function (doc, i) {
-        var dn = mdrvDayNum(dates[i]);
-        if (!doc) return;
-        okDays[dn] = true;                    // 그날 배차표를 읽었다
-        var rs = doc.routes || [], r = null, x, vi, v;
-        for (x = 0; x < rs.length; x++) if (rs[x].route === route) r = rs[x];
-        if (!r) return;
-        for (vi = 0; vi < (r.vehicles || []).length; vi++) {
-          v = r.vehicles[vi];
-          if (!mdrvMatch(v.vehicle, no)) continue;
-          if (!v.am_driver || !v.pm_driver) continue;
-          days.push({ d: dn, am: v.am_driver, pm: v.pm_driver });
-          byDay[dn] = { am: v.am_driver, pm: v.pm_driver };
-          var k = [v.am_driver, v.pm_driver].sort().join('|');
-          pairs[k] = (pairs[k] || 0) + 1;
-        }
+
+  /* ---- 📅 월배차 달력 ----
+     · 189-1번 14대 차량. 64번이 맨 위 기본값(★).
+     · 2027년 1월·2026년 12월은 내장 데이터(MC_BUILTIN). 다른 달은 지난달 마지막 날에서 이어 계산한다.
+     · 달력 칸: 날짜(왼쪽 위 작고 옅게) · A/P/휴무 막대 · 순번 막대(14번)
+     · 날짜를 누르면 아래 상세 카드에서 오전 A / 오후 P / 휴무 / 자동복원(수동 변경)
+     · '월배차 입력' 모드: 1일 순번·1일 교대, 1~31 휴무 날짜 탭, 쉼표로 숫자 입력, 달력 보기
+     · 이 기기에만 저장: localStorage mc_veh · mc_data_<연월>_<차량> · mc_ov_<연월>_<차량>, sessionStorage mc_ym */
+  var MC_VEHICLES = ['64', '81', '18', '85', '63', '77', '770', '9', '8', '89', '40', '75', '95', '28'];
+  var MC_TOTAL_SEQ = 14;
+  var MC_BUILTIN = {
+    '2026-12': {
+      offMap: {
+        '81': [1, 4, 8, 12, 16, 19, 23, 27], '18': [1, 4, 8, 12, 16, 20, 23, 28],
+        '85': [1, 5, 9, 12, 16, 20, 24, 28], '63': [1, 5, 9, 13, 16, 20, 24, 28],
+        '77': [2, 5, 9, 13, 17, 21, 24, 28], '770': [2, 6, 9, 13, 17, 21, 24, 29],
+        '9': [2, 6, 10, 14, 17, 21, 25, 29], '64': [2, 6, 10, 14, 17, 21, 25, 29],
+        '8': [3, 7, 10, 14, 18, 22, 25, 29], '89': [3, 7, 10, 14, 18, 22, 26, 30],
+        '40': [3, 7, 11, 15, 18, 22, 26, 30], '75': [3, 7, 11, 15, 18, 22, 26, 30],
+        '95': [4, 8, 11, 15, 19, 23, 27, 30], '28': [4, 8, 11, 15, 19, 23, 27, 31]
+      },
+      base64: { seq1: 3, shift1: 'A' }
+    },
+    '2027-01': {
+      offMap: {
+        '81': [1, 4, 8, 11, 14, 17, 21, 25, 29], '18': [1, 4, 8, 11, 14, 17, 21, 25, 29],
+        '85': [1, 5, 8, 11, 15, 18, 22, 25, 29], '63': [1, 5, 8, 11, 15, 18, 22, 25, 29],
+        '77': [2, 5, 9, 12, 15, 18, 22, 26, 29], '770': [2, 6, 9, 12, 15, 19, 23, 26, 30],
+        '9': [2, 6, 9, 12, 15, 19, 23, 26, 30], '64': [2, 6, 9, 12, 16, 19, 23, 27, 30],
+        '8': [2, 6, 9, 12, 16, 19, 23, 27, 30], '89': [3, 6, 10, 13, 16, 20, 23, 27, 30],
+        '40': [3, 7, 10, 13, 16, 20, 24, 28, 31], '75': [3, 7, 10, 13, 16, 20, 24, 28, 31],
+        '95': [3, 7, 10, 13, 17, 21, 24, 28, 31], '28': [4, 8, 11, 14, 17, 21, 24, 28, 31]
+      },
+      base64: { seq1: 14, shift1: 'P' }
+    }
+  };
+
+  var mc = { ym: null, veh: null, mode: 'cal', day: 1 };
+
+  function mcInitState() {
+    if (mc.ym == null) mc.ym = ssGet('mc_ym') || '2027-01';
+    if (mc.veh == null) mc.veh = storeGet('mc_veh') || '64';
+    if (MC_VEHICLES.indexOf(mc.veh) < 0) mc.veh = '64';
+  }
+  function mcDaysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+  function mcParseYM(ym) { var a = String(ym).split('-').map(Number); return { y: a[0], m: a[1] }; }
+  function mcFmtYM(y, m) { return y + '-' + (m < 10 ? '0' : '') + m; }
+  function mcShiftYm(ym, delta) {
+    var p = mcParseYM(ym), y = p.y, m = p.m + delta;
+    while (m < 1) { m += 12; y--; }
+    while (m > 12) { m -= 12; y++; }
+    return mcFmtYM(y, m);
+  }
+
+  function mcStoredMonth(ym, veh) {
+    var raw = storeGet('mc_data_' + ym + '_' + veh);
+    if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+    var b = MC_BUILTIN[ym];
+    if (b) {
+      var off = b.offMap[veh] ? b.offMap[veh].slice() : [];
+      if (veh === '64' && b.base64) return { off: off, seq1: b.base64.seq1, shift1: b.base64.shift1 };
+      var idx64 = MC_VEHICLES.indexOf('64');
+      var idxV = MC_VEHICLES.indexOf(veh);
+      var baseSeq = b.base64 ? b.base64.seq1 : 1;
+      var seq1 = ((baseSeq - 1 + (idxV - idx64)) % MC_TOTAL_SEQ + MC_TOTAL_SEQ) % MC_TOTAL_SEQ + 1;
+      return { off: off, seq1: seq1, shift1: b.base64 ? b.base64.shift1 : 'A' };
+    }
+    var prevYM = mcShiftYm(ym, -1);
+    var prevRows = mcComputeMonth(prevYM, veh, true);
+    if (prevRows && prevRows.length) {
+      var last = prevRows[prevRows.length - 1];
+      var q = mcParseYM(ym);
+      var dow1 = new Date(q.y, q.m - 1, 1).getDay();
+      var step = dow1 === 0 ? 5 : 3;
+      var seq1b = ((last.seq - 1 - step) % MC_TOTAL_SEQ + MC_TOTAL_SEQ) % MC_TOTAL_SEQ + 1;
+      var shift1 = last.baseShift;
+      if (last.isOff) shift1 = shift1 === 'P' ? 'A' : 'P';
+      return { off: [], seq1: seq1b, shift1: shift1 };
+    }
+    return { off: [], seq1: 1, shift1: 'A' };
+  }
+  function mcSaveMonth(ym, veh, data) {
+    storeSet('mc_data_' + ym + '_' + veh, JSON.stringify(data));
+  }
+  function mcOverrides(ym, veh) {
+    var raw = storeGet('mc_ov_' + ym + '_' + veh);
+    if (!raw) return {};
+    try { return JSON.parse(raw); } catch (e) { return {}; }
+  }
+  function mcSaveOverrides(ym, veh, ov) {
+    storeSet('mc_ov_' + ym + '_' + veh, JSON.stringify(ov));
+  }
+
+  function mcComputeMonth(ym, veh, skipChainCheck) {
+    var p = mcParseYM(ym), y = p.y, m = p.m;
+    var n = mcDaysInMonth(y, m);
+    if (skipChainCheck && !storeGet('mc_data_' + ym + '_' + veh) && !MC_BUILTIN[ym]) return null;
+    var cfg = mcStoredMonth(ym, veh);
+    var offSet = {};
+    (cfg.off || []).forEach(function (d) { offSet[d] = true; });
+    var ov = mcOverrides(ym, veh);
+    var rows = [];
+    var seq = cfg.seq1 || 1;
+    var curShift = cfg.shift1 || 'A';
+    var prevOff = false;
+
+    for (var d = 1; d <= n; d++) {
+      var dow = new Date(y, m - 1, d).getDay();
+      if (d > 1) {
+        var step = dow === 0 ? 5 : 3;
+        seq = ((seq - 1 - step) % MC_TOTAL_SEQ + MC_TOTAL_SEQ) % MC_TOTAL_SEQ + 1;
+        if (prevOff) curShift = curShift === 'P' ? 'A' : 'P';
+      }
+      var isOff = !!offSet[d];
+      var autoStatus = isOff ? 'OFF' : curShift;
+      var finalStatus = ov[d] || autoStatus;
+      rows.push({
+        day: d, dow: dow, seq: seq, isOff: isOff, baseShift: curShift,
+        autoStatus: autoStatus, status: finalStatus,
+        modified: !!(ov[d] && ov[d] !== autoStatus)
       });
-      Object.keys(pairs).forEach(function (k) { if (pairs[k] > bestN) { bestN = pairs[k]; best = k; } });
-      var crew = best ? best.split('|') : null;
-      var focus = crew ? (crew.indexOf(S.person) >= 0 ? S.person : crew[0]) : '';
-      /* 두 기사 각각 12/1~11 전체 노선·차량에서 실제 근무/휴무를 훑는다 */
-      var drv = {};
-      (crew || []).forEach(function (name) {
-        var twin = mdrvNameTwin(list, name);
-        drv[name] = mdrvScanDriver(list, name, route, no, twin);
-        drv[name].twin = twin;
+      prevOff = isOff;
+    }
+    return rows;
+  }
+
+  function mcRender() {
+    var panel = $('#adminPanel');
+    if (!panel || panel.hidden) return;
+    mcInitState();
+
+    var p = mcParseYM(mc.ym), y = p.y, m = p.m;
+    $('#mcMonthLabel').textContent = y + '년 ' + m + '월';
+    $('#mcEditTitle').textContent = y + '년 ' + m + '월 · ' + mc.veh + '번 휴무일 선택';
+    $('#mcToggleMode').textContent = mc.mode === 'cal' ? '월배차 입력' : '달력 보기';
+    $('#mcCalView').hidden = mc.mode !== 'cal';
+    $('#mcDetailCard').hidden = mc.mode !== 'cal';
+    $('#mcEditView').hidden = mc.mode !== 'edit';
+
+    var vSel = $('#mcVehSelect');
+    if (!vSel.options.length) {
+      MC_VEHICLES.forEach(function (v) {
+        var op = document.createElement('option');
+        op.value = v;
+        op.textContent = v === '64' ? '64번 ★' : v + '번';
+        if (v === mc.veh) op.selected = true;
+        vSel.appendChild(op);
       });
-      var info = {
-        month: month, route: route, no: String(no), status: 'ready', days: days,
-        byDay: byDay, okDays: okDays, dates: dates,
-        crew: crew, focus: focus, drv: drv, start: 'am', decStart: 'am',
-        basis: 'dec', novDate: '', novRole: '', match: 0, seen: 0
+    }
+    vSel.value = mc.veh;
+
+    var rows = mcComputeMonth(mc.ym, mc.veh);
+    var cntA = 0, cntP = 0, cntOff = 0;
+    rows.forEach(function (r) {
+      if (r.status === 'A') cntA++;
+      else if (r.status === 'P') cntP++;
+      else cntOff++;
+    });
+    $('#mcStWork').textContent = (cntA + cntP) + '일';
+    $('#mcStA').textContent = cntA + '일';
+    $('#mcStP').textContent = cntP + '일';
+    $('#mcStOff').textContent = cntOff + '일';
+
+    var grid = $('#mcCalGrid');
+    grid.innerHTML = '';
+    var firstDow = new Date(y, m - 1, 1).getDay();
+    for (var i = 0; i < firstDow; i++) {
+      var emp = document.createElement('div');
+      emp.className = 'mc-day-cell empty';
+      grid.appendChild(emp);
+    }
+    var now = new Date();
+    var isThisMonth = now.getFullYear() === y && (now.getMonth() + 1) === m;
+    var todayDate = now.getDate();
+    if (mc.day > rows.length) mc.day = 1;
+
+    rows.forEach(function (r) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mc-day-cell'
+        + (r.day === mc.day ? ' selected' : '')
+        + (isThisMonth && r.day === todayDate ? ' today' : '');
+      var dowCls = r.dow === 0 ? 'sun' : (r.dow === 6 ? 'sat' : '');
+      var label = r.status === 'OFF' ? '휴무' : r.status;
+      btn.innerHTML = (r.modified ? '<span class="mc-dot-mod"></span>' : '') +
+        '<div class="mc-day-num-wrap"><span class="mc-day-num ' + dowCls + '">' + r.day + '</span></div>' +
+        '<div class="mc-bar-shift ' + r.status + '">' + label + '</div>' +
+        '<div class="mc-bar-seq">' + r.seq + '<span>번</span></div>';
+      btn.onclick = function () { mc.day = r.day; mcRender(); };
+      grid.appendChild(btn);
+    });
+
+    var sel = rows[mc.day - 1] || rows[0];
+    if (!sel) return;
+    var dows = ['일', '월', '화', '수', '목', '금', '토'];
+    var stName = sel.status === 'OFF' ? '휴무' : (sel.status === 'A' ? '오전 (A)' : '오후 (P)');
+    $('#mcDetDate').textContent = m + '월 ' + sel.day + '일 (' + dows[sel.dow] + ')';
+    $('#mcDetMeta').textContent = mc.veh + '번 · ' + stName + ' · 순번 ' + sel.seq + '번';
+
+    var ov = mcOverrides(mc.ym, mc.veh);
+    Array.prototype.forEach.call(document.querySelectorAll('#mcOvRow .mc-btn-pill'), function (b) {
+      var code = b.getAttribute('data-ov');
+      var isAct = code === '' ? !ov[sel.day] : ov[sel.day] === code;
+      if (isAct) b.classList.add('active'); else b.classList.remove('active');
+      b.onclick = function () {
+        var nextOv = mcOverrides(mc.ym, mc.veh);
+        if (code === '') delete nextOv[sel.day];
+        else nextOv[sel.day] = code;
+        mcSaveOverrides(mc.ym, mc.veh, nextOv);
+        mcRender();
       };
-      mdrvInfo = info;
-      mcalRerender();
+    });
 
-      /* 전 달 말일 기준으로 시작 교대를 다시 정한다 (기사 두 명 각각)
-         · 전 달 말일 근무 → 그날 교대를 그대로 이어받아 이 달 첫 상태가 된다
-         · 전 달 말일 휴무 → 그 전 마지막 근무일에서 휴무 횟수만큼 뒤집는다
-         · 전 달 말일에 대체 기사가 운행했으면 그 전 근무일에서 이어받는다 (다른 차 대무도 근무로 센다)
-         · 이 달 첫날이 휴무면 첫 근무일에서 한 번 더 뒤집힌다 (이 달 규칙) */
-      if (!crew || !crew.length) return;
-      var prev = mdrvPrevDates(month);
-      Promise.all(prev.map(function (ds) { return mdrvDay(ds); })).then(function (nov) {
-        if (mdrvInfo !== info) return;
-        crew.forEach(function (name) {
-          var d = drv[name];
-          if (!d) return;
-          var flips = 0, prevOff = false, lastDs = '', at30 = false, role = '', i, hit;
-          for (i = 0; i < nov.length; i++) {
-            hit = mdrvFindDriver(nov[i], name, route, no, d.twin);
-            if (!hit) { if (!prevOff) flips += 1; prevOff = true; continue; }
-            prevOff = false;
-            role = hit.role; lastDs = prev[i]; at30 = (i === 0);
-            break;
-          }
-          if (!role) return;
-          var state1 = (flips % 2 === 0) ? role : (role === 'am' ? 'pm' : 'am');
-          var st = mcalStateAtFirstWork(off, state1);
-          /* 11월 기준과 12월 실제 기록이 크게 어긋나면 12월 기록을 쓰고 '확인 필요'로 표시한다 */
-          var alt = (st === 'am' ? 'pm' : 'am');
-          var sN = mcalSeq(off, st), sO = mcalSeq(off, alt), hitN = 0, hitO = 0, seen = 0, dd, rl;
-          for (dd = 1; dd <= 31; dd++) {
-            if (!okDays[dd]) continue;
-            rl = (d.map[dd] === 'am' || d.map[dd] === 'pm') ? d.map[dd] : '';
-            if (!rl) continue;
-            seen += 1;
-            if (sN[dd - 1] === rl) hitN += 1;
-            if (sO[dd - 1] === rl) hitO += 1;
-          }
-          d.seen = seen;
-          if (seen >= 3 && hitN === 0 && hitO >= 3) {
-            d.start = alt; d.basis = 'decx'; d.novState = '';
-          } else {
-            d.start = st; d.novState = state1;
-            d.basis = at30 ? 'nov30' : (flips > 0 ? 'novoff' : 'novlast');
-            d.novDate = lastDs; d.novRole = role; d.novOff = flips;
-          }
-        });
-        info.start = (drv[focus] && drv[focus].start) || 'am';
-        mcalRerender();
-      }).catch(function () {});
-    }).catch(function () {
-      mdrvInfo = { month: month, route: route, no: String(no), status: 'error', days: [], crew: null, focus: '', start: 'am', drv: {}, basis: 'dec' };
-      mcalRerender();
+    var offVehs = [];
+    MC_VEHICLES.forEach(function (v) {
+      var d = mcStoredMonth(mc.ym, v);
+      if ((d.off || []).indexOf(sel.day) >= 0) offVehs.push(v + '번');
     });
-  }
-  /* 카페 일일 배차표(발표된 날짜 전체)에서 그 기사의 A/P/휴를 그대로 읽는다 (다른 노선·차량 대무 포함) */
-  function mcalcActualMap(info, who) {
-    var map = {}, ok = 0, where = {}, d;
-    d = (info && who && info.drv) ? info.drv[who] : null;
-    if (!d) return { map: map, ok: 0, where: where };
-    var dates = (info && info.dates) || [];
-    dates.forEach(function (ds) {
-      var dn = mdrvDayNum(ds);
-      if (!info.okDays || !info.okDays[dn]) return;   // 그날 자료를 못 읽으면 '미정'으로 둔다
-      ok += 1;
-      map[dn] = d.map[dn] || 'off';
-      if (d.where && d.where[dn]) where[dn] = d.where[dn];
-    });
-    return { map: map, ok: ok, where: where };
-  }
-  /* 월 전체 교대표: 실제 배차표가 있는 날은 그대로, 규칙 계산은 발표된 날 안에서만.
-     배차가 아직 발표되지 않은 날(ann 에 없는 날)은 'na'(미정)로 두어 색도 일수도 넣지 않는다. */
-  function mcalcMonthSeq(off, actual, start, ann) {
-    var isOff = {}, seq = [], cur = start, prevOff = false, started = false, d, s;
-    (off || []).forEach(function (x) { isOff[x] = true; });
-    for (d = 1; d <= 31; d++) {
-      if (ann && !ann[d]) { seq.push('na'); continue; }
-      if (actual) {
-        s = actual[d];
-        if (!s) { seq.push('na'); continue; }      // 발표됐지만 자료를 못 읽은 날도 비워 둔다
-        seq.push(s);
-        if (s !== 'off') cur = s;
-        prevOff = (s === 'off');
-        started = true;
-        continue;
-      }
-      if (isOff[d]) { seq.push('off'); prevOff = true; continue; }
-      if (started && prevOff) cur = (cur === 'am' ? 'pm' : 'am');
-      started = true;
-      prevOff = false;
-      seq.push(cur);
-    }
-    return seq;
-  }
-  /* 12/1 상태에서 출발해, 앞쪽 휴무 다음 근무일마다 뒤집어 첫 근무일 상태를 구한다 */
-  function mcalStateAtFirstWork(off, s1) {
-    var isOff = {}, cur = s1, prevOff = false;
-    (off || []).forEach(function (x) { isOff[x] = true; });
-    for (var d = 1; d <= 31; d++) {
-      if (isOff[d]) { prevOff = true; continue; }
-      return prevOff ? (cur === 'am' ? 'pm' : 'am') : cur;
-    }
-    return cur;
-  }
-  function mcalcCounts(seq) {
-    var n = { am: 0, pm: 0, off: 0, na: 0 };
-    seq.forEach(function (s) {
-      if (s === 'am') n.am += 1;
-      else if (s === 'pm') n.pm += 1;
-      else if (s === 'off') n.off += 1;
-      else n.na += 1;
-    });
-    return n;
-  }
-  function mcalcCalHtml(seq, annCount, month) {
-    var y = parseInt(month.slice(0, 4), 10), m = parseInt(month.slice(5, 7), 10);
-    var firstW = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-    var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    var wd = ['일', '월', '화', '수', '목', '금', '토'], cells = '', i, d, s;
-    for (i = 0; i < 7; i++) {
-      cells += '<div class="mcwd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + wd[i] + '</div>';
-    }
-    for (i = 0; i < firstW; i++) cells += '<div class="mpad"></div>';
-    for (d = 1; d <= dim; d++) {
-      s = seq[d - 1];
-      if (s === 'na' || !s) {
-        cells += '<div class="mcd na"><b>' + d + '</b><span>미정</span></div>';
-        continue;
-      }
-      cells += '<div class="mcd ' + (s === 'am' ? 'am' : (s === 'pm' ? 'pm' : 'off')) + '">' +
-        '<b>' + d + '</b><span>' + (s === 'am' ? 'A' : (s === 'pm' ? 'P' : '휴')) + '</span></div>';
-    }
-    return '<div class="cal mcalc-cal"><div class="calhead"><span class="calmonth">' + y + '년 ' + m + '월</span>' +
-      '<span class="mcalhint">' + (annCount ? '배차 발표 ' + annCount + '일' : '') + '</span></div>' +
-      '<div class="mgrid">' + cells + '</div>' +
-      '<div class="callegend mcallegend footlegend"><span class="lg"><i class="sw am"></i>A 오전</span>' +
-      '<span class="lgsep">·</span>' +
-      '<span class="lg"><i class="sw pm"></i>P 오후</span>' +
-      '<span class="lgsep">·</span>' +
-      '<span class="lg"><i class="sw off"></i>휴무</span>' +
-      '<span class="lgsep">·</span>' +
-      '<span class="lg"><i class="sw na"></i>미정</span></div>' +
-      '</div>';
-  }
-  function mdShort(ds) {
-    var x = String(ds || '');
-    if (x.length < 10) return x;
-    return x.slice(5, 7).replace(/^0/, '') + '/' + x.slice(8, 10).replace(/^0/, '');
-  }
-  /* 한 기사의 12월 교대표·일수
-     · 실제 배차표가 있는 날(현재 12/1~11)은 그 표 그대로(다른 차 대무 포함)
-     · 배차가 아직 발표되지 않은 날은 '미정'으로 두고 일수에 넣지 않는다
-     · manualStart 가 있으면 발표된 날 안에서만 규칙으로 다시 계산한다 (직접 바꿔 보기) */
-  function mcalcDriver(info, off, who, manualStart, month) {
-    var act = mcalcActualMap(info, who);
-    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates(month);
-    var ann = mdrvAnnMap(dates);
-    var haveActual = !manualStart && dates.length > 0 && act.ok >= dates.length;
-    var d = (info && info.drv) ? info.drv[who] : null;
-    var fw = 1, i;
-    if (haveActual) {
-      for (i = 1; i <= 31; i++) { if (ann[i] && act.map[i] && act.map[i] !== 'off') { fw = i; break; } }
-    } else {
-      fw = mcalFirstWork(off);
-    }
-    var start = manualStart ? manualStart
-      : (haveActual ? act.map[fw] : ((d && d.start) || 'am'));
-    if (start !== 'am' && start !== 'pm') start = 'am';
-    var seq = mcalcMonthSeq(off, haveActual ? act.map : null, start, ann);
-    var cnt = mcalcCounts(seq);
-    return { who: who, act: act, haveActual: haveActual, fw: fw, start: start,
-      seq: seq, cnt: cnt, work: cnt.am + cnt.pm, drv: d };
-  }
-  function mcalcBody(month, route, v) {
-    var off = v.off || [];
-    var info = (mdrvInfo.month === month && mdrvInfo.route === route && mdrvInfo.no === String(v.no)) ? mdrvInfo : null;
-    var manual = (S.admin.mstart === 'am' || S.admin.mstart === 'pm');
-    var ready = !!(info && info.status === 'ready' && info.crew && info.crew.length === 2 && info.drv);
-    var crew = ready ? info.crew : null;
-    var focus = ready ? ((S.admin.mfocus && crew.indexOf(S.admin.mfocus) >= 0) ? S.admin.mfocus : info.focus) : '';
-    var dates = (info && info.dates && info.dates.length) ? info.dates : mdrvMonthDates(month);
-    var ann = mdrvAnnMap(dates);
-    var lastDs = dates.length ? dates[dates.length - 1] : '';
-    var rangeTxt = dates.length ? (dLabel(dates[0]) + '~' + dLabel(lastDs)) : '';
-    var cur, i, fw0, st0, seq0, c0;
-    if (ready) {
-      cur = mcalcDriver(info, off, focus, manual ? S.admin.mstart : '', month);
-    } else {
-      fw0 = mcalFirstWork(off);
-      st0 = manual ? S.admin.mstart : ((info && info.status === 'ready' && info.start) || 'am');
-      seq0 = mcalcMonthSeq(off, null, st0, ann);
-      c0 = mcalcCounts(seq0);
-      cur = { who: '', act: { map: {}, ok: 0, where: {} }, haveActual: false, fw: fw0,
-        start: st0, seq: seq0, cnt: c0, work: c0.am + c0.pm, drv: null };
-    }
-    var cnt = cur.cnt, work = cur.work, seq = cur.seq, fw = cur.fw, start = cur.start;
-    var fwLab = mdShort(month + '-' + (fw < 10 ? '0' : '') + fw);
-    var mFirst = mdShort(month + '-01');
-    var mNum = mdrvMonthNum(month), yNum = mdrvYearNum(month);
-    var prevLab = mdrvPrevLabel(month);
-    var prevNum = mNum - 1; if (prevNum < 1) prevNum = 12;
-    var prevMonthTxt = prevNum + '월';
-    var noData = dates.length === 0;
-    var offTxt = off.map(function (d) { return dLabel(month + '-' + (d < 10 ? '0' : '') + d) + '(' + wdOf(month + '-' + (d < 10 ? '0' : '') + d) + ')'; }).join(', ');
-    var roleTxt = function (r) { return r === 'am' ? '오전(A)' : '오후(P)'; };
-    var drvD = cur.drv;
-    var needCheck = !manual && ready && !cur.haveActual && !!drvD &&
-      (drvD.basis === 'dec' || drvD.basis === 'decx');
-    var seg = noData ? '' : ('<div class="mstartseg">' +
-      '<button type="button" class="' + (start === 'am' ? 'on' : '') + '" data-mstart="am">' + fwLab + ' 오전(A) 시작</button>' +
-      '<button type="button" class="' + (start === 'pm' ? 'on' : '') + '" data-mstart="pm">' + fwLab + ' 오후(P) 시작</button>' +
-      '</div>');
-    var notes = [];
-    if (dates.length) {
-      notes.push('<b>' + rangeTxt + ' 실제 배차표 ' + dates.length + '일치 기준</b>입니다. 배차가 아직 발표되지 않은 ' +
-        (lastDs ? dLabel(addDays(lastDs, 1)) + ' 이후' : '날') + '는 계산에서 제외했습니다.');
-    }
-    if (cur.haveActual) {
-      notes.push('발표된 날은 카페 실제 배차표와 대조해 그대로 맞췄습니다. (다른 차량 대무 포함)');
-      var extra = [], missed = [], planOff, s, w, lab;
-      dates.forEach(function (ds) {
-        var dn = mdrvDayNum(ds);
-        planOff = off.indexOf(dn) >= 0;
-        s = cur.act.map[dn];
-        if (!s) return;
-        if (s === 'off' && !planOff) extra.push(dLabel(ds));
-        if (s !== 'off' && planOff) {
-          w = cur.act.where[dn];
-          lab = dLabel(ds) + '(';
-          if (w) lab += (w.route !== route ? w.route + ' ' : '') +
-            (mdrvMatch(w.vehicle, v.no) ? '' : w.vehicle + '번 ') + (w.role === 'am' ? '오전' : '오후');
-          missed.push(lab + ')');
-        }
-      });
-      if (extra.length) notes.push('월배차표에는 없지만 실제 표에서 쉰 날: ' + extra.join(', '));
-      if (missed.length) notes.push('월배차표에는 휴무지만 실제 표에서 근무한 날: ' + missed.join(', '));
-    } else if (manual) {
-      notes.push('직접 고른 시작 교대로 발표된 날만 규칙으로 다시 계산한 화면입니다. 실제 배차표와 다를 수 있습니다.');
-    } else if (info && info.status === 'ready') {
-      if (noData) {
-        notes.push(yNum + '년 ' + mNum + '월 일배차표가 아직 카페에 올라오지 않아 발표된 날이 없습니다. 일배차표가 올라오면 그날부터 오전(A)·오후(P)·총 근무 일수를 그 표대로 반영합니다.');
-      } else {
-        if (drvD && drvD.basis === 'nov30') {
-          notes.push(prevLab + ' 배차표에서 ' + esc(focus) + ' 님이 ' + roleTxt(drvD.novRole) +
-            ' 근무였습니다. 그 교대를 그대로 이어 ' + fwLab + '은 ' + roleTxt(start) + '입니다.');
-        } else if (drvD && drvD.basis === 'novoff') {
-          notes.push(prevLab + '은 이 차에 타지 않아, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
-            '에서 한 번 뒤집힌 ' + roleTxt(start) + '으로 시작합니다.');
-        } else if (drvD && drvD.basis === 'novlast') {
-          notes.push(prevLab + '은 대체 기사가 운행해, 그 전 마지막 근무일(' + mdShort(drvD.novDate) + ')의 ' + roleTxt(drvD.novRole) +
-            ' 교대를 이어받았습니다.');
-        } else {
-          notes.push(prevMonthTxt + ' 자료에서 기사 교대를 확인하지 못해 ' + mNum + '월 발표된 날 기록과 맞췄습니다. 확인이 필요합니다.');
-        }
-        notes.push('발표된 날의 실제 배차표를 읽지 못해 위 기준으로 계산했습니다.');
+    $('#mcDetOthers').textContent = offVehs.length
+      ? '이 날 월배차 휴무 차량: ' + offVehs.join(', ')
+      : '이 달의 다른 차량 월배차 휴무 기록이 아직 없어요.';
+
+    var cfg = mcStoredMonth(mc.ym, mc.veh);
+    var seqSel = $('#mcInSeq1');
+    if (!seqSel.options.length) {
+      for (var k = 1; k <= MC_TOTAL_SEQ; k++) {
+        var op2 = document.createElement('option');
+        op2.value = String(k);
+        op2.textContent = k + '번';
+        seqSel.appendChild(op2);
       }
     }
-    var crewHtml = '';
-    if (ready) {
-      var rows = crew.map(function (name) {
-        var c = (name === focus) ? cur
-          : mcalcDriver(info, off, name, manual ? (S.admin.mstart === 'am' ? 'pm' : 'am') : '', month);
-        return '<button type="button" class="mdrvrow' + (name === focus ? ' on' : '') + '" data-mfocus="' + esc(name) + '">' +
-          '<span class="mname">' + esc(name) + ' 님</span>' + (S.person === name ? '<span class="me">나</span>' : '') +
-          '<span class="mtot">오전 ' + c.cnt.am + '일 · 오후 ' + c.cnt.pm + '일 · <b>총 근무 ' + c.work + '일</b> · 휴무 ' + c.cnt.off + '일</span></button>';
-      }).join('');
-      crewHtml = '<div class="mdrv">' + rows + '</div>' +
-        '<p class="mcalnote mdrvhint">이름을 누르면 그 기사 기준으로 달력과 일수가 바뀝니다.</p>';
-      if (needCheck) crewHtml += '<p class="mcalnote">기사 교대를 ' + prevMonthTxt + ' 자료로 확정하지 못했습니다. <span class="mchk">확인 필요</span></p>';
-    } else if (info && info.status === 'loading') {
-      crewHtml = '<p class="mcalnote">이 차량 기사 이름을 배차표에서 확인하는 중…</p>';
-    } else if (noData) {
-      crewHtml = '<p class="mcalnote">일배차표가 아직 없어 기사 이름은 표가 올라온 뒤에 보입니다.</p>';
-    } else {
-      crewHtml = '<p class="mcalnote">이 차량의 기사 이름을 배차표에서 찾지 못했습니다. 일수 계산은 그대로 볼 수 있습니다.</p>';
+    seqSel.value = String(cfg.seq1 || 1);
+    $('#mcInShift1').value = cfg.shift1 || 'A';
+    $('#mcInOffText').value = (cfg.off || []).slice().sort(function (a, b) { return a - b; }).join(', ');
+
+    var pick = $('#mcPickGrid');
+    pick.innerHTML = '';
+    var offSet = {};
+    (cfg.off || []).forEach(function (d) { offSet[d] = true; });
+    for (var d2 = 1; d2 <= rows.length; d2++) {
+      (function (dd) {
+        var pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'mc-pick-day' + (offSet[dd] ? ' off' : '');
+        pb.textContent = String(dd);
+        pb.onclick = function () {
+          var next = mcStoredMonth(mc.ym, mc.veh);
+          var s = {};
+          (next.off || []).forEach(function (x) { s[x] = true; });
+          if (s[dd]) delete s[dd]; else s[dd] = true;
+          next.off = Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
+          mcSaveMonth(mc.ym, mc.veh, next);
+          mcRender();
+        };
+        pick.appendChild(pb);
+      })(d2);
     }
-    return '<div class="mcalcbox">' +
-      '<p class="moffline"><b>' + esc(v.no) + '</b>번 차량 월배차표 휴무: ' + esc(offTxt) + ' <span class="moffcnt">· 계획 ' + off.length + '일</span>' +
-        '<span class="moffplan">월배차표 계획값 · 실제와 다를 수 있음</span></p>' +
-      crewHtml +
-      seg +
-      (noData ? '' : ('<div class="msum">' +
-        '<div class="msumbox tot"><b>' + work + '</b><span>총 근무</span></div>' +
-        '<div class="msumbox am"><b>' + cnt.am + '</b><span>오전 A</span></div>' +
-        '<div class="msumbox pm"><b>' + cnt.pm + '</b><span>오후 P</span></div>' +
-        '<div class="msumbox off"><b>' + cnt.off + '</b><span>휴무</span></div>' +
-      '</div>')) +
-      (notes.length ? '<p class="mcalnote mbasis">' + notes.join('<br>') + '</p>' : '') +
-      (noData ? '' : ('<p class="mcalnote mcalwork">발표된 ' + dates.length + '일 기준 총 근무 <b>' + work + '일</b> = 오전 ' + cnt.am + '일 + 오후 ' + cnt.pm + '일 · 휴무 ' + cnt.off + '일</p>')) +
-      mcalcCalHtml(seq, dates.length, month) +
-      '<p class="mcalnote">월배차표 계산 규칙은 휴무일 다음 날마다 오전과 오후가 바뀌는 것입니다. 회색 <b>미정</b> 칸은 배차가 아직 발표되지 않아 계산하지 않은 날입니다(범례 참고).' +
-        ((!noData && fw !== 1 && !cur.haveActual) ? ' ' + mFirst + '은 휴무라 첫 근무일(' + fwLab + ') 기준입니다.' : '') + '</p>' +
-      '</div>';
-  }
-  function mcalcHtml(month, route) {
-    var me = mcalEntry(month);
-    if (me.status === 'idle') { mcalLoad(month); return '<div class="loading">계산 자료를 불러오는 중…</div>'; }
-    if (me.status === 'loading') return '<div class="loading">계산 자료를 불러오는 중…</div>';
-    if (me.status === 'error') return '<div class="emptybox">' + esc(me.error) + '<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
-    var rd = mcalRouteData(month, route);
-    if (!rd) return '';
-    var list = rd.vehicles || [];
-    var mkey = month + '|' + route;
-    var sel = (S.admin.mveh && S.admin.mveh[mkey]) || '';
-    var cur = null;
-    list.forEach(function (v) { if (v.no === sel) cur = v; });
-    var chips = list.map(function (v) {
-      return '<button type="button" class="chip' + (v.no === sel ? ' on' : '') + '" data-mveh="' + esc(v.no) + '">' + esc(v.no) + '</button>';
-    }).join('');
-    var mm = monthlyMonth(month);
-    var html = '<div class="adtochead mcalc-head">🧮 휴무·오전/오후·총 근무일 계산</div>' +
-      '<div class="field"><div class="label">차량번호(순번)</div><div class="chips vchips">' + chips + '</div></div>';
-    if (!cur) return html + '<p class="adhelp">차량번호를 고르면 ' + esc(mm.short) + ' 휴무일과 오전(A)·오후(P)·총 근무 일수를 계산합니다.</p>';
-    return html + mcalcBody(month, route, cur);
   }
 
-  /* ---- 목차 3) 노선별 운행시간표 — 보기 전용.
-          · data/YYYY-MM-DD.json 의 노선별 순번·차량·회차 출발 시각을 표로 보여 준다.
-          · 요일 구분(평일/토요일/일요일·공휴일)은 가장 최근 날짜로 자동 맞추고, 날짜로도 바꿀 수 있다.
-          · 고치는 일은 '배차 및 식단표 수정'에서 한다. ---- */
-  var RT_DAY_TYPES = [
-    { key: 'week', name: '평일' },
-    { key: 'sat', name: '토요일' },
-    { key: 'sun', name: '일요일·공휴일' }
-  ];
-  function rtWdType(wd) { return wd === '토' ? 'sat' : (wd === '일' ? 'sun' : 'week'); }
-  function rtTypeName(k) {
-    for (var i = 0; i < RT_DAY_TYPES.length; i++) if (RT_DAY_TYPES[i].key === k) return RT_DAY_TYPES[i].name;
-    return '평일';
-  }
-  function rtIndexEntry(ds) {
-    for (var i = 0; i < S.index.length; i++) if (S.index[i].date === ds) return S.index[i];
-    return null;
-  }
-  /* 그 요일 종류에서 가장 최근 날짜 — 오늘이 그 종류이면 오늘, 아니면 오늘에 가장 가까운 지난 날 */
-  function rtLatestDate(type) {
-    var today = kstToday(), past = '', future = '';
-    S.index.forEach(function (x) {
-      if (rtWdType(wdOf(x.date)) !== type) return;
-      if (x.date <= today) { if (x.date > past) past = x.date; }
-      else if (!future || x.date < future) future = x.date;
-    });
-    return past || future || '';
-  }
-  function rtState() {
-    var st = S.admin.rt;
-    if (!st) st = S.admin.rt = { route: null, type: null, date: null };
-    if (!st.type) st.type = rtWdType(wdOf(kstToday()));
-    var ent = st.date ? rtIndexEntry(st.date) : null;
-    if (!ent) st.date = rtLatestDate(st.type);
-    ent = st.date ? rtIndexEntry(st.date) : null;
-    if (ent) st.type = rtWdType(wdOf(st.date));
-    if (!st.route || ROUTES.indexOf(st.route) < 0) {
-      var sp = st.date ? personSpot(st.date, S.person) : null;
-      st.route = (sp && sp.route) || ROUTES[0];
-    }
-    return st;
-  }
-
-  function renderAdminRoutes() {
-    var box = $('#adminRoutes');
-    if (!box) return;
-    if (!S.index.length) {
-      box.innerHTML = adminMsgHtml() + '<div class="emptybox">배차 데이터를 불러오는 중…</div>';
-      return;
-    }
-    var st = rtState();
-    var ds = st.date;
-    if (ds && !Object.prototype.hasOwnProperty.call(S.data, ds) && !S.loading[ds]) {
-      S.loading[ds] = true;
-      loadDate(ds).then(function () {
-        delete S.loading[ds];
-        if (S.tab === 'admin' && S.admin.sub === 'routes') renderAdmin();
-      });
-    }
-    var dateMin = S.index.length ? S.index[0].date : '';
-    var dateMax = S.index.length ? S.index[S.index.length - 1].date : '';
-    var typeChips = RT_DAY_TYPES.map(function (t) {
-      var d = rtLatestDate(t.key);
-      return '<button type="button" class="chip rtday' + (t.key === st.type ? ' on' : '') + '" data-rtday="' + t.key + '">' +
-        esc(t.name) + (d ? '<i>최근 ' + esc(dLabel(d)) + '</i>' : '') + '</button>';
-    }).join('');
-    var head = adminMsgHtml() +
-      '<div class="adtochead">🕒 노선별 운행시간표</div>' +
-      '<div class="field"><div class="label">노선</div><div class="chips adroutes rtroutes">' +
-        ROUTES.map(function (rt) {
-          return '<button type="button" class="chip' + (rt === st.route ? ' on' : '') + '" data-rtroute="' + rt + '">' + rt + '</button>';
-        }).join('') + '</div></div>' +
-      '<div class="field"><div class="label">요일 구분</div><div class="chips rtdaytypes">' + typeChips + '</div></div>' +
-      '<div class="adcard rtdatecard"><label class="adin"><span>날짜 (바꾸면 그 날 표로 바뀝니다)</span>' +
-        '<input type="date" id="rtDate" class="adselect" value="' + esc(ds || '') + '"' +
-        (dateMin ? ' min="' + dateMin + '"' : '') + (dateMax ? ' max="' + dateMax + '"' : '') + '></label></div>';
-
-    var d = S.data[ds];
-    if (!d) {
-      box.innerHTML = head + '<div class="emptybox">' + (S.loading[ds]
-        ? '운행시간표를 불러오는 중…'
-        : '이 날짜 운행시간표가 아직 없습니다.<br>다른 날짜를 골라 주세요.') + '</div>';
-      return;
-    }
-    var r = null;
-    (d.routes || []).forEach(function (x) { if (x.route === st.route) r = x; });
-    if (!r) {
-      box.innerHTML = head + '<div class="emptybox">' + esc(ds ? fullLabel(ds) : '') +
-        ' 표에 ' + esc(st.route) + '번은 아직 없습니다.</div>';
-      return;
-    }
-    var vehs = (r.vehicles || []).slice().sort(function (a, b) { return a.no - b.no; });
-    var maxTrip = 0;
-    vehs.forEach(function (v) { maxTrip = Math.max(maxTrip, (v.trips || []).length); });
-
-    var cols = '';
-    for (var i = 1; i <= maxTrip; i++) cols += '<th scope="col">' + i + '회</th>';
-    var rows = vehs.map(function (v) {
-      var b = boundaryOf(st.route, v);
-      var byNo = {};
-      (v.trips || []).forEach(function (t) { byNo[t.no] = t; });
-      var tds = '';
-      for (var n = 1; n <= maxTrip; n++) {
-        var t = byNo[n];
-        var pm = b && n > b;
-        tds += '<td class="' + (pm ? 'rtpm' : 'rtam') + (b && n === b + 1 ? ' rtpfirst' : '') + '">' +
-          (t ? esc(t.depart || t.raw || '—') : '<span class="rtblank">·</span>') + '</td>';
-      }
-      return '<tr><th scope="row" class="rtno">' + esc(v.no) + '</th>' +
-        '<td class="rtveh">' + esc(v.vehicle || '—') + '</td>' + tds + '</tr>';
-    }).join('');
-
-    box.innerHTML = head +
-      '<div class="adhead"><b>' + esc(fullLabel(ds)) + ' · ' + esc(st.route) + '번</b>' +
-        '<span class="cnt">' + vehs.length + '대 · ' + maxTrip + '회</span></div>' +
-      '<div class="rtlegend"><span class="rtlg am">오전</span><span class="rtlg pm">오후</span>' +
-        '<span class="rtlgnote">굵은 세로선이 교대 경계예요. 표는 옆으로 밀어 볼 수 있습니다.</span></div>' +
-      '<div class="rtwrap"><table class="rttable"><thead><tr>' +
-        '<th scope="col" class="rtno">순번</th><th scope="col" class="rtveh">차량</th>' + cols +
-      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="adhelp">' + esc(rtTypeName(st.type)) + ' 표를 가장 최근 날짜로 맞춰 보여 줍니다. 시각을 고치려면 <b>배차 및 식단표 수정</b>에서 하세요.</p>';
-  }
-
-  /* ---- 목차 4) 비상연락망 ----
-     · 연락처 원본(data/contacts.enc.json)은 공개 저장소에 두지 않는다. 2026-12-10 개인정보 보호를 위해
-       저장소에서 내렸고, 파일이 없으면 목록 대신 안내 문구만 보여 준다(오류·빈 화면 없이).
-     · 관리자 잠금을 풀고 이 화면을 열 때만 읽어서 보여 주고, 잠그면 메모리·세션에서 지운다.
-     · 일반 탭(내 배차·전체 조회·주간 식단표)에서는 이 자료를 읽지도 그리지도 않는다.
-     · 이름·번호를 고치거나 추가·삭제한 '내역'만 이 기기(localStorage)에 남기고 원본은 건드리지 않는다.
-       '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
-  var CT_URL = 'data/contacts.enc.json';
-  /* 연락처 원본을 공개 저장소에서 내렸다 (2026-12-10 개인정보 보호).
-     다시 올릴 때는 이 값을 false 로 바꾸면 아래 읽기·복호화 경로가 그대로 살아난다. */
-  var CT_OFF = true;
-  var CT_OFF_MSG = '비공개 보호를 위해 연락처 데이터가 제거되었습니다.';
-  var CT_SS_KEY = 'dj_ct_plain_v1';          // sessionStorage: 이번에 연 동안만 두는 복호화본
+  /* ---- 📞 비상연락망 ----
+     · 전화번호는 공개 저장소에 절대 올리지 않는다 (data/contacts*.json 커밋 금지).
+     · 사용자가 폰에 보관한 contacts.enc.json(암호화) 또는 contacts.json(평문)을 파일로 한 번 골라
+       이 기기(localStorage: dj_ct_saved_v1)에만 저장한다. 다음부터는 이 저장본을 바로 연다.
+     · contacts.enc.json 은 관리 비밀번호(4186)로 풀고(keyStreamBytes), 잠그면 메모리·세션에서 지운다.
+     · 이름·번호를 고치거나 추가·삭제한 '내역'만 따로 이 기기(localStorage: dj_admin_contacts_v1)에 남기고
+       원본 저장본은 건드리지 않는다. '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
+  var CT_SAVE_KEY = 'dj_ct_saved_v1';        // localStorage: 이 기기에만 저장하는 연락처 원본(복호화된 목록)
+  var CT_SS_KEY = 'dj_ct_plain_v1';          // sessionStorage: 이번에 연 동안만 두는 복사본 (잠그면 지운다)
   var CT_EDIT_KEY = 'dj_admin_contacts_v1';  // localStorage: 이 기기에서 고친 이름·번호·추가·삭제 내역
 
   var ct = { status: 'idle', error: '', data: null, doc: null, pw: '', loading: null, q: '',
-    mode: false, edit: null, del: null, add: null, reset: false, msg: '' };
+    mode: false, edit: null, del: null, add: null, reset: false, msg: '', pendingDoc: null };
 
   var CT_CALL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8c1.2 2.3 3.1 4.2 5.4 5.4l1.8-1.8c.3-.3.7-.4 1.1-.2 1.2.4 2.5.6 3.8.6.6 0 1 .4 1 1V19c0 .6-.4 1-1 1C10.6 20 4 13.4 4 5c0-.6.5-1 1-1h3.2c.6 0 1 .4 1 1 0 1.3.2 2.6.6 3.8.1.4 0 .8-.2 1.1l-2 1.9z"/></svg>';
 
@@ -2810,52 +2313,109 @@
   function ctClear() {
     ct.status = 'idle'; ct.error = ''; ct.data = null; ct.doc = null; ct.loading = null; ct.pw = ''; ct.q = '';
     ct.mode = false; ct.edit = null; ct.del = null; ct.add = null; ct.reset = false; ct.msg = '';
+    ct.pendingDoc = null;
     ssSet(CT_SS_KEY, null);
   }
   function ctRender() {
-    if (S.tab === 'admin' && S.admin.sub === 'contacts' && adminAuthed()) renderAdminContacts();
+    if (S.tab === 'admin' && S.admin.tab === 'contacts' && adminAuthed()) renderAdminContacts();
   }
-  function ctLoad(pw) {
+  function ctSaveLocal(data) {
+    try { window.localStorage.setItem(CT_SAVE_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+  function ctLocalData() {
+    var raw = storeGet(CT_SAVE_KEY);
+    if (!raw) return null;
+    try {
+      var d = JSON.parse(raw);
+      return (d && typeof d === 'object' && Array.isArray(d.members)) ? d : null;
+    } catch (e) { return null; }
+  }
+  /* 이 기기에 저장된 연락처를 연다. 서버에서 받아오지 않는다 (공개 저장소에 전화번호 없음). */
+  function ctLoad() {
     if (ct.loading) return ct.loading;
-    if (pw != null && pw !== '') ct.pw = String(pw);
-    if (!ct.pw) { ct.status = 'needpw'; ctRender(); return Promise.resolve(); }
     var saved = ssGet(CT_SS_KEY);
     if (saved) {
       try { ctApply(JSON.parse(saved)); ctRender(); return Promise.resolve(); }
       catch (e) { ssSet(CT_SS_KEY, null); }
     }
-    ct.status = 'loading'; ct.error = '';
+    var local = ctLocalData();
+    if (local) {
+      try { ssSet(CT_SS_KEY, JSON.stringify(local)); } catch (e) {}
+      ctApply(local);
+      ctRender();
+      return Promise.resolve();
+    }
+    ct.status = 'idle';
+    ct.error = '';
     ctRender();
-    ct.loading = fetch(CT_URL + '?t=' + nowMs(), { cache: 'no-store' }).then(function (res) {
-      if (!res || !res.ok) {
-        var e1 = new Error('http');
-        e1.code = (res && res.status === 404) ? 'gone' : 'http';
-        throw e1;
+    return Promise.resolve();
+  }
+  /* 숨겨 둔 <input type="file"> 을 눌러 폰에 보관한 contacts.enc.json(또는 contacts.json)을 고르게 한다 */
+  function ctPickFile() {
+    var f = $('#ctFile');
+    if (f) { try { f.click(); } catch (e) {} }
+  }
+  /* 고른 파일을 읽어 이 기기(localStorage)에만 저장한다.
+     · payload 가 있으면(암호화 파일) 관리 비밀번호로 풀어서 저장
+     · members 배열이 있으면(평문 JSON) 그대로 저장 */
+  function ctReadFile(file) {
+    if (!file) return;
+    ct.error = '';
+    var reader = new FileReader();
+    reader.onload = function () {
+      var doc = null;
+      try { doc = JSON.parse(String(reader.result || '')); } catch (e) { doc = null; }
+      if (!doc || typeof doc !== 'object') {
+        ct.status = 'idle';
+        ct.error = '연락처 파일을 읽지 못했습니다. contacts.enc.json 또는 contacts.json 파일을 골라 주세요.';
+        ctRender();
+        return;
       }
-      return res.json();
-    }).then(function (doc) {
-      ct.loading = null;
-      var data = null, bad = false;
-      try { data = ctDecrypt(ct.pw, doc && doc.payload); } catch (err) { bad = true; }
-      if (!data || !Array.isArray(data.members)) bad = true;
-      if (bad) { var e2 = new Error('decrypt'); e2.code = 'decrypt'; throw e2; }
-      try { ssSet(CT_SS_KEY, JSON.stringify(data)); } catch (err) {}
-      ctApply(data);
+      if (doc.payload) {
+        ct.pendingDoc = doc;
+        if (adminPwMem) { ctDecryptPending(adminPwMem); }
+        else { ct.status = 'needpw'; ct.error = ''; ctRender(); }
+        return;
+      }
+      if (!Array.isArray(doc.members)) {
+        ct.status = 'idle';
+        ct.error = '연락처 파일 형식이 아닙니다. contacts.enc.json 또는 contacts.json 파일을 골라 주세요.';
+        ctRender();
+        return;
+      }
+      ct.pendingDoc = null;
+      ctSaveLocal(doc);
+      try { ssSet(CT_SS_KEY, JSON.stringify(doc)); } catch (e) {}
+      ctApply(doc);
       ctRender();
-    }).catch(function (err) {
-      ct.loading = null;
-      var dec = !!(err && err.code === 'decrypt');
-      var gone = !!(err && err.code === 'gone');
-      ct.status = dec ? 'needpw' : (gone ? 'gone' : 'error');
-      ct.error = dec
-        ? '비밀번호가 맞지 않습니다. 관리 비밀번호로 다시 열어 주세요.'
-        : (gone
-          ? CT_OFF_MSG
-          : '연락처를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요.');
-      if (dec) ct.pw = '';
+    };
+    reader.onerror = function () {
+      ct.status = 'idle';
+      ct.error = '파일을 읽지 못했습니다. 다시 한 번 골라 주세요.';
       ctRender();
-    });
-    return ct.loading;
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+  /* 암호화된 연락처 파일(payload)을 관리 비밀번호로 푼다 */
+  function ctDecryptPending(pw) {
+    var doc = ct.pendingDoc;
+    if (!doc) { ct.status = 'idle'; ctLoad(); return false; }
+    var data = null, bad = false;
+    try { data = ctDecrypt(pw, doc.payload); } catch (e) { bad = true; }
+    if (!data || !Array.isArray(data.members)) bad = true;
+    if (bad) {
+      ct.status = 'needpw';
+      ct.error = '비밀번호가 맞지 않습니다. 관리 비밀번호로 다시 열어 주세요.';
+      ctRender();
+      return false;
+    }
+    ct.pendingDoc = null;
+    ctSaveLocal(data);
+    try { ssSet(CT_SS_KEY, JSON.stringify(data)); } catch (e) {}
+    ctApply(data);
+    ct.msg = '연락처 파일을 이 기기에만 저장했습니다.';
+    ctRender();
+    return true;
   }
   function ctFilter() {
     var ms = (ct.data && ct.data.members) || [];
@@ -2954,7 +2514,7 @@
     var fixed = ctEditChars();
     var mains = (d.mainContacts || []).map(ctMainRowHtml).join('') ||
       '<div class="ctempt">주요 연락처가 없습니다.</div>';
-    var head = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span>' +
+    var head = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span>' +
       (fixed ? '<span class="ctfixed">' + fixed + '곳 고침</span>' : '') + '</div>';
     var bar = '<div class="ctbar">' +
       '<button type="button" class="ctact primary" data-ctaddopen="1">＋ 연락처 추가</button>' +
@@ -2977,7 +2537,9 @@
       '<div class="listhead" id="ctHead"></div>' +
       '<div class="ctrows" id="ctRows"></div>' +
       resetHtml +
-      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 고친 내용은 이 기기에만 저장되고, 관리자 잠금을 잠그면 목록은 바로 지워집니다.</p>';
+      '<div class="ctreset"><button type="button" class="ctlinkbtn" data-ctpick="2">다른 연락처 파일 불러오기 (.json)</button></div>' +
+      '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
+      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 이 목록은 이 기기(localStorage)에만 저장되고, 공개 저장소에는 올라가지 않습니다. 관리자 잠금을 잠그면 화면의 목록은 바로 지워집니다.</p>';
   }
   function ctUnlock() {
     var inp = $('#ctPw'), v = inp ? inp.value : '';
@@ -2992,8 +2554,8 @@
       return;
     }
     adminPwMem = v;
-    ct.status = 'idle'; ct.error = ''; ct.msg = '';
-    ctLoad(v);
+    ct.error = '';
+    ctDecryptPending(v);
   }
   function ctRefresh() { ctApply(ct.doc); renderAdminContacts(); }
 
@@ -3108,27 +2670,30 @@
   function renderAdminContacts() {
     var box = $('#adminContacts');
     if (!box) return;
-    if (CT_OFF) {
-      box.innerHTML = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
-        '<div class="emptybox">' + esc(CT_OFF_MSG) + '</div>';
-      return;
-    }
-    if (ct.status === 'idle') { ctLoad(adminPwMem || null); if (ct.status === 'idle') return; }
+    if (ct.status === 'idle' && ctLocalData()) { ctLoad(); return; }
     var body;
-    if (ct.status === 'ready') body = ctBodyHtml();
-    else if (ct.status === 'needpw') {
-      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+    if (ct.status === 'idle') {
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
+        '<div class="adcard ctupload">' +
+          '<div class="ctupload-ico" aria-hidden="true">📞</div>' +
+          '<p class="ctupload-title">이 기기에만 저장하는 비상연락망</p>' +
+          '<p class="ctupload-help">공개 저장소에는 전화번호를 올리지 않아요. 폰에 보관한 <b>contacts.enc.json</b> 파일을 한 번만 골라 주시면 이 기기(<b>localStorage</b>)에만 저장되고 다음부터 바로 열립니다.</p>' +
+          (ct.error ? '<p class="ctupload-err">' + esc(ct.error) + '</p>' : '') +
+          '<button type="button" class="ctact primary ctupload-btn" data-ctpick="1">📂 연락처 파일 불러오기 (.json)</button>' +
+          '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
+        '</div>';
+    } else if (ct.status === 'ready') {
+      body = ctBodyHtml();
+    } else if (ct.status === 'needpw') {
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
         '<h2 class="locktitle">비밀번호 확인</h2>' +
-        '<p class="locksub">관리 비밀번호를 한 번 더 입력해 주세요</p>' +
+        '<p class="locksub">연락처 파일을 풀려면 관리 비밀번호를 한 번 더 입력해 주세요</p>' +
         '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
         '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
-    } else if (ct.status === 'gone' || ct.status === 'error') {
-      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
-        '<div class="emptybox">' + esc(ct.error || '연락처를 불러오지 못했습니다.') + '</div>';
     } else {
-      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">관리자만</span></div>' +
+      body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="loading">비상연락망을 여는 중…</div>';
     }
     box.innerHTML = body;
@@ -3145,553 +2710,6 @@
         } catch (e) {}
       }
     }
-  }
-
-  /* 기기에서 고른 사진을 줄여서 localStorage에 넣는다 */
-  /* 카페 스크린샷처럼 위아래 검은 여백·아래 미리보기 줄이 붙은 사진은 표 부분만 잘라 낸다.
-     잘라 낼 곳을 찾지 못하면(사진 등) 원본 그대로 둔다. */
-  function monthlyCropCanvas(cv) {
-    try {
-      var W = cv.width, H = cv.height;
-      if (W < 80 || H < 80) return null;
-      var data = cv.getContext('2d').getImageData(0, 0, W, H).data;
-      var sx = Math.max(1, Math.round(W / 200));
-      var bright = function (x, y) {
-        var i = (y * W + x) * 4;
-        return (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) > 90;
-      };
-      var x, y, c, cols = Math.ceil(W / sx);
-      var rowFrac = new Array(H);
-      for (y = 0; y < H; y++) {
-        c = 0;
-        for (x = 0; x < W; x += sx) if (bright(x, y)) c++;
-        rowFrac[y] = c / cols;
-      }
-      /* 밝은 줄이 이어지는 구간 — 사이가 살짝 어두운 것은 같은 표로 본다 */
-      var bands = [], start = -1, gap = 0, maxGap = Math.max(4, Math.round(H * 0.02));
-      for (y = 0; y < H; y++) {
-        if (rowFrac[y] > 0.45) {
-          if (start < 0) start = y;
-          gap = 0;
-        } else if (start >= 0) {
-          gap++;
-          if (gap > maxGap) { bands.push([start, y - gap]); start = -1; }
-        }
-      }
-      if (start >= 0) bands.push([start, H - 1]);
-      bands = bands.filter(function (bd) { return bd[1] - bd[0] > H * 0.05; });
-      if (!bands.length) return null;
-      var best = bands[0];
-      bands.forEach(function (bd) { if (bd[1] - bd[0] > best[1] - best[0]) best = bd; });
-      var top = best[0], bot = best[1];
-      var colFrac = new Array(W);
-      for (x = 0; x < W; x++) {
-        c = 0;
-        for (y = top; y <= bot; y += 2) if (bright(x, y)) c++;
-        colFrac[x] = c / (Math.floor((bot - top) / 2) + 1);
-      }
-      var left = -1, right = -1;
-      for (x = 0; x < W; x++) if (colFrac[x] > 0.3) { if (left < 0) left = x; right = x; }
-      if (left < 0) return null;
-      var mw = right - left + 1, mh = bot - top + 1;
-      if (mw < W * 0.4 || mw * mh < W * H * 0.04) return null;
-      var out = document.createElement('canvas');
-      out.width = mw;
-      out.height = mh;
-      out.getContext('2d').drawImage(cv, left, top, mw, mh, 0, 0, mw, mh);
-      return out;
-    } catch (e) { return null; }
-  }
-
-  function monthlyUpload(file) {
-    if (!file) return;
-    if (file.type && !/^image\//.test(file.type)) {
-      S.admin.msg = '사진 파일을 골라 주세요.';
-      renderAdmin();
-      return;
-    }
-    var month = S.admin.mmonth || monthlyDefaultMonth();
-    var route = S.admin.mroute || monthlyMonth(month).routes[0];
-    var mkey = monthlyImgKey(month, route);
-    var fr = new FileReader();
-    fr.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        var maxW = 1400, w = img.width || maxW, h = img.height || maxW;
-        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
-        var data = fr.result;
-        try {
-          var cv = document.createElement('canvas');
-          cv.width = w; cv.height = h;
-          cv.getContext('2d').drawImage(img, 0, 0, w, h);
-          var cut = monthlyCropCanvas(cv);
-          data = (cut || cv).toDataURL('image/jpeg', 0.82);
-        } catch (e) {}
-        var all = monthlyImgs();
-        all[mkey] = data;
-        try {
-          window.localStorage.setItem(MONTHLY_KEY, JSON.stringify(all));
-        } catch (e) {
-          S.admin.msg = '저장 공간이 부족해 사진을 넣지 못했습니다. 더 작은 사진으로 다시 해 주세요.';
-          renderAdmin();
-          return;
-        }
-        S.admin.msg = route + '번 ' + monthlyMonth(month).short + ' 배차표 사진을 바꿨습니다. (이 기기에만 저장) 원본으로 되돌리려면 아래 버튼을 누르세요.';
-        renderAdmin();
-      };
-      img.onerror = function () {
-        S.admin.msg = '사진을 읽지 못했습니다. 다른 사진으로 다시 해 주세요.';
-        renderAdmin();
-      };
-      img.src = fr.result;
-    };
-    fr.onerror = function () {
-      S.admin.msg = '사진을 읽지 못했습니다. 다른 사진으로 다시 해 주세요.';
-      renderAdmin();
-    };
-    fr.readAsDataURL(file);
-  }
-
-  function monthlyReset() {
-    var month = S.admin.mmonth || monthlyDefaultMonth();
-    var route = S.admin.mroute || monthlyMonth(month).routes[0];
-    var mkey = monthlyImgKey(month, route);
-    var all = monthlyImgs();
-    if (!all[mkey]) return;
-    delete all[mkey];
-    storeJsonSet(MONTHLY_KEY, all);
-    S.admin.msg = route + '번 ' + monthlyMonth(month).short + ' 배차표를 원본 사진으로 되돌렸습니다.';
-    renderAdmin();
-  }
-
-  function adminTryUnlock() {
-    var input = $('#adminPw'), err = $('#adminErr'), card = $('#lockCard');
-    var v = input ? input.value : '';
-    if (sha256Hex(v) === ADMIN_PW_HASH) {
-      ssSet(ADMIN_AUTH_KEY, '1');
-      adminPwMem = v;
-      if (input) input.value = '';
-      if (err) err.hidden = true;
-      S.admin.msg = '';
-      renderAdmin();
-      return true;
-    }
-    if (err) err.hidden = false;
-    if (card) {
-      card.classList.remove('shake');
-      void card.offsetWidth;
-      card.classList.add('shake');
-    }
-    if (input) {
-      input.value = '';
-      try { input.focus(); } catch (e) {}
-    }
-    return false;
-  }
-
-  function adminLockNow() {
-    ssSet(ADMIN_AUTH_KEY, null);
-    adminPwMem = '';
-    S.admin.sub = 'home';
-    S.admin.edit = null;
-    S.admin.noticeEdit = null;
-    S.admin.del = null;
-    S.admin.draft = {};
-    S.admin.msg = '';
-    /* 비상연락망은 잠그면 메모리·세션에서 바로 지운다 */
-    ctClear();
-    var err = $('#adminErr');
-    if (err) err.hidden = true;
-    var box = $('#adminExportBox');
-    if (box) { box.hidden = true; box.value = ''; }
-    var msg = $('#adminExportMsg');
-    if (msg) msg.hidden = true;
-    renderAdmin();
-  }
-
-  /* ---- 공지사항 ---- */
-  function renderAdminNotice() {
-    var box = $('#adminNotice');
-    if (!box) return;
-    var list = noticesAll().slice().sort(function (a, b) { return (b.stamp || 0) - (a.stamp || 0); });
-    var editing = null;
-    list.forEach(function (n) { if (n.id && n.id === S.admin.noticeEdit) editing = n; });
-    var draft = S.admin.draft || {};
-    var title = draft.title != null ? draft.title : (editing ? (editing.title || '') : '');
-    var body = draft.body != null ? draft.body : (editing ? (editing.body || '') : '');
-
-    var itemsHtml = list.length ? list.map(function (n) {
-      var on = !!n.active;
-      var del = S.admin.del === n.id;
-      return '<div class="nitem' + (on ? '' : ' off') + '">' +
-        '<div class="nitemtop"><b>' + esc(n.title || '제목 없음') + '</b>' +
-        '<span class="nstate' + (on ? ' on' : '') + '">' + (on ? '보임' : '숨김') + '</span></div>' +
-        (n.body ? '<div class="nitemsub">' + esc(n.body).replace(/\n/g, '<br>') + '</div>' : '') +
-        (del
-          ? '<div class="nitemacts"><span class="nask">정말 삭제할까요?</span>' +
-            '<button type="button" class="adbtn danger" data-ndelok="' + esc(n.id) + '">삭제</button>' +
-            '<button type="button" class="adbtn" data-ndelno="1">취소</button></div>'
-          : '<div class="nitemacts">' +
-            '<button type="button" class="adbtn" data-ntog="' + esc(n.id) + '">' + (on ? '숨기기' : '다시 보이기') + '</button>' +
-            '<button type="button" class="adbtn" data-nedit="' + esc(n.id) + '">수정</button>' +
-            '<button type="button" class="adbtn danger" data-ndel="' + esc(n.id) + '">삭제</button></div>') +
-        '</div>';
-    }).join('') : '<div class="emptybox">아직 올린 공지가 없습니다.<br>위에서 첫 공지를 등록해 보세요.</div>';
-
-    box.innerHTML = adminMsgHtml() +
-      '<div class="adcard">' +
-      '<div class="adcardhead"><b>' + (editing ? '공지 수정' : '새 공지 올리기') + '</b>' +
-      (editing ? '<span class="adsub">수정 중</span>' : '') + '</div>' +
-      '<label class="adin"><span>제목</span><input id="adNTitle" type="text" value="' + esc(title) + '" placeholder="예: 내일 64번 차량 교체" autocomplete="off"></label>' +
-      '<label class="adin"><span>내용</span><textarea id="adNBody" rows="3" placeholder="기사님들께 알릴 내용을 적어 주세요">' + esc(body) + '</textarea></label>' +
-      '<div class="adrowacts">' +
-      '<button type="button" class="adbtn primary" data-nsave="1">' + (editing ? '수정 저장' : '등록') + '</button>' +
-      (editing ? '<button type="button" class="adbtn" data-ncancel="1">취소</button>' : '') +
-      '</div></div>' +
-      '<div class="adcard"><div class="adcardhead"><b>올린 공지</b><span class="adsub">' + list.length + '건</span></div>' +
-      itemsHtml + '</div>' +
-      '<p class="adhelp">보이는 공지는 <b>내 배차</b> 탭 맨 위에 뜹니다. 새 공지를 올리거나 다시 보이게 하면 기사님 화면에 다시 나타나고, ×를 누르면 접힙니다.</p>';
-  }
-
-  function noticeSave() {
-    var title = (($('#adNTitle') || {}).value || '').trim();
-    var body = (($('#adNBody') || {}).value || '').trim();
-    if (!title && !body) { setPanelMsg('제목이나 내용을 적어 주세요.'); return; }
-    var stamp = nowMs();
-    var list = noticesAll();
-    if (S.admin.noticeEdit) {
-      list = list.map(function (n) {
-        if (n.id !== S.admin.noticeEdit) return n;
-        return { id: n.id, title: title, body: body, active: true, stamp: stamp };
-      });
-      S.admin.msg = '공지를 수정했습니다.';
-    } else {
-      list.push({ id: 'n' + stamp, title: title, body: body, active: true, stamp: stamp });
-      S.admin.msg = '공지를 등록했습니다. 내 배차 탭 맨 위에 보입니다.';
-    }
-    storeJsonSet(NOTICE_KEY, list);
-    S.admin.noticeEdit = null;
-    S.admin.draft = {};
-    S.admin.del = null;
-    render();
-  }
-
-  /* ---- 목차 2) 운행시간표 · 배차 수정 ---- */
-  function ensureAdminDate() {
-    if (!S.index.length) return;
-    var dates = S.index.map(function (x) { return x.date; });
-    if (S.admin.date && dates.indexOf(S.admin.date) >= 0) return;
-    var today = kstToday(), pick = null, i;
-    for (i = 0; i < dates.length; i++) if (dates[i] === today) { pick = today; break; }
-    if (!pick) for (i = 0; i < dates.length; i++) if (dates[i] > today) { pick = dates[i]; break; }
-    S.admin.date = pick || dates[dates.length - 1] || dates[0];
-    S.admin.route = null;
-    S.admin.edit = null;
-  }
-
-  function renderAdminDispatch() {
-    var box = $('#adminDispatch');
-    if (!box) return;
-    ensureAdminDate();
-    if (!S.index.length) {
-      box.innerHTML = adminMsgHtml() + '<div class="emptybox">배차 데이터를 불러오는 중…</div>';
-      return;
-    }
-    var ds = S.admin.date;
-    var loaded = Object.prototype.hasOwnProperty.call(S.data, ds);
-    if (!loaded && !S.loading[ds]) {
-      S.loading[ds] = true;
-      loadDate(ds).then(function () {
-        delete S.loading[ds];
-        if (S.tab === 'admin' && S.admin.sub === 'edit' && S.admin.editTab !== 'menu') renderAdmin();
-      });
-    }
-    var ovAll = overridesAll();
-    var dateOpts = S.index.map(function (x) {
-      return '<option value="' + esc(x.date) + '"' + (x.date === ds ? ' selected' : '') + '>' +
-        fullLabel(x.date) + (ovAll[x.date] ? ' · 수정' : '') + '</option>';
-    }).join('');
-    var head = adminMsgHtml() +
-      '<div class="adtochead">🕒 운행시간표 · 배차 수정</div>' +
-      '<div class="adcard">' +
-      '<label class="adin"><span>날짜</span><select id="adDate" class="adselect">' + dateOpts + '</select></label>' +
-      '</div>';
-
-    var d = S.data[ds];
-    if (!d) {
-      box.innerHTML = head + '<div class="emptybox">' + (S.loading[ds]
-        ? '배차표를 불러오는 중…'
-        : '이 날짜 배차표가 아직 없습니다.<br>다른 날짜를 골라 주세요.') + '</div>';
-      return;
-    }
-
-    var have = (d.routes || []).map(function (r) { return r.route; });
-    if (!S.admin.route || have.indexOf(S.admin.route) < 0) {
-      S.admin.route = have[0] || ROUTES[0];
-      S.admin.edit = null;
-    }
-    var route = S.admin.route;
-    var r = null;
-    (d.routes || []).forEach(function (x) { if (x.route === route) r = x; });
-
-    var chips = ROUTES.map(function (rt) {
-      var ok = have.indexOf(rt) >= 0;
-      return '<button type="button" class="chip' + (rt === route ? ' on' : '') + (ok ? '' : ' off') + '"' +
-        ' data-aroute="' + rt + '"' + (ok ? '' : ' disabled aria-disabled="true"') + '>' + rt + '</button>';
-    }).join('');
-
-    var routeOv = (ovAll[ds] || {})[route] || {};
-    var hasOv = Object.keys(routeOv).length > 0;
-    var rows = [];
-    if (r) {
-      (r.vehicles || []).slice().sort(function (a, b) { return a.no - b.no; }).forEach(function (v) {
-        rows.push(adminRowHtml(ds, route, v, routeOv, hasOv));
-      });
-    }
-
-    box.innerHTML = head +
-      '<div class="field"><div class="label">노선</div><div class="chips adroutes">' + chips + '</div></div>' +
-      '<div class="adhead"><b>' + fullLabel(ds) + ' · ' + esc(route) + '번</b>' +
-      '<span class="cnt">' + (r ? (r.vehicles || []).length + '대' : '준비 중') + '</span></div>' +
-      (r ? rows.join('') : '<div class="emptybox">이 날짜 표에 ' + esc(route) + '번은 아직 없습니다.</div>') +
-      (hasOv ? '<button type="button" class="adbtn wide" data-arevert="1">이 날짜·노선 원본으로 되돌리기</button>' : '') +
-      '<p class="adhelp">순번·차량과 오전·오후 기사 이름, 회차 시각을 볼 수 있어요. <b>수정</b>을 누르면 그 줄을 바로 고칠 수 있고, 저장하면 이 기기의 <b>내 배차</b>·<b>전체 조회</b>에 바로 반영됩니다.</p>';
-  }
-
-  function adminRowHtml(ds, route, v, routeOv, hasOv) {
-    var key = vehKey(v);
-    var edited = !!(routeOv && routeOv[key]);
-    var editing = S.admin.edit === key;
-    var tripsTxt = (v.trips || []).map(function (t) { return esc(t.depart || t.raw || '—'); }).join(' · ');
-    var top = '<div class="adrowtop"><b>순번 ' + esc(v.no) + '</b>' +
-      '<span class="adveh">차량 ' + esc(v.vehicle || '—') + '번</span>' +
-      (edited ? '<span class="adbadge">수정됨</span>' : '') +
-      '<button type="button" class="adbtn small" data-aedit="' + esc(key) + '">' + (editing ? '닫기' : '수정') + '</button></div>';
-    if (!editing) {
-      return '<div class="adrow" data-veh="' + esc(key) + '">' + top +
-        '<div class="adnames">오전 ' + (v.am_driver ? esc(v.am_driver) : '<i>이름 없음</i>') +
-        '<span class="sep">·</span>오후 ' + (v.pm_driver ? esc(v.pm_driver) : '<i>이름 없음</i>') + '</div>' +
-        '<div class="adtrips">' + tripsTxt + '</div></div>';
-    }
-    var tripInputs = (v.trips || []).map(function (t) {
-      return '<label class="tripin"><span>' + esc(t.no) + '회</span>' +
-        '<input type="text" inputmode="text" data-trip="' + esc(t.no) + '" value="' + esc(t.depart || '') + '" placeholder="04:40" maxlength="5"></label>';
-    }).join('');
-    return '<div class="adrow editing" data-veh="' + esc(key) + '">' + top +
-      '<div class="adform">' +
-      '<label class="adin"><span>오전 기사</span><input type="text" data-f="am" value="' + esc(v.am_driver || '') + '" placeholder="이름"></label>' +
-      '<label class="adin"><span>오후 기사</span><input type="text" data-f="pm" value="' + esc(v.pm_driver || '') + '" placeholder="이름"></label>' +
-      '<div class="adtripwrap">' + tripInputs + '</div>' +
-      '<div class="adrowacts"><button type="button" class="adbtn primary" data-asave="' + esc(key) + '">저장</button>' +
-      '<button type="button" class="adbtn" data-acancel="1">취소</button></div>' +
-      '</div></div>';
-  }
-
-  function saveDispatchRow(row) {
-    if (!row) return;
-    var ds = S.admin.date, route = S.admin.route;
-    var amEl = row.querySelector('[data-f="am"]'), pmEl = row.querySelector('[data-f="pm"]');
-    var am = amEl ? amEl.value.trim() : '';
-    var pm = pmEl ? pmEl.value.trim() : '';
-    var trips = {}, bad = '';
-    Array.prototype.forEach.call(row.querySelectorAll('[data-trip]'), function (inp) {
-      var no = inp.getAttribute('data-trip');
-      var v = (inp.value || '').trim();
-      if (!v) return;
-      var m = v.match(/^(\d{1,2}):(\d{2})$/);
-      if (!m) { bad = v; return; }
-      trips[no] = ('0' + m[1]).slice(-2) + ':' + m[2];
-    });
-    if (bad) { setPanelMsg('회차 시각은 04:40 처럼 적어 주세요. (' + bad + ')'); return; }
-    var key = row.getAttribute('data-veh');
-    var all = overridesAll();
-    all[ds] = all[ds] || {};
-    all[ds][route] = all[ds][route] || {};
-    all[ds][route][key] = { am: am, pm: pm, trips: trips };
-    storeJsonSet(OVERRIDE_KEY, all);
-    pruneDispatchOverride(ds, route, key);
-    reapplyDay(ds);
-    S.admin.edit = null;
-    S.admin.msg = '배차표를 저장했습니다. 내 배차·전체 조회에 바로 반영됩니다.';
-    render();
-  }
-
-  /* 원본과 똑같아지면 수정 내역에서 지운다 ('수정됨' 표시가 남지 않게) */
-  function pruneDispatchOverride(ds, route, key) {
-    var rawDay = S.raw[ds];
-    if (!rawDay) return;
-    var r = null, v = null;
-    (rawDay.routes || []).forEach(function (x) { if (x.route === route) r = x; });
-    if (!r) return;
-    (r.vehicles || []).forEach(function (x) { if (vehKey(x) === key) v = x; });
-    if (!v) return;
-    var all = overridesAll();
-    var o = all[ds] && all[ds][route] && all[ds][route][key];
-    if (!o) return;
-    var same = (o.am || '') === (v.am_driver || '') && (o.pm || '') === (v.pm_driver || '');
-    if (same) {
-      (v.trips || []).forEach(function (t) {
-        var tv = o.trips && o.trips[String(t.no)];
-        if (tv != null && tv !== '' && tv !== (t.depart || '')) same = false;
-      });
-    }
-    if (!same) return;
-    delete all[ds][route][key];
-    if (!Object.keys(all[ds][route]).length) delete all[ds][route];
-    if (!Object.keys(all[ds]).length) delete all[ds];
-    storeJsonSet(OVERRIDE_KEY, all);
-  }
-
-  function revertRouteOverrides() {
-    var ds = S.admin.date, route = S.admin.route;
-    var all = overridesAll();
-    if (all[ds] && all[ds][route]) {
-      delete all[ds][route];
-      if (!Object.keys(all[ds]).length) delete all[ds];
-      storeJsonSet(OVERRIDE_KEY, all);
-      reapplyDay(ds);
-      S.admin.msg = fullLabel(ds) + ' ' + route + '번을 원본으로 되돌렸습니다.';
-    }
-    S.admin.edit = null;
-    render();
-  }
-
-  /* ---- 식단표 수정 ---- */
-  function splitMenu(txt) {
-    return String(txt || '').split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
-  }
-
-  function renderAdminMenu() {
-    var box = $('#adminMenu');
-    if (!box) return;
-    if (!S.menu.data) {
-      loadMenu().then(function () { if (S.tab === 'admin' && S.admin.sub === 'edit' && S.admin.editTab === 'menu') renderAdmin(); });
-    }
-    var weeks = menuWeeks().slice().sort(function (a, b) {
-      return String(a.start) < String(b.start) ? -1 : (String(a.start) > String(b.start) ? 1 : 0);
-    });
-    if (!weeks.length) {
-      box.innerHTML = adminMsgHtml() + '<div class="adtochead">🍚 식단표 수정</div>' +
-        '<div class="emptybox">' + (S.menu.loading
-        ? '식단표를 불러오는 중…' : '아직 식단표가 없습니다.<br>카페에 주간식단표가 올라오면 여기서 고칠 수 있습니다.') + '</div>';
-      return;
-    }
-    /* 처음 열면 이번 주(오늘이 낀 주)부터 보여 준다 */
-    if (!S.admin.weekInit) {
-      var todayDs = kstToday(), idx = -1;
-      weeks.forEach(function (w, i) {
-        if (idx < 0 && todayDs >= String(w.start) && todayDs <= String(w.end)) idx = i;
-      });
-      S.admin.week = idx >= 0 ? idx : weeks.length - 1;
-      S.admin.weekInit = true;
-    }
-    if (!(S.admin.week >= 0 && S.admin.week < weeks.length)) S.admin.week = 0;
-    var edits = storeJson(MENU_EDIT_KEY, {});
-    var chips = weeks.map(function (w, i) {
-      return '<button type="button" class="chip' + (i === S.admin.week ? ' on' : '') + '" data-mweek="' + i + '">' + weekLabel(w) + '</button>';
-    }).join('');
-    var w = weeks[S.admin.week];
-    var daysHtml = (w.days || []).map(function (dd) {
-      var e = edits[dd.date] || {};
-      var isEdit = !!edits[dd.date];
-      return '<div class="mday' + (isEdit ? ' edited' : '') + '" data-date="' + esc(dd.date) + '">' +
-        '<div class="mdaytop"><b>' + fullLabel(dd.date) + '</b>' +
-        (isEdit ? '<span class="adbadge">수정됨</span>' : '') + '</div>' +
-        '<label class="adin"><span>점심</span><textarea data-mlunch rows="2">' +
-        esc((e.lunch || dd.lunch || []).join(', ')) + '</textarea></label>' +
-        '<label class="adin"><span>저녁</span><textarea data-mdinner rows="2">' +
-        esc((e.dinner || dd.dinner || []).join(', ')) + '</textarea></label>' +
-        '<div class="adrowacts"><button type="button" class="adbtn primary" data-msave="' + esc(dd.date) + '">저장</button></div>' +
-        '</div>';
-    }).join('');
-    var weekHasEdit = (w.days || []).some(function (dd) { return !!edits[dd.date]; });
-    box.innerHTML = adminMsgHtml() +
-      '<div class="adtochead">🍚 식단표 수정</div>' +
-      '<div class="field"><div class="label">주</div><div class="chips">' + chips + '</div></div>' +
-      '<div class="adhead"><b>' + esc(String(w.start)) + ' ~ ' + esc(String(w.end)) + '</b><span class="cnt">' + (w.days || []).length + '일</span></div>' +
-      daysHtml +
-      (weekHasEdit ? '<button type="button" class="adbtn wide" data-mrevert="1">이 주 원본으로 되돌리기</button>' : '') +
-      '<p class="adhelp">메뉴는 쉼표나 줄바꿈으로 나눠 적으면 됩니다. 저장하면 <b>주간 식단표</b> 탭에 바로 반영됩니다.</p>';
-  }
-
-  function saveMenuDay(date) {
-    var day = document.querySelector('.mday[data-date="' + date + '"]');
-    if (!day) return;
-    var lunch = splitMenu((day.querySelector('[data-mlunch]') || {}).value);
-    var dinner = splitMenu((day.querySelector('[data-mdinner]') || {}).value);
-    var edits = storeJson(MENU_EDIT_KEY, {});
-    edits[date] = { lunch: lunch, dinner: dinner };
-    storeJsonSet(MENU_EDIT_KEY, edits);
-    pruneMenuEdit(date);
-    S.admin.msg = fullLabel(date) + ' 식단을 저장했습니다. 주간 식단표에 바로 반영됩니다.';
-    render();
-  }
-
-  /* 원본과 똑같아지면 수정 내역에서 지운다 */
-  function pruneMenuEdit(date) {
-    var rawDay = null;
-    (S.menu.raw || []).forEach(function (w) {
-      (w.days || []).forEach(function (d) { if (d.date === date) rawDay = d; });
-    });
-    if (!rawDay) return;
-    var edits = storeJson(MENU_EDIT_KEY, {});
-    var e = edits[date];
-    if (!e) return;
-    if (JSON.stringify(e.lunch || []) === JSON.stringify(rawDay.lunch || []) &&
-      JSON.stringify(e.dinner || []) === JSON.stringify(rawDay.dinner || [])) {
-      delete edits[date];
-      storeJsonSet(MENU_EDIT_KEY, edits);
-    }
-  }
-
-  function revertMenuWeek() {
-    var weeks = menuWeeks().slice().sort(function (a, b) {
-      return String(a.start) < String(b.start) ? -1 : (String(a.start) > String(b.start) ? 1 : 0);
-    });
-    var w = weeks[S.admin.week];
-    if (!w) return;
-    var edits = storeJson(MENU_EDIT_KEY, {});
-    (w.days || []).forEach(function (d) { delete edits[d.date]; });
-    storeJsonSet(MENU_EDIT_KEY, edits);
-    S.admin.msg = weekLabel(w) + ' 주를 원본으로 되돌렸습니다.';
-    render();
-  }
-
-  /* ---- 내보내기 ---- */
-  function adminExportText() {
-    return JSON.stringify({
-      app: '대진여객 배차 앱 관리자 수정 내역',
-      exportedAt: new Date().toISOString(),
-      overrides: overridesAll(),
-      menu: storeJson(MENU_EDIT_KEY, {}),
-      notices: noticesAll()
-    }, null, 2);
-  }
-
-  function adminCopyExport() {
-    var txt = adminExportText();
-    var box = $('#adminExportBox'), msg = $('#adminExportMsg');
-    function done(ok) {
-      if (msg) {
-        msg.hidden = false;
-        msg.textContent = ok ? '복사했습니다. 다른 기기로 옮길 때 붙여넣어 주세요.'
-          : '자동 복사가 안 됩니다. 아래 내용을 길게 눌러 복사해 주세요.';
-      }
-      if (box) { box.value = txt; box.hidden = !!ok; }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(function () { done(true); }).catch(function () { done(false); });
-      return;
-    }
-    try {
-      var ta = document.createElement('textarea');
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      var ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      done(!!ok);
-    } catch (e) { done(false); }
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -3969,144 +2987,67 @@
       if (err) err.hidden = true;
     });
     $('#adminLockBtn').addEventListener('click', adminLockNow);
-    var homeBtn = $('#adminHomeBtn');
-    if (homeBtn) homeBtn.addEventListener('click', function () {
-      S.admin.sub = 'home';
-      S.admin.msg = '';
-      renderAdmin();
-      try { window.scrollTo(0, 0); } catch (e) {}
-    });
 
-    /* 관리 목차 */
-    $('#adminHome').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-asub]') : null;
+    /* 관리 탭 위쪽 전환 — 📅 월배차 달력 / 📞 비상연락망 */
+    var adminTabs = $('#adminTabs');
+    if (adminTabs) adminTabs.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-atab]') : null;
       if (!b) return;
-      S.admin.sub = b.getAttribute('data-asub');
-      S.admin.editTab = 'dispatch';   /* 배차 및 식단표 수정은 늘 '배차 수정' 탭부터 */
-      S.admin.msg = '';
-      ct.msg = '';
-      renderAdmin();
-      try { window.scrollTo(0, 0); } catch (e) {}
-    });
-
-    /* 배차 및 식단표 수정 — 위쪽 전환 탭 */
-    var editSeg = $('#adminEditSeg');
-    if (editSeg) editSeg.addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('[data-edittab]') : null;
-      if (!b) return;
-      var k = b.getAttribute('data-edittab');
-      if (k !== 'dispatch' && k !== 'menu') return;
-      if (S.admin.editTab === k) return;
-      S.admin.editTab = k;
-      S.admin.msg = '';
+      var k = b.getAttribute('data-atab');
+      if (k !== 'cal' && k !== 'contacts') return;
+      if (S.admin.tab === k) return;
+      S.admin.tab = k;
       renderAdmin();
       try { window.scrollTo(0, 0); } catch (err) {}
     });
 
-    /* 월배차 */
-    $('#adminMonthly').addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var vb = t.closest('[data-mveh]');
-      if (vb) {
-        var no = vb.getAttribute('data-mveh');
-        var month0 = S.admin.mmonth || monthlyDefaultMonth();
-        var route0 = S.admin.mroute;
-        if (!S.admin.mveh) S.admin.mveh = {};
-        S.admin.mveh[month0 + '|' + route0] = no;
-        S.admin.mstart = '';
-        S.admin.mfocus = '';
-        S.admin.msg = '';
-        var rd0 = mcalRouteData(month0, route0), off0 = [];
-        ((rd0 && rd0.vehicles) || []).forEach(function (v) { if (v.no === no) off0 = v.off || []; });
-        mdrvLoad(month0, route0, no, off0);
-        renderAdmin();
-        return;
-      }
-      var fb = t.closest('[data-mfocus]');
-      if (fb) {
-        S.admin.mfocus = fb.getAttribute('data-mfocus');
-        renderAdmin();
-        return;
-      }
-      var sb = t.closest('[data-mstart]');
-      if (sb) {
-        S.admin.mstart = sb.getAttribute('data-mstart');
-        renderAdmin();
-        return;
-      }
-      var mb = t.closest('[data-mmonth]');
-      if (mb) {
-        S.admin.mmonth = mb.getAttribute('data-mmonth');
-        S.admin.mroute = null;
-        S.admin.mstart = '';
-        S.admin.mfocus = '';
-        S.admin.msg = '';
-        renderAdmin();
-        return;
-      }
-      var rb = t.closest('[data-mroute]');
-      if (rb) {
-        S.admin.mroute = rb.getAttribute('data-mroute');
-        S.admin.mfocus = '';
-        S.admin.msg = '';
-        renderAdmin();
-        return;
-      }
-      if (t.closest('[data-mzoom]')) {
-        S.admin.mZoom = !S.admin.mZoom;
-        var wrap = $('#mWrap'), btn = t.closest('[data-mzoom]');
-        if (wrap) wrap.classList.toggle('big', S.admin.mZoom);
-        if (btn) btn.textContent = S.admin.mZoom ? '작게 보기' : '🔍 크게 보기';
-        return;
-      }
-      if (t.closest('[data-mupload]')) {
-        var f = $('#mFile');
-        if (f) { try { f.click(); } catch (err) {} }
-        return;
-      }
-      if (t.closest('[data-mreset]')) { monthlyReset(); return; }
+    /* 📅 월배차 달력 */
+    $('#mcPrevM').addEventListener('click', function () {
+      mcInitState(); mc.ym = mcShiftYm(mc.ym, -1); ssSet('mc_ym', mc.ym); mcRender();
     });
-    $('#adminMonthly').addEventListener('change', function (e) {
-      var t = e.target;
-      if (!t || t.id !== 'mFile') return;
-      var file = t.files && t.files[0];
-      t.value = '';
-      monthlyUpload(file);
+    $('#mcNextM').addEventListener('click', function () {
+      mcInitState(); mc.ym = mcShiftYm(mc.ym, 1); ssSet('mc_ym', mc.ym); mcRender();
     });
-
-    /* 노선별 운행시간표 */
-    $('#adminRoutes').addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var rb = t.closest('[data-rtroute]');
-      if (rb) { S.admin.rt.route = rb.getAttribute('data-rtroute'); S.admin.msg = ''; renderAdmin(); return; }
-      var db = t.closest('[data-rtday]');
-      if (db) {
-        var k = db.getAttribute('data-rtday');
-        S.admin.rt.type = k;
-        S.admin.rt.date = rtLatestDate(k);
-        S.admin.msg = '';
-        renderAdmin();
-        return;
-      }
+    $('#mcVehSelect').addEventListener('change', function (e) {
+      mcInitState(); mc.veh = e.target.value; storeSet('mc_veh', mc.veh); mcRender();
     });
-    $('#adminRoutes').addEventListener('change', function (e) {
-      var t = e.target;
-      if (!t || t.id !== 'rtDate') return;
-      var ds = String(t.value || '').slice(0, 10);
-      var ent = rtIndexEntry(ds);
-      if (!ent) { renderAdmin(); return; }
-      S.admin.rt.date = ds;
-      S.admin.rt.type = rtWdType(wdOf(ds));
-      S.admin.msg = '';
-      renderAdmin();
+    $('#mcToggleMode').addEventListener('click', function () {
+      mcInitState(); mc.mode = mc.mode === 'cal' ? 'edit' : 'cal'; mcRender();
+    });
+    $('#mcInSeq1').addEventListener('change', function (e) {
+      mcInitState();
+      var next = mcStoredMonth(mc.ym, mc.veh);
+      next.seq1 = Number(e.target.value);
+      mcSaveMonth(mc.ym, mc.veh, next);
+      mcRender();
+    });
+    $('#mcInShift1').addEventListener('change', function (e) {
+      mcInitState();
+      var next = mcStoredMonth(mc.ym, mc.veh);
+      next.shift1 = e.target.value;
+      mcSaveMonth(mc.ym, mc.veh, next);
+      mcRender();
+    });
+    $('#mcInOffText').addEventListener('change', function (e) {
+      mcInitState();
+      var raw = String(e.target.value || '').split(/[\s,]+/).map(Number).filter(function (n) { return n >= 1 && n <= 31; });
+      var uniq = [];
+      raw.forEach(function (n) { if (uniq.indexOf(n) < 0) uniq.push(n); });
+      uniq.sort(function (a, b) { return a - b; });
+      var next = mcStoredMonth(mc.ym, mc.veh);
+      next.off = uniq;
+      mcSaveMonth(mc.ym, mc.veh, next);
+      mcRender();
+    });
+    $('#mcBtnApplyText').addEventListener('click', function () {
+      mcInitState(); mc.mode = 'cal'; mcRender();
     });
 
     /* 비상연락망 */
     $('#adminContacts').addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
+      if (t.closest('[data-ctpick]')) { ctPickFile(); return; }
       if (t.closest('[data-ctopen]')) { ctUnlock(); return; }
       if (t.closest('[data-ctaddopen]')) { ct.add = { kind: 'member' }; ct.edit = null; ct.del = null; ct.reset = false; ct.msg = ''; renderAdminContacts(); return; }
       if (t.closest('[data-ctaddcancel]')) { ct.add = null; renderAdminContacts(); return; }
@@ -4145,6 +3086,12 @@
     });
     $('#adminContacts').addEventListener('change', function (e) {
       var t = e.target;
+      if (t && t.id === 'ctFile') {
+        var file = t.files && t.files[0];
+        t.value = '';
+        ctReadFile(file);
+        return;
+      }
       if (!t || !t.hasAttribute || !t.hasAttribute('data-ctf-unc')) return;
       t.setAttribute('data-touched', '1');
       var ft = document.querySelector('#adminContacts .ctform');
@@ -4169,89 +3116,6 @@
       if (t.hasAttribute && (t.hasAttribute('data-cta-name') || t.hasAttribute('data-cta-phone'))) { e.preventDefault(); ctAddSave(); }
     });
 
-    $('#adminNotice').addEventListener('input', function (e) {
-      var t = e.target;
-      if (!t || (t.id !== 'adNTitle' && t.id !== 'adNBody')) return;
-      S.admin.draft = {
-        title: ($('#adNTitle') || {}).value || '',
-        body: ($('#adNBody') || {}).value || ''
-      };
-    });
-    $('#adminNotice').addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      if (t.closest('[data-nsave]')) { noticeSave(); return; }
-      if (t.closest('[data-ncancel]')) {
-        S.admin.noticeEdit = null; S.admin.draft = {}; S.admin.msg = ''; renderAdmin(); return;
-      }
-      var ed = t.closest('[data-nedit]');
-      if (ed) { S.admin.noticeEdit = ed.getAttribute('data-nedit'); S.admin.draft = {}; S.admin.del = null; renderAdmin(); return; }
-      var tg = t.closest('[data-ntog]');
-      if (tg) {
-        var id = tg.getAttribute('data-ntog');
-        var stamp = nowMs();
-        var list = noticesAll().map(function (n) {
-          if (n.id !== id) return n;
-          var on = !n.active;
-          return { id: n.id, title: n.title, body: n.body, active: on, stamp: on ? stamp : (n.stamp || 0) };
-        });
-        storeJsonSet(NOTICE_KEY, list);
-        S.admin.msg = '공지 상태를 바꿨습니다.';
-        render();
-        return;
-      }
-      var del = t.closest('[data-ndel]');
-      if (del) { S.admin.del = del.getAttribute('data-ndel'); renderAdmin(); return; }
-      if (t.closest('[data-ndelno]')) { S.admin.del = null; renderAdmin(); return; }
-      var delOk = t.closest('[data-ndelok]');
-      if (delOk) {
-        var did = delOk.getAttribute('data-ndelok');
-        storeJsonSet(NOTICE_KEY, noticesAll().filter(function (n) { return n.id !== did; }));
-        S.admin.del = null;
-        S.admin.msg = '공지를 삭제했습니다.';
-        render();
-      }
-    });
-
-    $('#adminDispatch').addEventListener('change', function (e) {
-      var t = e.target;
-      if (t && t.id === 'adDate') {
-        S.admin.date = t.value;
-        S.admin.route = null;
-        S.admin.edit = null;
-        S.admin.msg = '';
-        renderAdmin();
-      }
-    });
-    $('#adminDispatch').addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var rb = t.closest('[data-aroute]');
-      if (rb && !rb.disabled) { S.admin.route = rb.getAttribute('data-aroute'); S.admin.edit = null; S.admin.msg = ''; renderAdmin(); return; }
-      var eb = t.closest('[data-aedit]');
-      if (eb) {
-        var k = eb.getAttribute('data-aedit');
-        S.admin.edit = S.admin.edit === k ? null : k;
-        renderAdmin();
-        return;
-      }
-      if (t.closest('[data-acancel]')) { S.admin.edit = null; renderAdmin(); return; }
-      var sb = t.closest('[data-asave]');
-      if (sb) { saveDispatchRow(sb.closest('.adrow')); return; }
-      if (t.closest('[data-arevert]')) { revertRouteOverrides(); return; }
-    });
-
-    $('#adminMenu').addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var wb = t.closest('[data-mweek]');
-      if (wb) { S.admin.week = parseInt(wb.getAttribute('data-mweek'), 10) || 0; S.admin.msg = ''; renderAdmin(); return; }
-      var sb = t.closest('[data-msave]');
-      if (sb) { saveMenuDay(sb.getAttribute('data-msave')); return; }
-      if (t.closest('[data-mrevert]')) { revertMenuWeek(); return; }
-    });
-
-    $('#adminExport').addEventListener('click', adminCopyExport);
   }
 
   /* ---------------- 소프트 키보드 (2026-12-19) ---------------- */
@@ -4402,19 +3266,18 @@
       authed: adminAuthed,
       unlock: function (pw) { var i = $('#adminPw'); if (i) i.value = String(pw == null ? '' : pw); return adminTryUnlock(); },
       lock: adminLockNow,
-      sub: function (k) { S.admin.sub = k || 'home'; S.admin.msg = ''; renderAdmin(); return S.admin.sub; },
+      tab: function (k) { S.admin.tab = k === 'contacts' ? 'contacts' : 'cal'; renderAdmin(); return S.admin.tab; },
       render: renderAdmin,
       overrides: overridesAll,
-      menuEdits: function () { return storeJson(MENU_EDIT_KEY, {}); },
-      monthlies: monthlyImgs,
       notices: noticesAll,
+      cal: mc,
+      calendar: mcRender,
       contacts: function () {
         return { status: ct.status, mode: ct.mode, edit: ct.edit, del: ct.del, add: ct.add,
-          count: ct.data ? ct.data.count : 0, edits: ctEditChars() };
+          count: ct.data ? ct.data.count : 0, edits: ctEditChars(), saved: !!ctLocalData() };
       },
       contactSave: ctSaveEdit,
-      contactAdd: ctAddSave,
-      exportText: adminExportText
+      contactAdd: ctAddSave
     }
   };
 
