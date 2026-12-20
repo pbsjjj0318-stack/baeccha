@@ -1922,7 +1922,7 @@
      · 2027년 1월·2026년 12월은 내장 데이터(MC_BUILTIN). 다른 달은 지난달 마지막 날에서 이어 계산한다.
      · 달력 칸: 날짜(왼쪽 위 작고 옅게) · A/P/휴무 막대 · 순번 막대(14번)
      · 날짜를 누르면 아래 상세 카드에서 오전 A / 오후 P / 휴무 / 자동복원(수동 변경),
-       빠른 칩(대휴·대무A·대무P·연차·교육)과 직접 입력(다른 근무형태)을 고를 수 있다
+       빠른 칩(대휴·대무A·대무P·연차·위로휴가·교육)과 직접 입력(다른 근무형태)을 고를 수 있다
      · 직접 입력한 근무형태는 초록 배지(CUS)로 표시하고, 입력 텍스트는 textContent로만 그린다(XSS 방지)
      · '월배차 입력' 모드: 1일 순번·1일 교대, 1~31 휴무 날짜 탭, 쉼표로 숫자 입력, 달력 보기
      · 이 기기에만 저장: localStorage mc_veh · mc_data_<연월>_<차량> · mc_ov_<연월>_<차량>, sessionStorage mc_ym */
@@ -2070,12 +2070,12 @@
     vSel.value = mc.veh;
 
     var rows = mcComputeMonth(mc.ym, mc.veh);
-    /* 요약 집계: OFF·휴무·대휴·연차는 휴무 일수, 그 외(직접 입력한 근무형태 포함)는 근무 일수.
+    /* 요약 집계: OFF·휴무·대휴·연차·위로휴가(이름에 '휴가'가 들어간 것)는 휴무 일수, 그 외(직접 입력한 근무형태 포함)는 근무 일수.
        끝 글자가 A면 오전, P면 오후에도 함께 센다 (예: 대무A → 근무·오전). */
     var cntA = 0, cntP = 0, cntOff = 0, cntWork = 0;
     rows.forEach(function (r) {
       var st = String(r.status == null ? '' : r.status);
-      if (st === 'OFF' || st === '휴무' || st === '대휴' || st === '연차') {
+      if (st === 'OFF' || st === '휴무' || st === '대휴' || st === '연차' || st === '위로휴가' || st.indexOf('휴가') >= 0) {
         cntOff++;
       } else {
         cntWork++;
@@ -2161,7 +2161,7 @@
       };
     });
     /* 빠른 칩에 없는 근무형태는 직접 입력칸에 그대로 보여 준다 */
-    var MC_PRESET_OV = ['', 'A', 'P', 'OFF', '대휴', '대무A', '대무P', '연차', '교육'];
+    var MC_PRESET_OV = ['', 'A', 'P', 'OFF', '대휴', '대무A', '대무P', '연차', '위로휴가', '교육'];
     var curOvVal = String(ov[sel.day] == null ? '' : ov[sel.day]);
     var customIn = $('#mcInCustomOv');
     customIn.value = MC_PRESET_OV.indexOf(curOvVal) < 0 ? curOvVal : '';

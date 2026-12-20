@@ -578,7 +578,7 @@ body.popopen{overflow:hidden}
   width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;
 }
 #adminCal .mc-bar-shift{font-size:12.5px;font-weight:800;padding:4px 1px;border-radius:6px;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#adminCal .mc-bar-shift.long{font-size:11px}
+#adminCal .mc-bar-shift.long{font-size:10.5px;letter-spacing:-0.04em}
 #adminCal .mc-bar-shift.A{background:var(--mc-a-bg);color:var(--mc-a-fg)}
 #adminCal .mc-bar-shift.P{background:var(--mc-p-bg);color:var(--mc-p-fg)}
 #adminCal .mc-bar-shift.OFF{background:var(--mc-off-bg);color:var(--mc-off-fg)}
