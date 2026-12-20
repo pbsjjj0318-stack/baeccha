@@ -2473,13 +2473,27 @@
     ctRender();
     return true;
   }
+  function ctNormQ() { return String(ct.q || '').replace(/\s+/g, '').toLowerCase(); }
   function ctFilter() {
     var ms = (ct.data && ct.data.members) || [];
-    var q = String(ct.q || '').replace(/\s+/g, '').toLowerCase();
+    var q = ctNormQ();
     if (!q) return ms;
     var dig = q.replace(/[^0-9]/g, '');
     return ms.filter(function (m) {
       var nm = String(m.name || '').replace(/\s+/g, '').toLowerCase();
+      if (nm.indexOf(q) >= 0) return true;
+      if (dig && String(m.phone || '').replace(/[^0-9]/g, '').indexOf(dig) >= 0) return true;
+      return false;
+    });
+  }
+  /* 검색 중일 때 주요 연락처도 명칭·번호로 걸러낸다 */
+  function ctFilterMain() {
+    var ms = (ct.data && ct.data.mainContacts) || [];
+    var q = ctNormQ();
+    if (!q) return ms;
+    var dig = q.replace(/[^0-9]/g, '');
+    return ms.filter(function (m) {
+      var nm = String(m.label || '').replace(/\s+/g, '').toLowerCase();
       if (nm.indexOf(q) >= 0) return true;
       if (dig && String(m.phone || '').replace(/[^0-9]/g, '').indexOf(dig) >= 0) return true;
       return false;
@@ -2557,11 +2571,36 @@
         '<button type="button" class="adbtn" data-ctaddcancel="1">취소</button></div>' +
       '</div>';
   }
+  /* 검색 중에는 검색창 바로 아래(#ctSearchRes)에 매칭 결과만 보여 준다.
+     조합원 결과를 먼저, 주요 연락처 매칭은 그 아래에 둔다. 일치 항목이 없는 섹션은 숨긴다.
+     검색어가 비어 있으면 기본 순서(주요 연락처 → 조합원)로 돌아간다. */
   function ctPushList() {
-    var head = $('#ctHead'), rows = $('#ctRows');
+    var head = $('#ctHead'), rows = $('#ctRows'), res = $('#ctSearchRes'), mainCard = $('#ctMainCard');
     if (!head || !rows || !ct.data) return;
+    var searching = !!ctNormQ();
     var list = ctFilter();
-    head.innerHTML = (ct.q ? '검색 결과 ' : '조합원 ') + '<span class="cnt">' + list.length + '명</span>';
+    if (searching) {
+      var mains = ctFilterMain();
+      var html = '';
+      if (list.length) {
+        html += '<div class="listhead ctreshead"><span>조합원 검색 결과</span> <span class="cnt">' + list.length + '명</span></div>' +
+          '<div class="ctrows">' + list.map(ctRowHtml).join('') + '</div>';
+      }
+      if (mains.length) {
+        html += '<div class="adcard ctmaincard"><div class="adcardhead"><b>주요 연락처</b>' +
+          '<span class="adsub">' + mains.length + '곳</span></div>' + mains.map(ctMainRowHtml).join('') + '</div>';
+      }
+      if (!list.length && !mains.length) html = '<div class="emptybox">찾는 이름이나 번호가 없습니다.</div>';
+      head.hidden = true; rows.hidden = true;
+      head.innerHTML = ''; rows.innerHTML = '';
+      if (mainCard) mainCard.hidden = true;
+      if (res) { res.innerHTML = html; res.hidden = false; }
+      return;
+    }
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+    if (mainCard) mainCard.hidden = false;
+    head.hidden = false; rows.hidden = false;
+    head.innerHTML = '조합원 <span class="cnt">' + list.length + '명</span>';
     rows.innerHTML = list.length ? list.map(ctRowHtml).join('')
       : '<div class="emptybox">찾는 이름이나 번호가 없습니다.</div>';
   }
@@ -2587,8 +2626,10 @@
           '<button type="button" class="adbtn" data-ctresetno="1">취소</button></div>'
         : '<div class="ctreset"><button type="button" class="ctlinkbtn" data-ctreset="1">고친 연락처 원본으로 복원</button></div>';
     }
-    return head + bar + search + ctMsgHtml() + (ct.add ? ctAddFormHtml() : '') +
-      '<div class="adcard ctmaincard"><div class="adcardhead"><b>주요 연락처</b>' +
+    return head + bar + search +
+      '<div class="ctsearchres" id="ctSearchRes" hidden></div>' +
+      ctMsgHtml() + (ct.add ? ctAddFormHtml() : '') +
+      '<div class="adcard ctmaincard" id="ctMainCard"><div class="adcardhead"><b>주요 연락처</b>' +
         '<span class="adsub">' + (d.mainContacts || []).length + '곳</span></div>' + mains + '</div>' +
       '<div class="listhead" id="ctHead"></div>' +
       '<div class="ctrows" id="ctRows"></div>' +

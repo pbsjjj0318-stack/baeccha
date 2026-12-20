@@ -764,3 +764,7 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .vlabel{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .vehclose{border:1px solid #d9e0e8;background:#fff;color:#41506a;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;line-height:1.2}
 .vehclose[hidden]{display:none}
+
+/* 비상연락망 검색 결과 — 검색창 바로 아래에 매칭 결과만 먼저 보여 준다 */
+.ctsearchres .ctreshead{margin-top:0}
+.ctsearchres .ctmaincard{margin-top:2px}
