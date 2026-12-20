@@ -1853,6 +1853,9 @@
     if (!on) {
       var err = $('#adminErr');
       if (err) err.hidden = true;
+      /* 잠긴 동안에는 비상연락망 목록을 화면(DOM)에서도 지운다 */
+      var ctBox0 = $('#adminContacts');
+      if (ctBox0 && ctBox0.innerHTML) ctBox0.innerHTML = '';
       return;
     }
     var tab = S.admin.tab === 'contacts' ? 'contacts' : 'cal';
@@ -1901,9 +1904,13 @@
   }
 
   function adminLockNow() {
+    /* 잠금 해제는 sessionStorage에만 둔다 (localStorage에 저장하지 않는다).
+       잠그면 즉시 지우고, 다음에 풀 때는 다시 비밀번호(4186)를 받는다. */
     ssSet(ADMIN_AUTH_KEY, null);
     adminPwMem = '';
-    /* 비상연락망은 잠그면 메모리·세션에서 바로 지운다 (이 기기 localStorage 저장본은 남는다) */
+    S.admin.tab = 'cal';
+    mc.mode = 'cal';
+    /* 비상연락망은 잠그면 메모리·세션·화면(DOM)에서 바로 지운다 (이 기기 localStorage 저장본은 남는다) */
     ctClear();
     var err = $('#adminErr');
     if (err) err.hidden = true;
