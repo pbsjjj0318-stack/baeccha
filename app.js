@@ -29,7 +29,7 @@
     loading: {},
     config: null,
     vehicleClass: {},   // 차량 번호 -> '수소'·'전기'·'일반' (data/vehicle-class.json, 손으로 굽는 별도 파일) | 값 없는 차는 미정
-    lookup: { date: null, route: null, shift: 'am', find: '', focus: null },   // find: 차량 번호 검색어, focus: 결과를 눌러 넘어온 차량 줄
+    lookup: { date: null, route: null, shift: 'am', find: '', findDone: false, focus: null },   // find: 검색어, findDone: Enter·검색 버튼·음성으로 검색을 실행했는지, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
     admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망)
@@ -897,9 +897,9 @@
     return out;
   }
 
-  /* 기사 이름으로 차량 찾기 — 그 날짜 배차표 전체 노선에서 오전·오후 기사 이름(공백·물음표 무시)에
-     검색어가 들어간 차량. '박병수' → 박병수, '병수' → 박병수·김병수 …. 이름이 꼭 같은 차를 먼저,
-     그 다음 노선 순서·순번 순. */
+  /* 기사 이름으로 차량 찾기 — 그 날짜 배차표 전체 노선에서 오전·오후 기사 이름(공백·물음표 무시)이
+     검색어와 꼭 같은 차량만. '김동우' → 김동우만(김동우1 제외), '병수' → 0대.
+     노선 순서·순번 순. */
   function nameResults(d, q) {
     var out = [];
     if (!d || !d.routes || !q) return out;
@@ -910,23 +910,45 @@
     d.routes.forEach(function (r, ri) {
       (r.vehicles || []).forEach(function (v) {
         var am = norm(v.am_driver || ''), pm = norm(v.pm_driver || '');
-        var hitAm = !!am && am.indexOf(nq) >= 0;
-        var hitPm = !!pm && pm.indexOf(nq) >= 0;
+        var hitAm = !!am && am === nq;
+        var hitPm = !!pm && pm === nq;
         if (!hitAm && !hitPm) return;
         out.push({
           route: r.route, v: v,
-          exact: (am === nq || pm === nq) ? 0 : 1,
           hitAm: hitAm, hitPm: hitPm,
           rorder: order[r.route] == null ? 90 + ri : order[r.route]
         });
       });
     });
     out.sort(function (a, b) {
-      if (a.exact !== b.exact) return a.exact - b.exact;
       if (a.rorder !== b.rorder) return a.rorder - b.rorder;
       return (a.v.no || 0) - (b.v.no || 0);
     });
     return out;
+  }
+
+  /* 검색을 마치면 휴대폰 가상 자판을 내린다. blur() 만으로 안 내려가는 안드로이드 자판(Gboard·삼성 키보드)
+     때문에 입력칸을 잠깐 readonly 로 바꿔 다시 blur 하고, 버튼에 남은 포커스도 풀어 둔다. */
+  function hideVehKeyboard() {
+    var vin = $('#vehSearch');
+    try {
+      var ae = document.activeElement;
+      if (ae && ae !== document.body && ae.blur) ae.blur();
+    } catch (e) {}
+    if (vin) {
+      try { vin.blur(); } catch (e0) {}
+      try {
+        if (document.activeElement === vin) {
+          vin.setAttribute('readonly', 'readonly');
+          vin.blur();
+          setTimeout(function () { try { vin.removeAttribute('readonly'); } catch (e2) {} }, 150);
+        }
+      } catch (e1) {}
+    }
+    try {
+      var a2 = document.activeElement;
+      if (a2 && a2 !== document.body && a2.blur) a2.blur();
+    } catch (e3) {}
   }
 
   /* 검색 중에는 고른 날짜 위에 ◀ ▶로 하루씩 옮겨 가며 같은 번호를 찾아볼 수 있게 */
@@ -947,8 +969,8 @@
 
   function vehGoDate(ds) {
     if (!ds) return;
-    var vin = $('#vehSearch');
-    if (vin) { try { vin.blur(); } catch (e0) {} }
+    hideVehKeyboard();
+    S.lookup.findDone = true;
     S.lookup.date = ds;
     S.lookup.cal = ds.slice(0, 7);
     S.lookup.focus = null;
@@ -1010,8 +1032,15 @@
     var label = isName ? nq : mq;
     head.innerHTML = '<span>‘' + esc(label) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
     if (!list.length) {
+      /* 타이핑 중에는 0건 안내를 보여 주지 않는다 — Enter·검색 버튼·음성 검색으로 실행했을 때만 안내 */
+      if (!S.lookup.findDone) {
+        box.innerHTML = '';
+        head.innerHTML = '';
+        $('#lookupFoot').innerHTML = '';
+        return;
+      }
       box.innerHTML = '<div class="emptybox">' + (isName
-        ? '그 날짜에 ‘' + esc(nq) + '’ 기사님이 타는 차량이 없습니다.<br><small>이름을 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small>'
+        ? '그 날짜에 ‘' + esc(nq) + '’ 기사님이 타는 차량이 없습니다.<br><small>이름은 정확히 일치해야 합니다. 철자를 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small>'
         : '그 날짜에 끝자리 ‘' + esc(mq) + '’인 차량이 없습니다.<br><small>끝자리를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small>') +
         '</div>';
       $('#lookupFoot').innerHTML = '';
@@ -1029,8 +1058,10 @@
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
         '<span class="rowveh">' + veh + '</span></div>' +
-        '<div class="vshifts">' + vehShiftHtml(ds, route, v, 'am', b, lastNo, isName && it.hitAm) +
-        vehShiftHtml(ds, route, v, 'pm', b, lastNo, isName && it.hitPm) + '</div>' +
+        '<div class="vshifts">' + (!isName || it.hitAm ?
+          vehShiftHtml(ds, route, v, 'am', b, lastNo, false) : '') +
+        (!isName || it.hitPm ?
+          vehShiftHtml(ds, route, v, 'pm', b, lastNo, false) : '') + '</div>' +
         '</div>';
     }).join('');
     box.innerHTML = html;
@@ -1615,6 +1646,7 @@
             S.lookup.route = d.routes[r].route;
             if (spot && spot.shift) S.lookup.shift = spot.shift;
             S.lookup.find = '';
+            S.lookup.findDone = false;
             S.lookup.focus = null;
             S.all.route = d.routes[r].route;
             S.all.find = '';
@@ -1756,7 +1788,7 @@
   }
 
   /* ---------------- 전체 조회 음성 검색 (차량 번호·기사 이름) ---------------- */
-  var VEH_HINT_DEFAULT = '차량 번호 끝자리나 기사 이름으로 찾습니다 · 64 → 64·1864 · 박병수 → 박병수 기사 차량';
+  var VEH_HINT_DEFAULT = '차량 번호는 끝자리(64 → 64·1864), 기사 이름은 정확히(예: 김동우)로 찾습니다';
   var vehVoice = null;
 
   function setVehHint(txt, cls) {
@@ -1825,11 +1857,12 @@
       }
       var vin = $('#vehSearch');
       S.lookup.find = cleaned;
+      S.lookup.findDone = true;
       if (vin) vin.value = cleaned;
       S.lookup.focus = null;
       renderLookup();
       /* 검색이 끝나면 자판을 내린다 */
-      if (vin) { try { vin.blur(); } catch (err) {} }
+      hideVehKeyboard();
       setVehHint('‘' + cleaned + '’ 으로 찾았어요.');
     };
     vehVoice.onerror = function (e) {
@@ -3103,6 +3136,7 @@
       var onVehInput = function (e) {
         /* 한 글자씩 타이핑하는 중에는 자판을 내리지 않는다 (blur 는 Enter·검색 버튼·음성 완료 때만) */
         S.lookup.find = e.target.value || '';
+        S.lookup.findDone = false;
         S.lookup.focus = null;
         setVehHint('');
         renderLookup();
@@ -3110,34 +3144,44 @@
       /* input: 타이핑·붙여넣기, search: 입력칸의 ✕ 지우개 */
       vehInput.addEventListener('input', onVehInput);
       vehInput.addEventListener('search', onVehInput);
-      /* 검색/Enter 키 — 검색을 실행하고 자판을 내린다 (한글 조합 중 Enter 는 조합 확정용이라 건드리지 않는다) */
+      /* 검색/Enter 키 — 검색을 실행하고 자판을 내린다.
+         안드로이드 한글 자판은 조합 중에 Enter 가 isComposing·keyCode 229 로 올 수 있어
+         그 경우에도 검색과 blur 를 건너뛰지 않는다. */
       vehInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && !e.isComposing) {
+        if (e.key === 'Enter' || e.keyCode === 13 || (e.keyCode === 229 && e.key === 'Enter')) {
           e.preventDefault();
           S.lookup.find = e.target.value || '';
+          S.lookup.findDone = true;
           S.lookup.focus = null;
           renderLookup();
-          try { e.target.blur(); } catch (err) {}
+          hideVehKeyboard();
         }
       });
       /* 검색 버튼 — 누르면 바로 검색하고 자판을 내린다 */
       var vehGo = $('#vehGo');
-      if (vehGo) vehGo.addEventListener('click', function () {
-        S.lookup.find = vehInput.value || '';
-        S.lookup.focus = null;
-        renderLookup();
-        try { vehInput.blur(); } catch (err) {}
-      });
+      if (vehGo) {
+        /* 누르는 순간 입력칸 포커스가 빠져 검색어를 놓치는 일이 없게 */
+        try { vehGo.addEventListener('pointerdown', function (e) { e.preventDefault(); }); } catch (ePD) {}
+        vehGo.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        vehGo.addEventListener('click', function () {
+          S.lookup.find = vehInput.value || '';
+          S.lookup.findDone = true;
+          S.lookup.focus = null;
+          renderLookup();
+          hideVehKeyboard();
+        });
+      }
       var vehMic = $('#vehMic');
       if (vehMic) vehMic.addEventListener('click', startVehVoice);
       var vehClose = $('#vehClose');
       if (vehClose) vehClose.addEventListener('click', function () {
         S.lookup.find = '';
+        S.lookup.findDone = false;
         vehInput.value = '';
         S.lookup.focus = null;
         setVehHint('');
         renderLookup();
-        try { vehInput.blur(); } catch (err) {}
+        hideVehKeyboard();
         try { window.scrollTo(0, 0); } catch (err) {}
       });
     }
