@@ -841,8 +841,17 @@
   }
 
   /* ---------------- 차량 번호 검색 (전체 조회) ---------------- */
-  /* 입력값에서 숫자만 남긴다 — 숫자 키보드로 번호 끝자리만 쳐도 찾을 수 있게 */
-  function vehQuery() { return String(S.lookup.find || '').replace(/\D/g, ''); }
+  /* 검색어 — 숫자(차량 번호)와 기사 이름을 같은 입력칸에서 찾는다.
+     공백·하이픈·꼬리말('번'·'호')을 뺀 나머지가 숫자뿐이면 차량 번호, 아니면 기사 이름 검색. */
+  function searchRaw() { return String(S.lookup.find == null ? '' : S.lookup.find).trim(); }
+  function vehQuery() {
+    var raw = searchRaw();
+    if (!raw) return '';
+    var t = raw.replace(/[\s\-]/g, '').replace(/[번호]$/, '');
+    return /^\d+$/.test(t) ? t : '';
+  }
+  function nameQuery() { return vehQuery() ? '' : searchRaw(); }
+  function hasSearch() { return !!(vehQuery() || nameQuery()); }
   function vehDigits(x) { return String(x == null ? '' : x).replace(/\D/g, ''); }
 
   /* 차량 번호가 표에 인쇄되는 형태들. 4자리 차는 앞 두 자리(18)를 떼고 적히고(1870 → 70),
@@ -888,6 +897,38 @@
     return out;
   }
 
+  /* 기사 이름으로 차량 찾기 — 그 날짜 배차표 전체 노선에서 오전·오후 기사 이름(공백·물음표 무시)에
+     검색어가 들어간 차량. '박병수' → 박병수, '병수' → 박병수·김병수 …. 이름이 꼭 같은 차를 먼저,
+     그 다음 노선 순서·순번 순. */
+  function nameResults(d, q) {
+    var out = [];
+    if (!d || !d.routes || !q) return out;
+    var nq = norm(q);
+    if (!nq) return out;
+    var order = {};
+    ROUTES.forEach(function (r, i) { order[r] = i; });
+    d.routes.forEach(function (r, ri) {
+      (r.vehicles || []).forEach(function (v) {
+        var am = norm(v.am_driver || ''), pm = norm(v.pm_driver || '');
+        var hitAm = !!am && am.indexOf(nq) >= 0;
+        var hitPm = !!pm && pm.indexOf(nq) >= 0;
+        if (!hitAm && !hitPm) return;
+        out.push({
+          route: r.route, v: v,
+          exact: (am === nq || pm === nq) ? 0 : 1,
+          hitAm: hitAm, hitPm: hitPm,
+          rorder: order[r.route] == null ? 90 + ri : order[r.route]
+        });
+      });
+    });
+    out.sort(function (a, b) {
+      if (a.exact !== b.exact) return a.exact - b.exact;
+      if (a.rorder !== b.rorder) return a.rorder - b.rorder;
+      return (a.v.no || 0) - (b.v.no || 0);
+    });
+    return out;
+  }
+
   /* 검색 중에는 고른 날짜 위에 ◀ ▶로 하루씩 옮겨 가며 같은 번호를 찾아볼 수 있게 */
   function vehDateHtml(ds) {
     var dp = ds.split('-').map(Number);
@@ -906,6 +947,8 @@
 
   function vehGoDate(ds) {
     if (!ds) return;
+    var vin = $('#vehSearch');
+    if (vin) { try { vin.blur(); } catch (e0) {} }
     S.lookup.date = ds;
     S.lookup.cal = ds.slice(0, 7);
     S.lookup.focus = null;
@@ -924,7 +967,7 @@
 
   /* 검색 결과 카드의 한 교대 칸 — '오전 1~N회'/'오후 N+1~M회' 라벨, 기사 이름(없으면 없음),
      그 기사 교대 회차(tripList 기준)만 보여 준다. 기사가 없으면 회차도 비운다. */
-  function vehShiftHtml(ds, route, v, shift, b, lastNo) {
+  function vehShiftHtml(ds, route, v, shift, b, lastNo, hit) {
     var drv = shift === 'am' ? v.am_driver : v.pm_driver;
     var sname = shift === 'am' ? '오전' : '오후';
     var unc = !!drv && isUncertainRow(ds, route, v.no, shift);
@@ -940,7 +983,7 @@
           st.map(function (t) { return tripHtml(t, false); }).join('') + '</div>'
         : '<div class="rtrips"><span class="hint">회차 없음</span></div>';
     }
-    return '<div class="vshift ' + shift + '">' +
+    return '<div class="vshift ' + shift + (hit ? ' hit' : '') + '">' +
       '<div class="vsheadd"><span class="vslab">' + range + '</span>' +
       '<span class="vdrv"><span class="pill pill-' + shift + '">' + sname + '</span>' +
       (drv ? '<b>' + esc(drv) + '</b>' + (unc ? '<span class="qmark">?</span>' : '') : '<span class="muted">없음</span>') +
@@ -956,14 +999,21 @@
   /* 검색 결과 — 그 날짜 배차표의 모든 노선에서 찾은 차량을 기존 배차 행과 같은 카드 모양으로
      노선·차량 번호를 위에 두고, 오전 기사 회차와 오후 기사 회차를 한 목록으로 합치지 않고
      각각의 교대 칸에 나눠 보여 준다. */
-  function renderVehResults(ds, d, q) {
+  /* 검색 결과 — 그 날짜 배차표의 모든 노선에서 찾은 차량을 기존 배차 행과 같은 카드 모양으로
+     노선·차량 번호를 위에 두고, 오전 기사 회차와 오후 기사 회차를 한 목록으로 합치지 않고
+     각각의 교대 칸에 나눠 보여 준다. q(숫자)면 차량 번호, nq 면 기사 이름으로 찾는다. */
+  function renderSearchResults(ds, d, q, nq) {
     var box = $('#rows'), head = $('#listHead');
-    var mq = vehMatchQ(q);
-    var list = vehResults(d, mq);
-    head.innerHTML = '<span>차량 번호 ‘' + esc(mq) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
+    var isName = !q;
+    var mq = isName ? '' : vehMatchQ(q);
+    var list = isName ? nameResults(d, nq) : vehResults(d, mq);
+    var label = isName ? nq : mq;
+    head.innerHTML = '<span>‘' + esc(label) + '’ 검색</span><span class="cnt">' + list.length + '대</span>';
     if (!list.length) {
-      box.innerHTML = '<div class="emptybox">그 날짜에 끝자리 ‘' + esc(mq) + '’인 차량이 없습니다.' +
-        '<br><small>끝자리를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small></div>';
+      box.innerHTML = '<div class="emptybox">' + (isName
+        ? '그 날짜에 ‘' + esc(nq) + '’ 기사님이 타는 차량이 없습니다.<br><small>이름을 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small>'
+        : '그 날짜에 끝자리 ‘' + esc(mq) + '’인 차량이 없습니다.<br><small>끝자리를 다시 확인하거나 ◀ ▶로 다른 날짜를 보세요.</small>') +
+        '</div>';
       $('#lookupFoot').innerHTML = '';
       revealVehResults();
       return;
@@ -979,8 +1029,8 @@
         '" data-vno="' + esc(v.no) + '" data-key="vres|' + esc(route) + '|' + esc(v.no) + '">' +
         '<div class="rowline"><span class="vroute">' + esc(route) + '번</span>' +
         '<span class="rowveh">' + veh + '</span></div>' +
-        '<div class="vshifts">' + vehShiftHtml(ds, route, v, 'am', b, lastNo) +
-        vehShiftHtml(ds, route, v, 'pm', b, lastNo) + '</div>' +
+        '<div class="vshifts">' + vehShiftHtml(ds, route, v, 'am', b, lastNo, isName && it.hitAm) +
+        vehShiftHtml(ds, route, v, 'pm', b, lastNo, isName && it.hitPm) + '</div>' +
         '</div>';
     }).join('');
     box.innerHTML = html;
@@ -1059,15 +1109,15 @@
     var vin = $('#vehSearch');
     if (vin && vin.value !== (S.lookup.find || '')) vin.value = S.lookup.find || '';
     var vl = $('#viewLookup');
-    if (vl) vl.classList.toggle('searching', !!vehQuery());
+    if (vl) vl.classList.toggle('searching', hasSearch());
     /* 검색 중에는 상단 머리글을 접고 차량 번호 입력칸을 화면 위에 고정한다 (키보드가 올라와도 입력칸이 남게).
        검색어를 다 지워 일반 조회로 돌아오면 달력이 보이게 맨 위로 올린다 (결과 카드로 넘어갈 때는 건드리지 않음). */
-    var vcl = $('#vehClose'); if (vcl) vcl.hidden = !vehQuery();
+    var vcl = $('#vehClose'); if (vcl) vcl.hidden = !hasSearch();
     /* 차량 검색에서도 화면을 따로 바꾸지 않는다 — 내 배차 이름 검색과 같은 방식(그냥 입력칸·목록)으로 두면
        휴대폰 자판이 정상으로 뜬다. 예전의 머리글 접기·입력칸 고정은 쓰지 않는다. */
     document.body.classList.remove('vehsearching');
     var wasSearch = !!S.lookup._vehWas;
-    var isSearch = !!vehQuery();
+    var isSearch = hasSearch();
     S.lookup._vehWas = isSearch;
     /* 목록을 따로 스크롤하는 상자로 만들지 않는다 — 화면 전체만 스크롤되게 (이중 스크롤 방지) */
     document.body.classList.remove('vehsearching');
@@ -1112,9 +1162,10 @@
     var head = $('#listHead');
     var dateEl = $('#lookupDate');
     var q = vehQuery();
+    var nq = nameQuery();
     if (dateEl) {
       if (ds) {
-        if (q) {
+        if (q || nq) {
           dateEl.classList.add('vehdate');
           dateEl.innerHTML = vehDateHtml(ds);
         } else {
@@ -1143,8 +1194,8 @@
       $('#lookupFoot').innerHTML = '';
       return;
     }
-    /* 차량 번호를 입력한 때는 노선·교대와 상관없이 그 날짜 전체에서 찾는다 */
-    if (q) { renderVehResults(ds, d, q); return; }
+    /* 차량 번호나 기사 이름을 입력한 때는 노선·교대와 상관없이 그 날짜 전체에서 찾는다 */
+    if (q || nq) { renderSearchResults(ds, d, q, nq); return; }
     var r = null;
     (d.routes || []).forEach(function (x) { if (x.route === route) r = x; });
     if (!r) {
@@ -1701,6 +1752,113 @@
     try { voice.start(); } catch (e) {
       voice = null; btn.classList.remove('on');
       setHint('음성 찾기를 시작하지 못했어요. 다시 눌러 주세요.');
+    }
+  }
+
+  /* ---------------- 전체 조회 음성 검색 (차량 번호·기사 이름) ---------------- */
+  var VEH_HINT_DEFAULT = '차량 번호 끝자리나 기사 이름으로 찾습니다 · 64 → 64·1864 · 박병수 → 박병수 기사 차량';
+  var vehVoice = null;
+
+  function setVehHint(txt, cls) {
+    var el = $('#vehHint');
+    if (!el) return;
+    el.textContent = txt || VEH_HINT_DEFAULT;
+    el.classList.toggle('on', cls === 'on');
+    el.classList.toggle('err', cls === 'err');
+  }
+
+  /* 들린 말을 검색어로 다듬는다 — "64번" → "64", "박병수 기사." → "박병수" */
+  function cleanVoiceQuery(text) {
+    var s = String(text == null ? '' : text).replace(/[\s.,!?~'"“”‘’]/g, '');
+    for (var i = 0; i < 6; i++) {
+      var t = s.replace(/(기사님|기사|님|씨|차량|버스|번호|차|호|번)$/, '');
+      if (t === s) break;
+      s = t;
+    }
+    return s;
+  }
+
+  function startVehVoice() {
+    var btn = $('#vehMic');
+    if (!SR) {
+      setVehHint('이 브라우저에서는 음성 검색이 안 돼요. 크롬에서 열어 보시거나 키보드 마이크를 써 주세요.', 'err');
+      return;
+    }
+    if (vehVoice) { try { vehVoice.stop(); } catch (e) {} return; }
+    /* 키보드가 올라와 있으면 내리고 나서 마이크를 켠다 (소리 잡기 방해 방지) */
+    try { var ae = document.activeElement; if (ae && ae.blur) ae.blur(); } catch (e) {}
+    setVehHint('마이크를 켜는 중…');
+    setTimeout(function () { launchVehVoice(btn); }, 300);
+  }
+
+  function launchVehVoice(btn) {
+    var got = false, stopTimer = null;
+    try {
+      vehVoice = new SR();
+    } catch (e) {
+      vehVoice = null;
+      setVehHint('음성 검색을 시작하지 못했어요. 다시 눌러 주세요.', 'err');
+      return;
+    }
+    vehVoice.lang = 'ko-KR';
+    vehVoice.interimResults = false;
+    vehVoice.maxAlternatives = 1;
+    vehVoice.onstart = function () {
+      if (btn) btn.classList.add('on');
+      setVehHint('말씀하세요...', 'on');
+      /* 10초 동안 아무 말도 안 들리면 스스로 끝낸다 */
+      clearTimeout(stopTimer);
+      stopTimer = setTimeout(function () {
+        if (vehVoice && !got) { try { vehVoice.stop(); } catch (e) {} }
+      }, 10000);
+    };
+    vehVoice.onresult = function (e) {
+      var res = e.results && e.results[0];
+      if (!res) return;
+      got = true;
+      clearTimeout(stopTimer);
+      var txt = (res[0] && res[0].transcript) || '';
+      var cleaned = cleanVoiceQuery(txt);
+      if (!cleaned) {
+        setVehHint('못 알아들었어요. 마이크를 다시 눌러 주세요.', 'err');
+        return;
+      }
+      var vin = $('#vehSearch');
+      S.lookup.find = cleaned;
+      if (vin) vin.value = cleaned;
+      S.lookup.focus = null;
+      renderLookup();
+      /* 검색이 끝나면 자판을 내린다 */
+      if (vin) { try { vin.blur(); } catch (err) {} }
+      setVehHint('‘' + cleaned + '’ 으로 찾았어요.');
+    };
+    vehVoice.onerror = function (e) {
+      var code = (e && e.error) || '';
+      got = true;
+      clearTimeout(stopTimer);
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        setVehHint('마이크 사용을 허용해 주셔야 음성 검색이 됩니다.', 'err');
+      } else if (code === 'no-speech') {
+        setVehHint('못 들었어요. 마이크를 다시 눌러 주세요.', 'err');
+      } else if (code === 'network') {
+        setVehHint('음성 인식 서버에 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.', 'err');
+      } else if (code === 'audio-capture') {
+        setVehHint('마이크를 찾지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.', 'err');
+      } else if (code === 'aborted') {
+        /* 사용자가 직접 끊은 경우 — 안내 없음 */
+      } else {
+        setVehHint('음성 검색이 잘 안 됐어요(' + code + '). 다시 눌러 주세요.', 'err');
+      }
+    };
+    vehVoice.onend = function () {
+      clearTimeout(stopTimer);
+      if (btn) btn.classList.remove('on');
+      vehVoice = null;
+      if (!got) setVehHint('못 들었어요. 마이크를 다시 눌러 주세요.', 'err');
+    };
+    try { vehVoice.start(); } catch (e) {
+      vehVoice = null; if (btn) btn.classList.remove('on');
+      setVehHint('음성 검색을 시작하지 못했어요. 다시 눌러 주세요.', 'err');
     }
   }
 
@@ -2943,25 +3101,43 @@
     var vehInput = $('#vehSearch');
     if (vehInput) {
       var onVehInput = function (e) {
-        var v = e.target.value || '';
-        var digits = v.replace(/\D/g, '');
-        if (digits !== v && !e.isComposing) { try { e.target.value = digits; } catch (err) {} }
-        S.lookup.find = digits;
+        /* 한 글자씩 타이핑하는 중에는 자판을 내리지 않는다 (blur 는 Enter·검색 버튼·음성 완료 때만) */
+        S.lookup.find = e.target.value || '';
         S.lookup.focus = null;
+        setVehHint('');
         renderLookup();
       };
       /* input: 타이핑·붙여넣기, search: 입력칸의 ✕ 지우개 */
       vehInput.addEventListener('input', onVehInput);
       vehInput.addEventListener('search', onVehInput);
+      /* 검색/Enter 키 — 검색을 실행하고 자판을 내린다 (한글 조합 중 Enter 는 조합 확정용이라 건드리지 않는다) */
       vehInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); try { e.target.blur(); } catch (err) {} }
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          S.lookup.find = e.target.value || '';
+          S.lookup.focus = null;
+          renderLookup();
+          try { e.target.blur(); } catch (err) {}
+        }
       });
+      /* 검색 버튼 — 누르면 바로 검색하고 자판을 내린다 */
+      var vehGo = $('#vehGo');
+      if (vehGo) vehGo.addEventListener('click', function () {
+        S.lookup.find = vehInput.value || '';
+        S.lookup.focus = null;
+        renderLookup();
+        try { vehInput.blur(); } catch (err) {}
+      });
+      var vehMic = $('#vehMic');
+      if (vehMic) vehMic.addEventListener('click', startVehVoice);
       var vehClose = $('#vehClose');
       if (vehClose) vehClose.addEventListener('click', function () {
         S.lookup.find = '';
         vehInput.value = '';
         S.lookup.focus = null;
+        setVehHint('');
         renderLookup();
+        try { vehInput.blur(); } catch (err) {}
         try { window.scrollTo(0, 0); } catch (err) {}
       });
     }

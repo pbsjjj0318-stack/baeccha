@@ -728,6 +728,17 @@ body.popopen{overflow:hidden}
 .vehsearch{background:#fff;font-size:19px;font-weight:800;padding:14px 15px;letter-spacing:.2px;margin-bottom:0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .vehsearch:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
 .vehsearch::placeholder{color:#9aa6b8;font-weight:700;letter-spacing:-.2px}
+/* 전체 조회 검색줄 — 입력칸 + 검색 버튼 + 음성(마이크) 버튼 (2026-12-21) */
+.vehrow{gap:8px}
+.vehrow .vehsearch{flex:1;min-width:0;font-size:18px;padding:13px 12px;letter-spacing:-.3px}
+.vehgo{height:52px;padding:0 13px;border:0;border-radius:13px;background:var(--blue);color:#fff;font-size:15px;font-weight:900;letter-spacing:-.2px;flex:0 0 auto;cursor:pointer;font-family:inherit}
+.vehgo:active{background:#1a3fb0}
+.vehmic{width:52px;height:52px}
+.vehmic svg{width:28px;height:28px}
+.vehmic.on{background:#dc2626;color:#fff;transform:scale(1.12);animation:vehmicpulse 1.1s ease-in-out infinite}
+@keyframes vehmicpulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.42)}50%{box-shadow:0 0 0 9px rgba(220,38,38,0)}}
+.vehhint.on{color:#dc2626;font-weight:800}
+.vehhint.err{color:#b91c1c}
 #viewLookup.searching #dateField,
 #viewLookup.searching #routeField,
 #viewLookup.searching #shiftSeg{display:none}
@@ -744,6 +755,9 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .vshifts{margin-top:10px;display:flex;flex-direction:column;gap:8px}
 .vshift{border:1px solid #e3eaf6;border-radius:13px;padding:8px 10px 10px;background:#f5f9ff}
 .vshift.pm{background:#fff8f1;border-color:#f8e4d1}
+/* 기사 이름 검색 — 이름이 맞은 교대 칸을 살짝 표시 */
+.vshift.am.hit{box-shadow:0 0 0 2px rgba(37,99,235,.3) inset}
+.vshift.pm.hit{box-shadow:0 0 0 2px rgba(234,88,12,.32) inset}
 .vsheadd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .vslab{font-size:15.5px;font-weight:900;letter-spacing:-.2px;color:#1d4ed8;white-space:nowrap}
 .vshift.pm .vslab{color:#c2410c}

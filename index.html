@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=147">
+<link rel="stylesheet" href="app.css?v=148">
 </head>
 <body>
 
@@ -37,9 +37,15 @@
 
 <main id="viewLookup" class="view" hidden>
   <div class="field vehfield">
-    <div class="label vlabel"><span>차량 번호</span><button type="button" class="vehclose" id="vehClose" hidden>검색 닫기 ✕</button></div>
-    <input id="vehSearch" class="search vehsearch" type="search" enterkeyhint="search" placeholder="차량 번호 끝자리로 찾기 (예: 70)" autocomplete="off" aria-label="차량 번호로 찾기">
-    <p class="vehhint" id="vehHint">끝자리로 찾습니다 · 5 → 05 · 70 → 70·1870 · 770 → 770·2770</p>
+    <div class="label vlabel"><span>차량 번호 · 기사 이름</span><button type="button" class="vehclose" id="vehClose" hidden>검색 닫기 ✕</button></div>
+    <div class="searchrow vehrow">
+      <input id="vehSearch" class="search vehsearch" type="search" enterkeyhint="search" placeholder="차량번호·이름 (예: 64)" autocomplete="off" aria-label="차량 번호 또는 기사 이름으로 찾기">
+      <button class="vehgo" id="vehGo" type="button" aria-label="검색">검색</button>
+      <button class="micbtn vehmic" id="vehMic" type="button" aria-label="음성으로 차량·기사 찾기" title="말해서 찾기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 0 0-7 0v5.5A3.5 3.5 0 0 0 12 15Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+      </button>
+    </div>
+    <p class="vehhint" id="vehHint">차량 번호 끝자리나 기사 이름으로 찾습니다 · 64 → 64·1864 · 박병수 → 박병수 기사 차량</p>
   </div>
   <div class="field" id="dateField">
     <div class="label">날짜</div>
@@ -253,6 +259,6 @@
   </div>
 </div>
 
-<script src="app.js?v=169"></script>
+<script src="app.js?v=170"></script>
 </body>
 </html>
