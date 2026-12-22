@@ -233,7 +233,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(300)
     s = info()
     check(s['val'] == '' and not s['searching'] and s['rows'] == 0, '검색 닫기 → 일반 조회 복귀')
-    check('찾습니다' in s['hint'] and '기사 이름' in s['hint'], '힌트 기본 문구 복귀: %s' % s['hint'])
+    check(s['hint'] == '', '검색 닫은 뒤 설명 문구 없음(빈칸): %r' % s['hint'])
 
     check(not errors, '콘솔 에러 0건 (%s)' % errors[:3])
     ctx.close()

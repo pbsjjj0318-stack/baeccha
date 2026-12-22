@@ -1788,7 +1788,7 @@
   }
 
   /* ---------------- 전체 조회 음성 검색 (차량 번호·기사 이름) ---------------- */
-  var VEH_HINT_DEFAULT = '차량 번호는 끝자리(64 → 64·1864), 기사 이름은 정확히(예: 김동우)로 찾습니다';
+  var VEH_HINT_DEFAULT = '';
   var vehVoice = null;
 
   function setVehHint(txt, cls) {

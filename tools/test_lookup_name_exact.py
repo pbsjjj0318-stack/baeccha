@@ -96,7 +96,7 @@ with sync_playwright() as pw:
 
     # ---------- 0) 기본 ----------
     s = info()
-    check('이름은 정확히' in s['hint'], '힌트에 이름 정확 일치 안내: %s' % s['hint'])
+    check(s['hint'] == '', '차량 검색 아래 설명 문구 없음: %r' % s['hint'])
     check(s['overX'] <= 0, '기본 화면 가로 넘침 없음 (%s)' % s['overX'])
 
     # ---------- 1) 김동우: 타이핑 중 '김동' 은 조용히 ----------
@@ -261,7 +261,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(300)
     s = info()
     check(s['val'] == '' and s['rows'] == 0 and not s['closeShown'], '검색 닫기 → 일반 조회 복귀')
-    check('정확히' in s['hint'], '힌트 기본 문구 복귀: %s' % s['hint'])
+    check(s['hint'] == '', '검색 닫은 뒤에도 설명 문구 없음: %r' % s['hint'])
 
     check(not errors, '콘솔 에러 0건 (%s)' % errors[:3])
     ctx.close()
