@@ -2146,11 +2146,12 @@
     }
   };
 
-  var mc = { ym: null, veh: null, mode: 'cal', day: 1 };
+  var mc = { ym: null, veh: null, mode: 'cal', day: 1, view: null };
 
   function mcInitState() {
     if (mc.ym == null) mc.ym = ssGet('mc_ym') || '2027-01';
     if (mc.veh == null) mc.veh = storeGet('mc_veh') || '64';
+    if (mc.view == null) mc.view = ssGet('mc_view') || 'edit';
     if (MC_VEHICLES.indexOf(mc.veh) < 0) mc.veh = '64';
   }
   function mcDaysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
@@ -2261,11 +2262,24 @@
     vSel.value = mc.veh;
 
     var rows = mcComputeMonth(mc.ym, mc.veh);
+    /* 기존 달력(자동 계산) / 수정본 전환. 기존 달력에서는 고친 값을 빼고 autoStatus 로 보여 주며, 상세 카드의 고치기 버튼은 숨긴다. */
+    var showBase = mc.view === 'base';
+    var stOf = function (r) { var s = (showBase ? r.autoStatus : r.status); return String(s == null ? '' : s); };
+    Array.prototype.forEach.call(document.querySelectorAll('#mcViewSwitch button'), function (b) {
+      var isOn = b.getAttribute('data-view') === mc.view;
+      if (isOn) b.classList.add('on'); else b.classList.remove('on');
+      b.setAttribute('aria-selected', isOn ? 'true' : 'false');
+      b.onclick = function () {
+        mc.view = b.getAttribute('data-view') === 'base' ? 'base' : 'edit';
+        ssSet('mc_view', mc.view);
+        mcRender();
+      };
+    });
     /* 요약 집계: OFF·휴무·대휴·연차·위로휴가(이름에 '휴가'가 들어간 것)는 휴무 일수, 그 외(직접 입력한 근무형태 포함)는 근무 일수.
        끝 글자가 A면 오전, P면 오후에도 함께 센다 (예: 대무A → 근무·오전). */
     var cntA = 0, cntP = 0, cntOff = 0, cntWork = 0;
     rows.forEach(function (r) {
-      var st = String(r.status == null ? '' : r.status);
+      var st = stOf(r);
       if (st === 'OFF' || st === '휴무' || st === '대휴' || st === '연차' || st === '위로휴가' || st.indexOf('휴가') >= 0) {
         cntOff++;
       } else {
@@ -2299,7 +2313,7 @@
         + (r.day === mc.day ? ' selected' : '')
         + (isThisMonth && r.day === todayDate ? ' today' : '');
       var dowCls = r.dow === 0 ? 'sun' : (r.dow === 6 ? 'sat' : '');
-      var st = String(r.status == null ? '' : r.status);
+      var st = stOf(r);
       var label = st === 'OFF' ? '휴무' : st;
       var cls = (st === 'A' || st === 'P' || st === 'OFF') ? st : 'CUS';
       /* 직접 입력한 근무형태가 섞이므로 innerHTML 대신 textContent 로만 그린다 (XSS 방지) */
@@ -2333,10 +2347,20 @@
     var sel = rows[mc.day - 1] || rows[0];
     if (!sel) return;
     var dows = ['일', '월', '화', '수', '목', '금', '토'];
-    var selSt = String(sel.status == null ? '' : sel.status);
-    var stName = selSt === 'OFF' ? '휴무' : (selSt === 'A' ? '오전 (A)' : (selSt === 'P' ? '오후 (P)' : selSt));
+    var nameOf = function (s) {
+      s = String(s == null ? '' : s);
+      return s === 'OFF' ? '휴무' : (s === 'A' ? '오전 (A)' : (s === 'P' ? '오후 (P)' : s));
+    };
+    var selSt = stOf(sel);
+    var stName = nameOf(selSt);
     $('#mcDetDate').textContent = m + '월 ' + sel.day + '일 (' + dows[sel.dow] + ')';
-    $('#mcDetMeta').textContent = mc.veh + '번 · ' + stName + ' · 순번 ' + sel.seq + '번';
+    $('#mcDetMeta').textContent = mc.veh + '번 · ' + stName + ' · 순번 ' + sel.seq + '번'
+      + (showBase && sel.modified ? ' · 수정본은 ' + nameOf(sel.status) : '');
+    $('#mcDetBaseNote').hidden = !showBase;
+    $('#mcOvRow').hidden = showBase;
+    $('#mcQuickCus').hidden = showBase;
+    var customOvRow = document.querySelector('#mcDetailCard .mc-custom-ov');
+    if (customOvRow) customOvRow.hidden = showBase;
 
     var ov = mcOverrides(mc.ym, mc.veh);
     Array.prototype.forEach.call(document.querySelectorAll('#mcOvRow .mc-btn-pill, #mcQuickCus .mc-quick-chip'), function (b) {

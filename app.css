@@ -555,6 +555,13 @@ body.popopen{overflow:hidden}
 #adminCal .mc-sum-k{color:var(--mc-quiet);font-weight:500}
 #adminCal .mc-sum-v{font-weight:800}
 
+#adminCal .mc-view-switch{display:flex;gap:4px;background:var(--mc-fill);border-radius:12px;padding:4px;margin:2px 4px 10px}
+#adminCal .mc-view-switch button{
+  appearance:none;border:0;background:transparent;color:var(--mc-quiet);
+  font-family:inherit;font-size:14px;font-weight:700;min-height:40px;flex:1;border-radius:9px;cursor:pointer;
+}
+#adminCal .mc-view-switch button.on{background:var(--mc-card);color:var(--mc-text);box-shadow:0 1px 3px rgb(0 0 0 / .12)}
+#adminCal .mc-view-note{font-size:13px;color:var(--mc-quiet);line-height:1.5;margin:0 0 8px}
 #adminCal .mc-dow-row{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:6px}
 #adminCal .mc-dow{text-align:center;font-size:13px;font-weight:700;color:var(--mc-quiet);padding:2px 0}
 #adminCal .mc-dow.sun{color:var(--mc-sun)}

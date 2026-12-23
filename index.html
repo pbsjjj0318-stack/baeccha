@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=150">
+<link rel="stylesheet" href="app.css?v=151">
 </head>
 <body>
 
@@ -143,6 +143,10 @@
         </div>
 
         <div class="mc-cal-card" id="mcCalView">
+          <div class="mc-view-switch" id="mcViewSwitch" role="tablist" aria-label="달력 보기 전환">
+            <button type="button" data-view="base" role="tab" aria-selected="false">기존 달력</button>
+            <button type="button" data-view="edit" role="tab" aria-selected="false">수정본</button>
+          </div>
           <div class="mc-dow-row">
             <div class="mc-dow sun">일</div><div class="mc-dow">월</div><div class="mc-dow">화</div>
             <div class="mc-dow">수</div><div class="mc-dow">목</div><div class="mc-dow">금</div><div class="mc-dow sat">토</div>
@@ -155,6 +159,7 @@
             <div class="mc-detail-date" id="mcDetDate">-</div>
             <div class="mc-detail-sub" id="mcDetMeta">-</div>
           </div>
+          <p class="mc-view-note" id="mcDetBaseNote" hidden>기존(자동 계산) 달력이에요. 고치려면 위에서 ‘수정본’을 누르세요.</p>
           <div class="mc-override-row" id="mcOvRow">
             <button class="mc-btn-pill" type="button" data-ov="A">오전 A</button>
             <button class="mc-btn-pill" type="button" data-ov="P">오후 P</button>
@@ -259,6 +264,6 @@
   </div>
 </div>
 
-<script src="app.js?v=172"></script>
+<script src="app.js?v=173"></script>
 </body>
 </html>
