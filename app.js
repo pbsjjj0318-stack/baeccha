@@ -2123,7 +2123,7 @@
         if (e.field === 'furlough') where = e.route + ' 휴무';
         h += '<div class="chgrow">' +
           '<div class="chgmain"><span class="chgr">' + esc(where) + '</span>' +
-          '<span class="chgpart">' + esc(e.label) + '</span></div>' +
+          '<span class="chgpart ' + (e.field === 'am_driver' ? 'am' : (e.field === 'pm_driver' ? 'pm' : 'etc')) + '">' + esc(e.label) + '</span></div>' +
           '<div class="chgval"><span class="chgfrom">' + esc(e.before) + '</span>' +
           '<span class="chgarrow">→</span><span class="chgto">' + esc(e.after) + '</span></div>' +
           '<div class="chgat">' + esc(chgAtLabel(e.at)) + ' 반영</div></div>';
