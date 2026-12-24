@@ -88,6 +88,31 @@ def diff_day(old, new):
     return out
 
 
+def drop_flipflops(entries):
+    """같은 칸이 몇 분 사이에 갔다가 그대로 돌아온 것(실수로 바뀌었다 되돌린 것)은 이력에서 뺀다."""
+    from datetime import datetime
+    groups = {}
+    for i, e in enumerate(entries):
+        groups.setdefault((e["date"], e["route"], e["no"], e["field"]), []).append(i)
+    drop = set()
+    for idx in groups.values():
+        k = 0
+        while k + 1 < len(idx):
+            a, b = entries[idx[k]], entries[idx[k + 1]]
+            if a["before"] == b["after"] and a["after"] == b["before"]:
+                try:
+                    t1 = datetime.strptime(a["at"], "%Y-%m-%d %H:%M")
+                    t2 = datetime.strptime(b["at"], "%Y-%m-%d %H:%M")
+                    if abs((t2 - t1).total_seconds()) <= 600:
+                        drop.add(idx[k]); drop.add(idx[k + 1])
+                        k += 2
+                        continue
+                except ValueError:
+                    pass
+            k += 1
+    return [e for i, e in enumerate(entries) if i not in drop]
+
+
 def main():
     log = git("log", "--reverse", "--date=format-local:%Y-%m-%d %H:%M",
               "--name-only", "--format=@@%H|%ad|%s", "--", "data")
@@ -120,6 +145,7 @@ def main():
             entries.append(dict(it, date=ds, at=at, note=subj, commit=h[:7]))
     # 같은 날짜·같은 줄·같은 칸이 여러 번 바뀌면 전부 남긴다(시간순)
     entries.sort(key=lambda e: (e["date"], e["at"]))
+    entries = drop_flipflops(entries)
     payload = {"built": subprocess.run(["date", "+%Y-%m-%d %H:%M"],
                                         capture_output=True).stdout.decode().strip(),
                "count": len(entries), "changes": entries}
