@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=151">
+<link rel="stylesheet" href="app.css?v=152">
 </head>
 <body>
 
@@ -116,6 +116,7 @@
     <div class="ctabs" id="adminTabs" role="tablist" aria-label="관리 메뉴">
       <button class="ctab on" type="button" data-atab="cal" role="tab" aria-selected="true">📅 월배차 달력</button>
       <button class="ctab" type="button" data-atab="contacts" role="tab" aria-selected="false">📞 비상연락망</button>
+      <button class="ctab" type="button" data-atab="changes" role="tab" aria-selected="false">🔄 변경 이력</button>
     </div>
 
     <!-- 📅 월배차 달력 -->
@@ -216,6 +217,9 @@
 
     <!-- 📞 비상연락망 (이 기기 localStorage에만 저장 · 공개 저장소에 전화번호 없음) -->
     <div id="adminContacts" hidden></div>
+
+    <!-- 🔄 변경 이력 (data/changes.json · 운행일별로 무엇이 바뀌었는지) -->
+    <div id="adminChanges" hidden></div>
   </div>
 </main>
 
@@ -264,6 +268,6 @@
   </div>
 </div>
 
-<script src="app.js?v=173"></script>
+<script src="app.js?v=174"></script>
 </body>
 </html>

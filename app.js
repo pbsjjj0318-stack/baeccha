@@ -32,7 +32,8 @@
     lookup: { date: null, route: null, shift: 'am', find: '', findDone: false, focus: null },   // find: 검색어, findDone: Enter·검색 버튼·음성으로 검색을 실행했는지, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
-    admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망)
+    admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망) | 'changes'(변경 이력)
+    changes: { data: null, loading: false },   // data/changes.json (배차 데이터 변경 이력)
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
     popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
@@ -2049,7 +2050,7 @@
       if (ctBox0 && ctBox0.innerHTML) ctBox0.innerHTML = '';
       return;
     }
-    var tab = S.admin.tab === 'contacts' ? 'contacts' : 'cal';
+    var tab = S.admin.tab === 'contacts' ? 'contacts' : (S.admin.tab === 'changes' ? 'changes' : 'cal');
     var tabs = $('#adminTabs');
     if (tabs) {
       Array.prototype.forEach.call(tabs.querySelectorAll('[data-atab]'), function (b) {
@@ -2058,15 +2059,88 @@
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
     }
-    var calBox = $('#adminCal'), ctBox = $('#adminContacts');
+    var calBox = $('#adminCal'), ctBox = $('#adminContacts'), chBox = $('#adminChanges');
     if (calBox) calBox.hidden = (tab !== 'cal');
     if (ctBox) ctBox.hidden = (tab !== 'contacts');
+    if (chBox) chBox.hidden = (tab !== 'changes');
     if (tab === 'contacts') {
       renderAdminContacts();
     } else {
       /* 비상연락망 화면을 떠나면 화면(DOM)에서 목록을 지운다 (자료는 잠글 때 지운다) */
       if (ctBox && ctBox.innerHTML) ctBox.innerHTML = '';
-      mcRender();
+      if (tab === 'changes') renderAdminChanges(); else mcRender();
+    }
+  }
+
+  /* ---- 🔄 변경 이력 ----
+     data/changes.json — 카페 배차표가 고쳐질 때마다 앱 데이터가 어떻게 바뀌었는지
+     (운행일·노선·줄·칸별 '무엇이 → 무엇으로')를 git 기록에서 뽑아 둔 파일.
+     운행일 최신순으로 묶고, 맨 위 날짜 하나만 펼쳐 보여 준다. */
+  function loadChanges() {
+    if (S.changes.loading) return Promise.resolve();
+    if (S.changes.data) return Promise.resolve();
+    S.changes.loading = true;
+    return fetch('data/changes.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); })
+      .then(function (j) { S.changes.data = (j && j.changes) || []; })
+      .catch(function () { if (!S.changes.data) S.changes.data = []; })
+      .then(function () { S.changes.loading = false; });
+  }
+
+  function chgWeekday(ds) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ds || '');
+    if (!m) return '';
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] || '';
+  }
+  function chgDateLabel(ds) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ds || '');
+    return m ? (Number(m[2]) + '월 ' + Number(m[3]) + '일') : ds;
+  }
+  function chgAtLabel(at) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/.exec(at || '');
+    return m ? (Number(m[2]) + '/' + m[3] + ' ' + m[4]) : (at || '');
+  }
+
+  function changesHtml() {
+    var list = S.changes.data;
+    var head = '<div class="adtochead">🔄 변경 이력</div>';
+    if (!list) return head + '<div class="loading">변경 이력을 불러오는 중…</div>';
+    if (!list.length) return head + '<p class="adhelp">아직 반영된 변경 이력이 없어요.</p>';
+    var byDate = {};
+    list.forEach(function (e) { (byDate[e.date] = byDate[e.date] || []).push(e); });
+    var dates = Object.keys(byDate).sort().reverse();
+    var h = '<div class="adtochead">🔄 변경 이력 <span class="chgtotal">' + list.length + '건</span></div>' +
+      '<p class="adhelp">카페 배차표가 고쳐질 때마다 앱 데이터가 어떻게 바뀌었는지 운행일별로 모아 둔 거예요. 위가 가장 최근 날짜예요. 날짜를 누르면 펼쳐져요.</p><div class="chglist">';
+    dates.forEach(function (ds, i) {
+      var rows = byDate[ds].slice().sort(function (a, b) { return a.at < b.at ? 1 : (a.at > b.at ? -1 : 0); });
+      h += '<details class="chgday"' + (i === 0 ? ' open' : '') + '>' +
+        '<summary class="chgdayhead"><span class="chgdate">' + esc(chgDateLabel(ds)) + '</span>' +
+        '<span class="chgwd">' + esc(chgWeekday(ds)) + '</span>' +
+        '<span class="chgn">' + rows.length + '건</span></summary><div class="chgrows">';
+      rows.forEach(function (e) {
+        var where = e.route + ' ' + e.no + '번' + (e.vehicle ? ' (' + e.vehicle + '호)' : '');
+        if (e.field === 'furlough') where = e.route + ' 휴무';
+        h += '<div class="chgrow">' +
+          '<div class="chgmain"><span class="chgr">' + esc(where) + '</span>' +
+          '<span class="chgpart">' + esc(e.label) + '</span></div>' +
+          '<div class="chgval"><span class="chgfrom">' + esc(e.before) + '</span>' +
+          '<span class="chgarrow">→</span><span class="chgto">' + esc(e.after) + '</span></div>' +
+          '<div class="chgat">' + esc(chgAtLabel(e.at)) + ' 반영</div></div>';
+      });
+      h += '</div></details>';
+    });
+    return h + '</div>';
+  }
+
+  function renderAdminChanges() {
+    var box = $('#adminChanges');
+    if (!box) return;
+    box.innerHTML = changesHtml();
+    if (!S.changes.data && !S.changes.loading) {
+      loadChanges().then(function () {
+        if (S.admin.tab === 'changes' && adminAuthed()) box.innerHTML = changesHtml();
+      });
     }
   }
 
@@ -3335,7 +3409,7 @@
       var b = e.target && e.target.closest ? e.target.closest('[data-atab]') : null;
       if (!b) return;
       var k = b.getAttribute('data-atab');
-      if (k !== 'cal' && k !== 'contacts') return;
+      if (k !== 'cal' && k !== 'contacts' && k !== 'changes') return;
       if (S.admin.tab === k) return;
       S.admin.tab = k;
       renderAdmin();
