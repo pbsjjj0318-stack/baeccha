@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=153">
+<link rel="stylesheet" href="app.css?v=187">
 </head>
 <body>
 
@@ -117,6 +117,7 @@
       <button class="ctab on" type="button" data-atab="cal" role="tab" aria-selected="true">📅 월배차 달력</button>
       <button class="ctab" type="button" data-atab="contacts" role="tab" aria-selected="false">📞 비상연락망</button>
       <button class="ctab" type="button" data-atab="changes" role="tab" aria-selected="false">🔄 변경 이력</button>
+      <button class="ctab" type="button" data-atab="live" role="tab" aria-selected="false">🗺️ 실시간</button>
     </div>
 
     <!-- 📅 월배차 달력 -->
@@ -220,6 +221,56 @@
 
     <!-- 🔄 변경 이력 (data/changes.json · 운행일별로 무엇이 바뀌었는지) -->
     <div id="adminChanges" hidden></div>
+
+    <!-- 🗺️ 실시간 버스 위치 — 인증키는 공개 저장소에 두지 않는다.
+         이 기기(localStorage: dj_live_proxy_url)에 저장한 중계 서버 주소가 있을 때만 실제 위치를 불러온다.
+         주소가 없으면 지도만 보여 주고 차량 위치는 지어내지 않는다 (미연결 · 화면 미리보기). -->
+    <div id="adminLive" hidden>
+      <div class="livehead">
+        <div class="liverow">
+          <h2 class="livetitle">실시간 버스 위치</h2>
+          <span class="livebadge off" id="liveBadge">미연결 · 화면 미리보기</span>
+        </div>
+        <p class="livesub">노선을 고르면 그 노선 버스를 지도에서 보여 줘요. 부산 버스 실시간 위치 정보를 씁니다.</p>
+      </div>
+
+      <div class="field livefield">
+        <div class="label">노선</div>
+        <div class="chips" id="liveRoutes"></div>
+      </div>
+
+      <div class="livemapwrap">
+        <div class="livemap" id="liveMap" aria-label="실시간 버스 위치 지도"></div>
+        <div class="livenotice" id="liveNotice">실시간 중계 서버를 연결하면 실제 버스 위치가 1분마다 지도에서 움직여요.</div>
+      </div>
+
+      <div class="livectrl">
+        <button class="livebtn livebtn-refresh" id="liveRefresh" type="button">🔄 새로고침</button>
+        <label class="liveswitch" for="liveAuto"><input type="checkbox" id="liveAuto"><span class="liveslider"></span><span>1분 자동 갱신</span></label>
+      </div>
+
+      <div class="livemeta">
+        <span>마지막 갱신</span><b id="liveLast">--:--</b>
+        <span class="liveerr" id="liveErr" hidden></span>
+      </div>
+
+      <div class="livevehhead"><span>운행 중인 차량</span><span class="cnt" id="liveCount"></span></div>
+      <div class="livevehs" id="liveVehs"></div>
+
+      <details class="livesettings" id="liveSettings">
+        <summary class="livesettings-head">🔌 실시간 연결 설정</summary>
+        <div class="livesettings-body">
+          <p class="livehelp">부산 버스 실시간 위치(공공데이터포털)는 이 앱에서 바로 부를 수 없어요. 인증키를 넣은 <b>중계 서버(Proxy)</b> 주소를 여기에 저장하면 실제 버스 위치가 표시돼요.</p>
+          <p class="livehelp">주소는 <b>이 기기에만</b> 저장되고 공개 저장소에는 올라가지 않아요. 인증키는 이 앱이 아니라 중계 서버에만 둡니다.</p>
+          <input id="liveProxyInput" class="liveinput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.workers.dev/bus" aria-label="중계 서버 주소">
+          <div class="livebtns">
+            <button class="livebtn livebtn-save" id="liveSave" type="button">저장</button>
+            <button class="livebtn livebtn-clear" id="liveClear" type="button">연결 해제</button>
+          </div>
+          <p class="livecfgmsg" id="liveCfgMsg" hidden></p>
+        </div>
+      </details>
+    </div>
   </div>
 </main>
 
@@ -268,6 +319,6 @@
   </div>
 </div>
 
-<script src="app.js?v=175"></script>
+<script src="app.js?v=187"></script>
 </body>
 </html>

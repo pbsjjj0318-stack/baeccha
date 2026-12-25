@@ -19,6 +19,8 @@
   var MENU_EDIT_KEY = 'dj_admin_menu_v1';       // 식단표 수정 내역 (날짜→점심/저녁)
   var NOTICE_KEY = 'dj_admin_notices_v1';       // 공지사항 목록
   var NOTICE_SEEN_KEY = 'dj_notice_seen_v1';    // 접은 공지 표시
+  var LIVE_PROXY_KEY = 'dj_live_proxy_url';      // 이 기기에만 저장하는 중계 서버 주소 (인증키 아님)
+  var LIVE_ROUTES = ['189-1', '115-1', '129-1', '189', '187'];
 
   var S = {
     person: null,
@@ -34,6 +36,8 @@
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
     admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망) | 'changes'(변경 이력)
     changes: { data: null, loading: false },   // data/changes.json (배차 데이터 변경 이력)
+    live: { route: '189-1', auto: false, loading: false, lastAt: '', err: '', info: '', cars: [],
+      map: null, layer: null, mapLoading: false, mapFailed: false, mapRetry: false, timer: null, lastFetchMs: 0, _leafletP: null },
     open: null,
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
     popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
@@ -2019,6 +2023,7 @@
     if (tab === 'admin' && S.tab !== 'admin') { S.admin.tab = 'cal'; }
     S.tab = tab;
     storeSet('dj_tab_v1', tab);
+    if (tab !== 'admin') stopLiveTimer();
     if (tab !== 'admin') {
       var cel = $('#adminContacts');
       if (cel && cel.innerHTML) cel.innerHTML = '';
@@ -2043,6 +2048,7 @@
     lock.hidden = on;
     panel.hidden = !on;
     if (!on) {
+      stopLiveTimer();
       var err = $('#adminErr');
       if (err) err.hidden = true;
       /* 잠긴 동안에는 비상연락망 목록을 화면(DOM)에서도 지운다 */
@@ -2050,7 +2056,7 @@
       if (ctBox0 && ctBox0.innerHTML) ctBox0.innerHTML = '';
       return;
     }
-    var tab = S.admin.tab === 'contacts' ? 'contacts' : (S.admin.tab === 'changes' ? 'changes' : 'cal');
+    var tab = S.admin.tab === 'contacts' ? 'contacts' : (S.admin.tab === 'changes' ? 'changes' : (S.admin.tab === 'live' ? 'live' : 'cal'));
     var tabs = $('#adminTabs');
     if (tabs) {
       Array.prototype.forEach.call(tabs.querySelectorAll('[data-atab]'), function (b) {
@@ -2059,16 +2065,20 @@
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
     }
-    var calBox = $('#adminCal'), ctBox = $('#adminContacts'), chBox = $('#adminChanges');
+    var calBox = $('#adminCal'), ctBox = $('#adminContacts'), chBox = $('#adminChanges'), lvBox = $('#adminLive');
     if (calBox) calBox.hidden = (tab !== 'cal');
     if (ctBox) ctBox.hidden = (tab !== 'contacts');
     if (chBox) chBox.hidden = (tab !== 'changes');
+    if (lvBox) lvBox.hidden = (tab !== 'live');
+    if (tab !== 'live') stopLiveTimer();
     if (tab === 'contacts') {
       renderAdminContacts();
     } else {
       /* 비상연락망 화면을 떠나면 화면(DOM)에서 목록을 지운다 (자료는 잠글 때 지운다) */
       if (ctBox && ctBox.innerHTML) ctBox.innerHTML = '';
-      if (tab === 'changes') renderAdminChanges(); else mcRender();
+      if (tab === 'changes') renderAdminChanges();
+      else if (tab === 'live') { renderLive(); startLiveTimer(); }
+      else mcRender();
     }
   }
 
@@ -2144,6 +2154,414 @@
     }
   }
 
+  /* ---- 🗺️ 실시간 버스 위치 (관리 탭 하위 메뉴, 2026-12-25) ----
+     · 부산 버스 실시간 위치(공공데이터포털 BusanBIMS)는 브라우저에서 바로 부르면 CORS 로 막히고,
+       이 저장소는 공개라 인증키를 둘 수 없다. 그래서 앱에는 키를 두지 않고,
+       사용자가 자기 중계 서버(Worker 등) 주소만 이 기기 localStorage(LIVE_PROXY_KEY)에 저장한다.
+     · 주소가 없으면 지도 화면만 보여 주고 차량 위치는 절대 지어내지 않는다(미연결 · 화면 미리보기).
+     · 지도(Leaflet + OpenStreetMap)는 실시간 탭을 처음 열 때만 CDN 에서 불러온다(앱 시작은 가볍게). */
+  var LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  var LEAFLET_JS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  var LIVE_MAP_CENTER = [35.225, 129.135];   // 부산 해운대·반송·기장 부근
+  var LIVE_MAP_ZOOM = 12;
+
+  function liveProxyUrl() { return String(storeGet(LIVE_PROXY_KEY) || '').trim(); }
+  function liveClock() {
+    var d = new Date();
+    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  }
+
+  function liveCfgFlash(msg, kind) {
+    var el = $('#liveCfgMsg');
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; el.className = 'livecfgmsg'; return; }
+    el.hidden = false;
+    el.textContent = msg;
+    el.className = 'livecfgmsg ' + (kind || 'info');
+  }
+
+  function stopLiveTimer() {
+    if (S.live.timer) { clearInterval(S.live.timer); S.live.timer = null; }
+  }
+  function startLiveTimer() {
+    stopLiveTimer();
+    if (!S.live.auto || !liveProxyUrl()) return;
+    S.live.timer = setInterval(function () {
+      if (S.tab === 'admin' && adminAuthed() && S.admin.tab === 'live') fetchLive();
+    }, 60000);
+  }
+
+  function loadLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve(window.L);
+    if (S.live._leafletP) return S.live._leafletP;
+    S.live._leafletP = new Promise(function (resolve, reject) {
+      if (!document.querySelector('link[data-leaflet]')) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = LEAFLET_CSS_URL;
+        link.setAttribute('data-leaflet', '1');
+        document.head.appendChild(link);
+      }
+      var sc = document.createElement('script');
+      sc.src = LEAFLET_JS_URL;
+      sc.async = true;
+      sc.setAttribute('data-leaflet', '1');
+      sc.onload = function () {
+        if (window.L && window.L.map) resolve(window.L);
+        else { S.live._leafletP = null; reject(new Error('leaflet')); }
+      };
+      sc.onerror = function () { S.live._leafletP = null; if (sc.parentNode) sc.parentNode.removeChild(sc); reject(new Error('leaflet')); };
+      document.head.appendChild(sc);
+    });
+    return S.live._leafletP;
+  }
+
+  function initLiveMap() {
+    var st = S.live;
+    var box = $('#liveMap');
+    if (!box) return Promise.resolve();
+    if (st.map) { try { st.map.invalidateSize(); } catch (e) {} return Promise.resolve(); }
+    if (st.mapLoading) return Promise.resolve();
+    if (st.mapFailed && !st.mapRetry) return Promise.resolve();
+    st.mapLoading = true;
+    st.mapRetry = false;
+    return loadLeaflet().then(function (Lf) {
+      st.mapLoading = false;
+      if (st.map || !box) return;
+      box.innerHTML = '';
+      st.map = Lf.map(box, {
+        center: LIVE_MAP_CENTER,
+        zoom: LIVE_MAP_ZOOM,
+        zoomControl: true,
+        attributionControl: true
+      });
+      Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      }).addTo(st.map);
+      st.layer = Lf.layerGroup().addTo(st.map);
+      updateLiveMarkers();
+      setTimeout(function () { try { st.map.invalidateSize(); } catch (e) {} }, 120);
+    }).catch(function () {
+      st.mapLoading = false;
+      st.mapFailed = true;
+      if (box) box.innerHTML = '<div class="liveMapErr">지도를 불러오지 못했어요.<br>인터넷 연결을 확인한 뒤 <b>🔄 새로고침</b>을 눌러 주세요.</div>';
+    });
+  }
+
+  function liveNum(v) {
+    if (v == null) return NaN;
+    var n = parseFloat(String(v).trim());
+    return isFinite(n) ? n : NaN;
+  }
+  function livePickText(m, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = m[keys[i]];
+      if (v != null && String(v).trim() !== '') return String(v).trim();
+    }
+    return '';
+  }
+  function livePickCoord(m, keys, lo, hi) {
+    for (var i = 0; i < keys.length; i++) {
+      var n = liveNum(m[keys[i]]);
+      if (isFinite(n) && n >= lo && n <= hi) return n;
+    }
+    return NaN;
+  }
+  /* 중계 서버가 돌려준 버스 한 대를 앱 공통 모양으로 바꾼다.
+     키 이름은 대소문자·형식을 가리지 않고 한국어/영문 어느 쪽이 와도 받는다. */
+  function liveNorm(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var m = {};
+    Object.keys(raw).forEach(function (k) { m[String(k).toLowerCase()] = raw[k]; });
+    var carno = livePickText(m, ['carno', 'car_no', 'vehicleno', 'vehicle_no', 'busno', 'bus_no', 'plateno', 'plate_no', 'vehicle', 'car']);
+    var stop = livePickText(m, ['stopname', 'stop_name', 'stopnm', 'stop_nm', 'nodename', 'node_name', 'currentstop', 'current_stop', 'curstop', 'cur_stop', 'laststop', 'last_stop', 'stationname', 'station_name', 'stop', 'station', 'node']);
+    var dir = livePickText(m, ['direction', 'directionnm', 'direction_nm', 'dir', 'way', 'heading', 'forward', 'runway', 'updown', 'routedir', 'route_dir']);
+    var kindRaw = livePickText(m, ['cartype', 'car_type', 'cartypenm', 'car_type_nm', 'bustype', 'bus_type', 'bustypenm', 'bus_type_nm', 'lowfloor', 'low_floor', 'type']);
+    var kind = '';
+    if (kindRaw) {
+      if (/저상/.test(kindRaw) || /low/i.test(kindRaw)) kind = '저상';
+      else if (/일반/.test(kindRaw)) kind = '일반';
+    }
+    var lat = livePickCoord(m, ['lat', 'gpsy', 'latitude', 'y'], 33, 39.5);
+    var lng = livePickCoord(m, ['lin', 'lng', 'lon', 'long', 'longitude', 'gpsx', 'x'], 124, 132);
+    return { carno: carno, stop: stop, dir: dir, kind: kind, lat: lat, lng: lng };
+  }
+  function liveHasBusKey(o) {
+    if (!o || typeof o !== 'object') return false;
+    var ks = Object.keys(o);
+    for (var i = 0; i < ks.length; i++) {
+      var k = String(ks[i]).toLowerCase();
+      if (k === 'carno' || k === 'car_no' || k === 'busno' || k === 'gpsy') return true;
+    }
+    return false;
+  }
+  /* Worker 가 돌려준 JSON 에서 버스 목록 배열을 찾는다 (배열 그대로, {items:[…]}, 공공데이터포털 response.body.items.item 등) */
+  function liveFindItems(j) {
+    if (Array.isArray(j)) return j;
+    if (!j || typeof j !== 'object') return [];
+    if (liveHasBusKey(j)) return [j];
+    var keys = ['items', 'item', 'data', 'list', 'result', 'busLocationList', 'busList', 'rows', 'response', 'body', 'msgBody'];
+    for (var i = 0; i < keys.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(j, keys[i])) continue;
+      var v = j[keys[i]];
+      if (Array.isArray(v)) return v;
+      if (v && typeof v === 'object') {
+        var inner = liveFindItems(v);
+        if (inner.length) return inner;
+      }
+    }
+    var ks = Object.keys(j), fallback = [];
+    for (var k = 0; k < ks.length; k++) {
+      var vv = j[ks[k]];
+      if (Array.isArray(vv) && vv.length && vv[0] && typeof vv[0] === 'object') fallback.push(vv);
+    }
+    if (fallback.length === 1) return fallback[0];
+    return [];
+  }
+  /* 중계 서버 응답(JSON 또는 BusanBIMS XML)을 버스 목록으로 바꾼다 */
+  function parseLiveBuses(text) {
+    var s = String(text == null ? '' : text).trim();
+    if (!s) return [];
+    var items = [];
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      var j = null;
+      try { j = JSON.parse(s); } catch (e) { return []; }
+      items = liveFindItems(j);
+    } else {
+      var doc = null;
+      try { doc = new DOMParser().parseFromString(s, 'application/xml'); } catch (e) { doc = null; }
+      if (!doc || doc.getElementsByTagName('parsererror').length) return [];
+      var nodes = doc.getElementsByTagName('item');
+      if (!nodes.length) nodes = doc.getElementsByTagName('row');
+      for (var i = 0; i < nodes.length; i++) {
+        var o = {}, kids = nodes[i].children || [];
+        for (var c = 0; c < kids.length; c++) o[String(kids[c].nodeName || '').toLowerCase()] = (kids[c].textContent || '').trim();
+        items.push(o);
+      }
+    }
+    var out = [];
+    (items || []).forEach(function (raw) {
+      var it = liveNorm(raw);
+      if (it) out.push(it);
+    });
+    return out;
+  }
+
+  function updateLiveMarkers() {
+    var st = S.live, Lf = window.L;
+    if (!st.map || !st.layer || !Lf) return;
+    st.layer.clearLayers();
+    (st.cars || []).forEach(function (c) {
+      if (!isFinite(c.lat) || !isFinite(c.lng)) return;
+      var tip = (c.carno || '버스') + (c.stop ? ' · ' + c.stop : '') + (c.dir ? ' · ' + c.dir : '');
+      var icon = Lf.divIcon({
+        className: 'livepinwrap',
+        html: '<div class="livepin"><span class="livepin-ico">🚌</span><span class="livepin-no">' + esc(c.carno || '?') + '</span></div>',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+      var mk = Lf.marker([c.lat, c.lng], { icon: icon, keyboard: false });
+      mk.bindTooltip(esc(tip), { direction: 'top', offset: [0, -18], opacity: 0.95 });
+      mk.addTo(st.layer);
+    });
+  }
+
+  function renderLiveRoutes() {
+    var box = $('#liveRoutes');
+    if (!box) return;
+    box.innerHTML = LIVE_ROUTES.map(function (r) {
+      return '<button type="button" class="chip' + (r === S.live.route ? ' on' : '') + '" data-lroute="' + esc(r) + '">' + esc(r) + '</button>';
+    }).join('');
+  }
+
+  function liveVehsHtml(proxy) {
+    var st = S.live;
+    if (!proxy) {
+      return '<div class="liveguide">' +
+        '<div class="liveguide-ico">🚌</div>' +
+        '<b>중계 서버를 연결하면 여기에 차량이 나와요</b>' +
+        '<p>아직 실제 위치를 불러오지 않았어요. 연결하면 차량마다 아래 항목을 한 장씩 보여 줘요.</p>' +
+        '<div class="livelegend"><span>차량번호</span><span>현재 정류소</span><span>방향</span><span>일반 / 저상 배지</span></div>' +
+        '</div>';
+    }
+    if (st.loading && !st.cars.length) {
+      return '<div class="liveguide"><div class="liveguide-ico">⏳</div><b>버스 위치를 불러오는 중…</b></div>';
+    }
+    if (st.err && !st.cars.length) {
+      return '<div class="liveguide liveguide-err"><b>실시간 위치를 불러오지 못했어요</b><p>' + esc(st.err) + '</p></div>';
+    }
+    if (st.lastAt && !st.cars.length) {
+      return '<div class="liveguide"><b>지금은 이 노선에 표시할 차량이 없어요</b><p>운행 중이면 잠시 뒤 새로고침해 보세요.</p></div>';
+    }
+    if (!st.cars.length) {
+      return '<div class="liveguide"><b>🔄 새로고침을 눌러 지금 위치를 불러와 주세요</b></div>';
+    }
+    return st.cars.map(function (c) {
+      var kind = c.kind ? '<span class="lkind ' + (c.kind === '저상' ? 'lkind-low' : 'lkind-gen') + '">' + esc(c.kind) + '</span>' : '';
+      return '<div class="livecar">' +
+        '<div class="livecar-top"><b class="livecar-no">차량 ' + esc(c.carno || '번호 없음') + (c.carno ? '번' : '') + '</b>' + kind +
+        '<span class="livecar-route">' + esc(st.route) + '</span></div>' +
+        '<div class="livecar-rows">' +
+        '<div><span>현재 정류소</span><b>' + esc(c.stop || '—') + '</b></div>' +
+        '<div><span>방향</span><b>' + esc(c.dir || '—') + '</b></div>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function updateLiveChrome() {
+    var st = S.live, proxy = liveProxyUrl();
+    var badge = $('#liveBadge'), notice = $('#liveNotice'), last = $('#liveLast');
+    var err = $('#liveErr'), count = $('#liveCount'), refresh = $('#liveRefresh'), auto = $('#liveAuto'), box = $('#liveVehs');
+    if (badge) {
+      var cls = 'livebadge', txt = '미연결 · 화면 미리보기';
+      if (proxy) {
+        if (st.loading) { cls += ' load'; txt = '불러오는 중…'; }
+        else if (st.err) { cls += ' err'; txt = '연결 오류'; }
+        else if (st.lastAt) { cls += ' on'; txt = '실시간 연결됨'; }
+        else { cls += ' off'; txt = '연결됨 · 기다리는 중'; }
+      } else { cls += ' off'; }
+      badge.className = cls;
+      badge.textContent = txt;
+    }
+    if (notice) notice.hidden = !!proxy;
+    if (last) last.textContent = st.lastAt || '--:--';
+    if (err) {
+      var m = st.err || st.info || '';
+      err.hidden = !m;
+      err.textContent = m;
+      err.className = 'liveerr' + (st.err ? '' : ' info');
+    }
+    if (count) count.textContent = proxy && st.lastAt ? (st.cars.length + '대') : '';
+    if (refresh) { refresh.disabled = !!st.loading; refresh.textContent = st.loading ? '⏳ 불러오는 중…' : '🔄 새로고침'; }
+    if (auto) auto.checked = !!st.auto;
+    if (box) box.innerHTML = liveVehsHtml(proxy);
+  }
+
+  function renderLive() {
+    if (!$('#adminLive')) return;
+    renderLiveRoutes();
+    var inp = $('#liveProxyInput');
+    if (inp && document.activeElement !== inp) inp.value = liveProxyUrl();
+    updateLiveChrome();
+    initLiveMap().then(updateLiveMarkers);
+  }
+
+  /* 탭에 들어올 때: 주소가 있으면 바로 한 번 불러온다 */
+  function enterLive() {
+    var st = S.live;
+    startLiveTimer();
+    if (!liveProxyUrl()) { updateLiveChrome(); return; }
+    if (st.loading) return;
+    if (st.lastAt && nowMs() - st.lastFetchMs < 5000) return;
+    fetchLive();
+  }
+
+  function fetchLive() {
+    var st = S.live;
+    var url = liveProxyUrl();
+    if (!url) {
+      liveCfgFlash('중계 서버 주소를 먼저 저장해 주세요.', 'info');
+      var det = $('#liveSettings');
+      if (det) det.open = true;
+      st.info = '';
+      updateLiveChrome();
+      return Promise.resolve();
+    }
+    if (st.loading) return Promise.resolve();
+    st.loading = true;
+    st.err = '';
+    st.info = '';
+    updateLiveChrome();
+    var sep = url.indexOf('?') >= 0 ? '&' : '?';
+    var reqUrl = url + sep + 'lineno=' + encodeURIComponent(st.route);
+    return fetch(reqUrl, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (txt) {
+      st.cars = parseLiveBuses(txt);
+      st.lastAt = liveClock();
+      st.lastFetchMs = nowMs();
+      st.err = '';
+    }).catch(function (e) {
+      st.err = '불러오지 못했어요' + (e && e.message ? ' (' + e.message + ')' : '') + '. 주소와 인터넷 연결을 확인해 주세요.';
+    }).then(function () {
+      st.loading = false;
+      if (S.tab === 'admin' && S.admin.tab === 'live' && adminAuthed()) {
+        updateLiveChrome();
+        updateLiveMarkers();
+      }
+    });
+  }
+
+  function liveSelectRoute(r) {
+    if (!r || LIVE_ROUTES.indexOf(r) < 0) return;
+    var st = S.live;
+    if (st.route === r) return;
+    st.route = r;
+    st.cars = [];
+    st.lastAt = '';
+    st.err = '';
+    st.info = '';
+    st.lastFetchMs = 0;
+    liveCfgFlash('');
+    renderLive();
+    updateLiveMarkers();
+    if (liveProxyUrl()) fetchLive();
+  }
+
+  function liveSaveProxy() {
+    var inp = $('#liveProxyInput');
+    var v = inp ? String(inp.value || '').trim() : '';
+    if (!v) { liveCfgFlash('중계 서버 주소를 입력해 주세요.', 'err'); return; }
+    if (!/^https?:\/\//i.test(v)) { liveCfgFlash('주소는 http:// 또는 https:// 로 시작해야 해요.', 'err'); return; }
+    if (/^http:\/\//i.test(v) && location.protocol === 'https:') {
+      liveCfgFlash('이 앱은 https 로 열려서 중계 서버도 https:// 주소여야 불러올 수 있어요.', 'err');
+      return;
+    }
+    var st = S.live;
+    storeSet(LIVE_PROXY_KEY, v);
+    st.cars = [];
+    st.lastAt = '';
+    st.err = '';
+    st.info = '';
+    st.lastFetchMs = 0;
+    liveCfgFlash('저장했어요. 실제 버스 위치를 불러옵니다.', 'ok');
+    renderLive();
+    startLiveTimer();
+    fetchLive();
+  }
+
+  function liveClearProxy() {
+    try { window.localStorage.removeItem(LIVE_PROXY_KEY); } catch (e) {}
+    var st = S.live;
+    st.cars = [];
+    st.lastAt = '';
+    st.err = '';
+    st.info = '';
+    st.lastFetchMs = 0;
+    st.auto = false;
+    stopLiveTimer();
+    liveCfgFlash('연결을 해제했어요. 이 기기에서 중계 서버 주소를 지웠습니다.', 'info');
+    renderLive();
+    updateLiveMarkers();
+  }
+
+  /* 잠글 때: 화면에 있던 차량 위치·목록을 지운다 */
+  function liveClearData() {
+    var st = S.live;
+    st.cars = [];
+    st.lastAt = '';
+    st.err = '';
+    st.info = '';
+    st.lastFetchMs = 0;
+    st.auto = false;
+    stopLiveTimer();
+    updateLiveMarkers();
+    liveCfgFlash('');
+  }
+
   function adminTryUnlock() {
     var input = $('#adminPw'), err = $('#adminErr'), card = $('#lockCard');
     var v = input ? input.value : '';
@@ -2175,6 +2593,8 @@
     adminPwMem = '';
     S.admin.tab = 'cal';
     mc.mode = 'cal';
+    /* 실시간 화면에 떠 있던 차량 위치·목록도 바로 지운다 */
+    liveClearData();
     /* 비상연락망은 잠그면 메모리·세션·화면(DOM)에서 바로 지운다 (이 기기 localStorage 저장본은 남는다) */
     ctClear();
     var err = $('#adminErr');
@@ -3409,12 +3829,42 @@
       var b = e.target && e.target.closest ? e.target.closest('[data-atab]') : null;
       if (!b) return;
       var k = b.getAttribute('data-atab');
-      if (k !== 'cal' && k !== 'contacts' && k !== 'changes') return;
+      if (k !== 'cal' && k !== 'contacts' && k !== 'changes' && k !== 'live') return;
       if (S.admin.tab === k) return;
       S.admin.tab = k;
       renderAdmin();
       try { window.scrollTo(0, 0); } catch (err) {}
+      if (k === 'live') enterLive();
     });
+
+    /* 🗺️ 실시간 버스 위치 이벤트 */
+    var adminLive = $('#adminLive');
+    if (adminLive) {
+      adminLive.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        var rb = t.closest('[data-lroute]');
+        if (rb) { liveSelectRoute(rb.getAttribute('data-lroute')); return; }
+        if (t.closest('#liveRefresh')) {
+          S.live.mapFailed = false;
+          S.live.mapRetry = true;
+          renderLive();
+          fetchLive();
+          return;
+        }
+        if (t.closest('#liveSave')) { liveSaveProxy(); return; }
+        if (t.closest('#liveClear')) { liveClearProxy(); return; }
+      });
+      adminLive.addEventListener('change', function (e) {
+        if (!e.target || e.target.id !== 'liveAuto') return;
+        var st = S.live;
+        st.auto = !!e.target.checked;
+        if (st.auto && !liveProxyUrl()) st.info = '중계 서버 주소를 저장하면 1분마다 자동으로 갱신돼요.';
+        else if (st.auto) { st.info = '1분마다 자동으로 새로고침해요.'; startLiveTimer(); }
+        else { st.info = ''; stopLiveTimer(); }
+        updateLiveChrome();
+      });
+    }
 
     /* 📅 월배차 달력 */
     $('#mcPrevM').addEventListener('click', function () {
@@ -3681,7 +4131,7 @@
       authed: adminAuthed,
       unlock: function (pw) { var i = $('#adminPw'); if (i) i.value = String(pw == null ? '' : pw); return adminTryUnlock(); },
       lock: adminLockNow,
-      tab: function (k) { S.admin.tab = k === 'contacts' ? 'contacts' : 'cal'; renderAdmin(); return S.admin.tab; },
+      tab: function (k) { S.admin.tab = (k === 'contacts' || k === 'changes' || k === 'live') ? k : 'cal'; renderAdmin(); return S.admin.tab; },
       render: renderAdmin,
       overrides: overridesAll,
       notices: noticesAll,
@@ -3693,6 +4143,15 @@
       },
       contactSave: ctSaveEdit,
       contactAdd: ctAddSave
+    },
+    live: {
+      state: function () { return S.live; },
+      fetch: fetchLive,
+      parse: parseLiveBuses,
+      save: liveSaveProxy,
+      clear: liveClearProxy,
+      enter: enterLive,
+      proxyUrl: liveProxyUrl
     }
   };
 
