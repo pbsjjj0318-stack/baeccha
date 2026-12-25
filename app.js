@@ -20,6 +20,8 @@
   var NOTICE_KEY = 'dj_admin_notices_v1';       // 공지사항 목록
   var NOTICE_SEEN_KEY = 'dj_notice_seen_v1';    // 접은 공지 표시
   var LIVE_PROXY_KEY = 'dj_live_proxy_url';      // 이 기기에만 저장하는 중계 서버 주소 (인증키 아님)
+  var LIVE_PROXY_DEFAULT = 'https://bus-proxy.pbsjjj0318.workers.dev';   // 인증키 없는 공개 중계 서버(CORS는 이 앱 도메인만 허용). 저장값이 없으면 이 주소를 쓴다
+  var LIVE_PROXY_OFF = 'off';                    // 🔌 설정에서 '연결 해제'를 누른 상태를 이 기기에 기억하는 표시
   var LIVE_ROUTES = ['189-1', '115-1', '129-1', '189', '187'];
 
   var S = {
@@ -2165,7 +2167,12 @@
   var LIVE_MAP_CENTER = [35.225, 129.135];   // 부산 해운대·반송·기장 부근
   var LIVE_MAP_ZOOM = 12;
 
-  function liveProxyUrl() { return String(storeGet(LIVE_PROXY_KEY) || '').trim(); }
+  function liveProxyUrl() {
+    var v = storeGet(LIVE_PROXY_KEY);
+    if (v == null) return LIVE_PROXY_DEFAULT;   // 저장한 적이 없으면 기본 중계 서버
+    v = String(v).trim();
+    return v === LIVE_PROXY_OFF ? '' : v;       // '연결 해제'를 누른 기기에서는 비어 있음
+  }
   function liveClock() {
     var d = new Date();
     return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
@@ -2275,12 +2282,20 @@
     var m = {};
     Object.keys(raw).forEach(function (k) { m[String(k).toLowerCase()] = raw[k]; });
     var carno = livePickText(m, ['carno', 'car_no', 'vehicleno', 'vehicle_no', 'busno', 'bus_no', 'plateno', 'plate_no', 'vehicle', 'car']);
-    var stop = livePickText(m, ['stopname', 'stop_name', 'stopnm', 'stop_nm', 'nodename', 'node_name', 'currentstop', 'current_stop', 'curstop', 'cur_stop', 'laststop', 'last_stop', 'stationname', 'station_name', 'stop', 'station', 'node']);
-    var dir = livePickText(m, ['direction', 'directionnm', 'direction_nm', 'dir', 'way', 'heading', 'forward', 'runway', 'updown', 'routedir', 'route_dir']);
-    var kindRaw = livePickText(m, ['cartype', 'car_type', 'cartypenm', 'car_type_nm', 'bustype', 'bus_type', 'bustypenm', 'bus_type_nm', 'lowfloor', 'low_floor', 'type']);
+    var stop = livePickText(m, ['stopname', 'stop_name', 'stopnm', 'stop_nm', 'bstopnm', 'bstop_nm', 'nodename', 'node_name', 'currentstop', 'current_stop', 'curstop', 'cur_stop', 'laststop', 'last_stop', 'stationname', 'station_name', 'stop', 'station', 'node']);
+    var dirRaw = livePickText(m, ['direction', 'directionnm', 'direction_nm', 'dir', 'way', 'heading', 'forward', 'runway', 'updown', 'routedir', 'route_dir']);
+    var dir = dirRaw;
+    /* 중계 서버는 1→상행, 2→하행으로 바꿔 주지만 원본(BusanBIMS) 값이 그대로 올 수도 있다.
+       3·9 같은 다른 숫자 코드는 뜻을 확인하지 못했으니 숫자만 덩그러니 보여 주지 않고 비워 둔다(화면에는 —). */
+    if (/^1$/.test(dirRaw)) dir = '상행';
+    else if (/^2$/.test(dirRaw)) dir = '하행';
+    else if (/^\d+$/.test(dirRaw)) dir = '';
+    var kindRaw = livePickText(m, ['cartype', 'car_type', 'cartypenm', 'car_type_nm', 'bustype', 'bus_type', 'bustypenm', 'bus_type_nm', 'lowplate', 'low_plate', 'lowfloor', 'low_floor', 'type']);
     var kind = '';
     if (kindRaw) {
-      if (/저상/.test(kindRaw) || /low/i.test(kindRaw)) kind = '저상';
+      if (kindRaw === '1') kind = '저상';          // lowplate 원본 코드(1 저상·0 일반)
+      else if (kindRaw === '0') kind = '일반';
+      else if (/저상/.test(kindRaw) || /low/i.test(kindRaw)) kind = '저상';
       else if (/일반/.test(kindRaw)) kind = '일반';
     }
     var lat = livePickCoord(m, ['lat', 'gpsy', 'latitude', 'y'], 33, 39.5);
@@ -2514,7 +2529,17 @@
   function liveSaveProxy() {
     var inp = $('#liveProxyInput');
     var v = inp ? String(inp.value || '').trim() : '';
-    if (!v) { liveCfgFlash('중계 서버 주소를 입력해 주세요.', 'err'); return; }
+    if (!v) {
+      /* 비워서 저장하면 기본 중계 서버 주소로 되돌린다 */
+      try { window.localStorage.removeItem(LIVE_PROXY_KEY); } catch (e) {}
+      var st0 = S.live;
+      st0.cars = []; st0.lastAt = ''; st0.err = ''; st0.info = ''; st0.lastFetchMs = 0;
+      liveCfgFlash('기본 중계 서버 주소로 되돌렸어요.', 'ok');
+      renderLive();
+      startLiveTimer();
+      fetchLive();
+      return;
+    }
     if (!/^https?:\/\//i.test(v)) { liveCfgFlash('주소는 http:// 또는 https:// 로 시작해야 해요.', 'err'); return; }
     if (/^http:\/\//i.test(v) && location.protocol === 'https:') {
       liveCfgFlash('이 앱은 https 로 열려서 중계 서버도 https:// 주소여야 불러올 수 있어요.', 'err');
@@ -2534,7 +2559,8 @@
   }
 
   function liveClearProxy() {
-    try { window.localStorage.removeItem(LIVE_PROXY_KEY); } catch (e) {}
+    /* 지우기만 하면 기본 주소로 다시 붙어 버리므로, 해제 상태를 이 기기에 기억해 둔다 */
+    try { window.localStorage.setItem(LIVE_PROXY_KEY, LIVE_PROXY_OFF); } catch (e) {}
     var st = S.live;
     st.cars = [];
     st.lastAt = '';
@@ -2543,7 +2569,7 @@
     st.lastFetchMs = 0;
     st.auto = false;
     stopLiveTimer();
-    liveCfgFlash('연결을 해제했어요. 이 기기에서 중계 서버 주소를 지웠습니다.', 'info');
+    liveCfgFlash('연결을 해제했어요. 다시 연결하려면 주소를 저장하거나 비워서 저장해 기본 주소로 되돌려 주세요.', 'info');
     renderLive();
     updateLiveMarkers();
   }
