@@ -1,0 +1,6 @@
+name = "bus-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# BUS_API_KEY(공공데이터포털 인증키)는 여기 적지 않고
+# Cloudflare Workers > Settings > Variables and Secrets 에서 Secret 으로 등록한다.
