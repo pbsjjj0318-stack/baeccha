@@ -11,6 +11,121 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="블록월드" />
 <title>블록 월드 게임</title>
+<style id="bwCurfewStyle">
+  /* 밤 9시~아침 7시 사용 제한 (한국 시간 기준) */
+  #bwCurfew { display:none; }
+  html.bw-curfew body > *:not(#bwCurfew) { display:none !important; }
+  html.bw-curfew #bwCurfew {
+    display:flex; position:fixed; inset:0; z-index:2147483647;
+    flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; background:#141a2e; color:#fff;
+    font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+    padding:24px 24px calc(24px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    overflow:hidden; touch-action:none;
+  }
+  #bwCurfew .bwStars { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #bwCurfew .bwMoon { width:104px; height:104px; flex:none; position:relative; }
+  #bwCurfew h1 { margin:22px 0 0; font-size:34px; font-weight:900; letter-spacing:-.5px; line-height:1.2; position:relative; }
+  #bwCurfew p { margin:14px 0 0; font-size:18px; font-weight:600; line-height:1.55; color:#c9d4f2; position:relative; }
+  #bwCurfew p b { color:#ffd94d; }
+  #bwCurfew .bwClock {
+    margin-top:24px; padding:10px 18px; border-radius:999px; position:relative;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+    font-size:16px; font-weight:700; color:#e8edfb; white-space:nowrap;
+  }
+  @media (max-height:560px) {
+    #bwCurfew .bwMoon { width:64px; height:64px; }
+    #bwCurfew h1 { margin-top:12px; font-size:27px; }
+    #bwCurfew p { margin-top:8px; font-size:16px; }
+    #bwCurfew .bwClock { margin-top:14px; font-size:14px; }
+  }
+  @media (max-width:380px) {
+    #bwCurfew h1 { font-size:28px; }
+    #bwCurfew p { font-size:16px; }
+    #bwCurfew .bwClock { font-size:14px; white-space:normal; }
+  }
+</style>
+<script>
+/* 밤 9시가 지나면 아침 7시까지 블록월드를 열 수 없게 막는다 (한국 시간 기준).
+   열어둔 채로 밤 9시가 돼도 바로 잠기고, 아침 7시가 되면 저절로 열린다. */
+(function () {
+  "use strict";
+  var CLOSE_HOUR = 21; /* 밤 9시 */
+  var OPEN_HOUR = 7;   /* 아침 7시 */
+  var fmt = null;
+  try {
+    fmt = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Seoul", hourCycle: "h23",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+  } catch (e) { fmt = null; }
+
+  function seoulNow() {
+    var d = new Date();
+    if (fmt && fmt.formatToParts) {
+      var parts = fmt.formatToParts(d), h = 0, m = 0, s = 0, i;
+      for (i = 0; i < parts.length; i++) {
+        if (parts[i].type === "hour") h = parseInt(parts[i].value, 10) % 24;
+        else if (parts[i].type === "minute") m = parseInt(parts[i].value, 10);
+        else if (parts[i].type === "second") s = parseInt(parts[i].value, 10);
+      }
+      return { h: h, m: m, s: s };
+    }
+    return { h: d.getHours(), m: d.getMinutes(), s: d.getSeconds() };
+  }
+
+  function isLocked(t) { return t.h >= CLOSE_HOUR || t.h < OPEN_HOUR; }
+
+  var wasLocked = null;
+  function apply() {
+    var t = seoulNow(), locked = isLocked(t);
+    if (locked !== wasLocked) {
+      wasLocked = locked;
+      document.documentElement.classList.toggle("bw-curfew", locked);
+      if (locked) {
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        if (document.fullscreenElement && document.exitFullscreen) {
+          try { document.exitFullscreen(); } catch (e) {}
+        }
+        /* 게임 중에 밤 9시가 되면 게임도 닫아 소리가 뒤에서 계속 나지 않게 한다 */
+        var layer = document.getElementById("gameLayer");
+        var frame = document.getElementById("gameFrame");
+        if (layer && layer.classList.contains("open")) {
+          layer.classList.remove("open");
+          if (frame) { frame.removeAttribute("srcdoc"); frame.removeAttribute("src"); }
+        }
+      }
+    }
+    if (locked) {
+      var title = document.getElementById("bwCurfewTitle");
+      var clock = document.getElementById("bwCurfewClock");
+      if (title) title.textContent = t.h >= CLOSE_HOUR ? "밤 9시가 지났어요" : "아직 자는 시간이에요";
+      if (clock) {
+        var ampm = t.h < 12 ? "오전" : "오후";
+        var h12 = t.h % 12 === 0 ? 12 : t.h % 12;
+        var mm = (t.m < 10 ? "0" : "") + t.m;
+        var remainSec = (t.h >= CLOSE_HOUR ? (24 - t.h + OPEN_HOUR) : (OPEN_HOUR - t.h)) * 3600 - t.m * 60 - t.s;
+        var remainMin = Math.max(1, Math.ceil(remainSec / 60));
+        var rh = Math.floor(remainMin / 60), rm = remainMin % 60;
+        var remain = rh > 0 ? (rh + "시간" + (rm > 0 ? " " + rm + "분" : "")) : (rm + "분");
+        clock.textContent = "지금 " + ampm + " " + h12 + ":" + mm + " · 아침 7시까지 " + remain + " 남았어요";
+      }
+    }
+  }
+
+  /* 잠긴 동안 키 입력이 뒤의 게임으로 가지 않게 막는다 */
+  function blockKeys(e) {
+    if (wasLocked) { e.preventDefault(); e.stopPropagation(); }
+  }
+  window.addEventListener("keydown", blockKeys, true);
+  window.addEventListener("keyup", blockKeys, true);
+  document.addEventListener("visibilitychange", apply);
+  window.addEventListener("focus", apply);
+
+  apply(); /* 본문이 그려지기 전에 잠금 여부를 정해 게임 화면이 잠깐 보이는 일을 막는다 */
+  setInterval(apply, 1000);
+})();
+</script>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; padding:0; height:100%; overflow:hidden; }
@@ -686,6 +801,36 @@
 </style>
 </head>
 <body>
+
+<div id="bwCurfew" role="dialog" aria-modal="true" aria-labelledby="bwCurfewTitle">
+  <svg class="bwStars" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="#ffffff">
+      <circle cx="60" cy="52" r="2.4" opacity=".8"/><circle cx="150" cy="120" r="1.8" opacity=".55"/>
+      <circle cx="238" cy="44" r="2" opacity=".7"/><circle cx="330" cy="96" r="1.6" opacity=".5"/>
+      <circle cx="452" cy="40" r="2.2" opacity=".75"/><circle cx="556" cy="110" r="1.7" opacity=".55"/>
+      <circle cx="648" cy="52" r="2.4" opacity=".85"/><circle cx="738" cy="128" r="1.8" opacity=".6"/>
+      <circle cx="96" cy="228" r="1.7" opacity=".5"/><circle cx="706" cy="238" r="2" opacity=".65"/>
+      <circle cx="180" cy="330" r="1.6" opacity=".45"/><circle cx="624" cy="338" r="1.7" opacity=".5"/>
+      <circle cx="52" cy="408" r="2" opacity=".6"/><circle cx="752" cy="414" r="2.2" opacity=".7"/>
+      <circle cx="286" cy="436" r="1.6" opacity=".45"/><circle cx="512" cy="442" r="1.8" opacity=".55"/>
+    </g>
+    <g fill="#ffd94d">
+      <path d="M118 176l3.2 8.2 8.2 3.2-8.2 3.2L118 198.8l-3.2-8.2-8.2-3.2 8.2-3.2z" opacity=".9"/>
+      <path d="M676 176l2.6 6.6 6.6 2.6-6.6 2.6-2.6 6.6-2.6-6.6-6.6-2.6 6.6-2.6z" opacity=".85"/>
+      <path d="M404 150l2.2 5.6 5.6 2.2-5.6 2.2-2.2 5.6-2.2-5.6-5.6-2.2 5.6-2.2z" opacity=".8"/>
+    </g>
+  </svg>
+  <svg class="bwMoon" viewBox="0 0 120 120" role="img" aria-label="자는 달">
+    <path d="M84 12a48 48 0 1 0 24 76A56 56 0 0 1 84 12z" fill="#ffd94d"/>
+    <path d="M40 62q6 6 12 0" fill="none" stroke="#8a5a00" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="36" cy="76" r="6" fill="#ffb03a" opacity=".75"/>
+    <text x="88" y="34" font-size="20" font-weight="900" fill="#c9d4f2" font-family="inherit">Z</text>
+    <text x="100" y="20" font-size="14" font-weight="900" fill="#8fa3d9" font-family="inherit">Z</text>
+  </svg>
+  <h1 id="bwCurfewTitle">밤 9시가 지났어요</h1>
+  <p>블록월드는 <b>밤 9시부터 아침 7시까지</b> 문을 닫아요.<br>푹 자고 내일 아침에 다시 놀아요.</p>
+  <div class="bwClock" id="bwCurfewClock">아침 7시에 다시 열려요</div>
+</div>
 
 <header id="topbar">
   <div id="logo"><div class="cube"></div><b>블록</b><span>월드</span></div>
