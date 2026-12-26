@@ -750,7 +750,7 @@
       </div>
 
       <section id="togetherPanel" aria-label="친구랑 같이 하기">
-        <button class="togetherBtn" id="homeRoomCreate"><b id="homeRoomCreateTitle">방 만들기</b><small id="homeRoomCreateSub">모든 게임에서 친구랑 같이 해요</small></button>
+        <button class="togetherBtn" id="homeRoomCreate"><b id="homeRoomCreateTitle">방 만들기</b><small id="homeRoomCreateSub">방 만들면 친구가 같은 게임으로 바로 들어와요</small></button>
         <button class="togetherBtn" id="homeRoomJoin"><b>코드 치고 들어가기</b><small>친구한테 받은 숫자 6자리를 쳐요</small></button>
       </section>
 
@@ -915,7 +915,7 @@
       <div id="roomCodeWrap" class="roomCodeBox" style="display:none">
         <p class="roomCodeLabel">내 방 코드</p>
         <div class="roomCodeBig" id="roomCodeBig">------</div>
-        <p class="roomCodeHint">친구한테 이 숫자를 알려줘요.<br>어느 게임에 있어도 친구가 치면 여기로 들어와요.</p>
+        <p class="roomCodeHint">친구한테 이 숫자를 알려줘요.<br>친구가 치면 지금 이 게임으로 바로 들어와 같이 해요.</p>
       </div>
       <div class="roomStatus" id="roomStatus">방 만들기를 누르거나, 친구 코드를 쳐줘요.</div>
       <button class="modeBtn friend" id="roomCreateBtn"><b>방 만들기</b><small>누르면 숫자 코드가 바로 크게 나와요</small></button>
@@ -2047,8 +2047,11 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   /* 모든 게임 공통 같이 하기 다리: 게임 화면(HUD) 점수를 읽어 친구한테 보내고,
      게임이 끝나면 끝났다고 알려준다. 허브 화면 위쪽 바에 친구 점수가 뜬다.
      이 함수는 허브에서 실행하지 않고, 글자로 바꿔 각 게임 안에 넣는다. */
-  function bwTogetherInject() {
+  function bwTogetherInject(cfg) {
+    cfg = cfg || {};
     var connected = false, last = '', finished = false;
+    var friendName = '친구', friendLook = '';
+    var suppressStartUntil = 0;
     function send(kind, text) {
       if (!connected) return;
       try {
@@ -2093,16 +2096,229 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         send('finish', t);
       }
       if (!end) finished = false;
-      var s = scrape();
-      if (s && s !== last) { last = s; send('status', s); }
+      var sc = scrape();
+      if (sc && sc !== last) { last = sc; send('status', sc); }
     }
+
+    /* ---- 친구 캐릭터: 친구가 이 게임 화면 안에 실제로 서서 움직인다.
+       내 조이스틱·키·터치를 읽어 위치를 보내고, 친구 위치를 받아 그 자리에 그린다.
+       (광장·하드코어·대결처럼 게임 안에 이미 친구 캐릭터가 있는 곳은 cfg.companion=false) ---- */
+    var comp = null, compInner = null, compNameEl = null, compBubble = null, compBubbleTimer = null;
+    var disp = { x: 0.72, y: 0.9 }, tgt = { x: 0.72, y: 0.9 };
+    var mine = { x: 0.3, y: 0.9 };
+    var compMoving = false, compDir = 1, myDir = 1, phase = 0;
+    var hopUntil = 0, hopSendUntil = 0;
+    var keys = {}, pointer = null, lastSentPos = '', lastPosAt = 0;
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function hex(v, fb) { return /^[0-9a-fA-F]{6}$/.test(v || '') ? '#' + v : fb; }
+    function companionSvg() {
+      var p = String(friendLook || '').split('.');
+      var skin = hex(p[0], '#f5cd30'), shirt = hex(p[1], '#0d69ac'), pants = hex(p[2], '#a4bd47');
+      var hatIdx = parseInt(p[3], 10) || 0, hat = hex(p[4], '#e03131');
+      var faceIdx = parseInt(p[5], 10) || 0, shoes = hex(p[9], '#343a40');
+      var hatSvg = '';
+      if (hatIdx === 2) hatSvg = '<path d="M22 16 L28 4 L34 13 L38 3 L42 13 L48 4 L54 16 Z" fill="#ffd94d" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>';
+      else if (hatIdx === 3) hatSvg = '<path d="M38 0 L54 20 L22 20 Z" fill="' + hat + '"/><rect x="19" y="18" width="38" height="6" rx="3" fill="' + hat + '"/>';
+      else if (hatIdx === 0) hatSvg = '<rect x="22" y="9" width="32" height="11" rx="5" fill="' + hat + '"/>';
+      else hatSvg = '<rect x="22" y="8" width="32" height="12" rx="6" fill="' + hat + '"/><rect x="38" y="17" width="22" height="6" rx="3" fill="' + hat + '"/>';
+      var faceSvg = faceIdx === 4
+        ? '<rect x="25" y="27" width="26" height="8" rx="3" fill="#191b1f"/><path d="M32 42 Q38 47 44 42" stroke="#1a1a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+        : '<circle cx="32" cy="31" r="2.6" fill="#1a1a1a"/><circle cx="44" cy="31" r="2.6" fill="#1a1a1a"/>' +
+          '<path d="M31 40 Q38 47 45 40" stroke="#1a1a1a" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+      return '<svg viewBox="0 0 76 98" width="76" height="98" aria-hidden="true">' +
+        '<ellipse cx="38" cy="94" rx="24" ry="5" fill="rgba(0,0,0,.35)"/>' +
+        '<rect x="24" y="66" width="12" height="22" rx="3" fill="' + pants + '"/>' +
+        '<rect x="40" y="66" width="12" height="22" rx="3" fill="' + pants + '"/>' +
+        '<rect x="21" y="86" width="17" height="8" rx="3" fill="' + shoes + '"/>' +
+        '<rect x="38" y="86" width="17" height="8" rx="3" fill="' + shoes + '"/>' +
+        '<rect x="10" y="44" width="11" height="26" rx="5" fill="' + shirt + '"/>' +
+        '<rect x="55" y="44" width="11" height="26" rx="5" fill="' + shirt + '"/>' +
+        '<rect x="20" y="42" width="36" height="28" rx="6" fill="' + shirt + '"/>' +
+        '<rect x="20" y="42" width="36" height="7" rx="3" fill="rgba(255,255,255,.22)"/>' +
+        '<rect x="23" y="14" width="30" height="30" rx="7" fill="' + skin + '"/>' +
+        faceSvg + hatSvg + '</svg>';
+    }
+    function buildCompanion() {
+      if (!cfg.companion || comp) return;
+      comp = document.createElement('div');
+      comp.setAttribute('aria-hidden', 'true');
+      comp.style.cssText = 'position:absolute;z-index:25;width:76px;margin-left:-38px;' +
+        'pointer-events:none;display:none;left:72%;top:90%;text-align:center;transform:translateY(-100%);';
+      compBubble = document.createElement('div');
+      compBubble.style.cssText = 'display:none;position:absolute;left:50%;bottom:calc(100% + 34px);' +
+        'transform:translateX(-50%);background:#fff;color:#191b1f;font-size:15px;font-weight:900;' +
+        'padding:7px 13px;border-radius:13px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.4);' +
+        'font-family:inherit;';
+      compNameEl = document.createElement('div');
+      compNameEl.style.cssText = 'position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);' +
+        'background:rgba(2,140,70,.94);color:#fff;font-size:14px;font-weight:900;padding:3px 12px;' +
+        'border-radius:999px;white-space:nowrap;border:1.5px solid rgba(255,255,255,.75);' +
+        'box-shadow:0 4px 12px rgba(0,0,0,.4);font-family:inherit;';
+      compInner = document.createElement('div');
+      compInner.style.cssText = 'transform-origin:50% 100%;';
+      comp.appendChild(compBubble);
+      comp.appendChild(compNameEl);
+      comp.appendChild(compInner);
+      var stage = document.getElementById('stage') || document.body;
+      stage.appendChild(comp);
+      refreshCompanionLook();
+    }
+    function refreshCompanionLook() {
+      if (!comp) return;
+      compInner.innerHTML = companionSvg();
+      compNameEl.textContent = friendName;
+    }
+    function showBubble(text) {
+      if (!comp) return;
+      compBubble.textContent = text;
+      compBubble.style.display = 'block';
+      if (compBubbleTimer) clearTimeout(compBubbleTimer);
+      compBubbleTimer = setTimeout(function () { compBubble.style.display = 'none'; }, 3200);
+    }
+    function renderCompanion() {
+      if (!comp || comp.style.display === 'none') return;
+      disp.x += (tgt.x - disp.x) * 0.16;
+      disp.y += (tgt.y - disp.y) * 0.16;
+      var now = Date.now();
+      phase += compMoving ? 0.38 : 0.05;
+      var bob = compMoving ? Math.abs(Math.sin(phase)) * 7 : Math.sin(now / 650) * 2;
+      var hop = 0;
+      if (now < hopUntil) hop = Math.sin((hopUntil - now) / 450 * Math.PI) * 36;
+      comp.style.left = (disp.x * 100) + '%';
+      comp.style.top = (disp.y * 100) + '%';
+      compInner.style.transform = 'translateY(' + (-bob - hop).toFixed(1) + 'px) scaleX(' + compDir + ')' +
+        (compMoving ? ' rotate(' + (Math.sin(phase) * 4).toFixed(1) + 'deg)' : '');
+    }
+    function joyVec() {
+      var knob = document.getElementById('joyKnob');
+      if (!knob) return { x: 0, y: 0 };
+      var m = /calc\(-50% \+ (-?[\d.]+)px\),\s*calc\(-50% \+ (-?[\d.]+)px\)/.exec(knob.style.transform || '');
+      if (!m) return { x: 0, y: 0 };
+      return { x: clamp(parseFloat(m[1]) / 52, -1, 1), y: clamp(parseFloat(m[2]) / 52, -1, 1) };
+    }
+    function pointerFraction(e) {
+      try {
+        if (window.BW && BW.toStage && BW.viewSize) {
+          var pt = BW.toStage(e), v = BW.viewSize();
+          if (v.w > 0 && v.h > 0) return { x: clamp(pt.x / v.w, 0, 1), y: clamp(pt.y / v.h, 0, 1) };
+        }
+      } catch (err) {}
+      return { x: clamp(e.clientX / Math.max(1, window.innerWidth), 0, 1),
+               y: clamp(e.clientY / Math.max(1, window.innerHeight), 0, 1) };
+    }
+    function moveStep() {
+      if (!connected || !cfg.companion) return;
+      var j = joyVec();
+      var kx = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
+      var ky = (keys['arrowdown'] || keys['s'] ? 1 : 0) - (keys['arrowup'] || keys['w'] ? 1 : 0);
+      var vx = clamp(j.x + kx, -1, 1), vy = clamp(j.y + ky, -1, 1);
+      var mv = false;
+      if (vx || vy) {
+        mine.x = clamp(mine.x + vx * 0.017, 0.06, 0.94);
+        mine.y = clamp(mine.y + vy * 0.015, 0.36, 0.93);
+        mv = true;
+        if (vx) myDir = vx > 0 ? 1 : -1;
+      } else if (pointer) {
+        var dx = pointer.x - mine.x, dy = clamp(pointer.y, 0.36, 0.93) - mine.y;
+        var dist = Math.hypot(dx, dy);
+        if (dist > 0.012) {
+          var step = Math.min(dist, 0.02);
+          mine.x = clamp(mine.x + dx / dist * step, 0.06, 0.94);
+          mine.y = clamp(mine.y + dy / dist * step, 0.36, 0.93);
+          mv = true;
+          if (Math.abs(dx) > 0.01) myDir = dx > 0 ? 1 : -1;
+        }
+      }
+      var now = Date.now();
+      var hop = now < hopSendUntil ? 1 : 0;
+      var text = mine.x.toFixed(3) + ',' + mine.y.toFixed(3) + ',' + hop + ',' + (mv ? 1 : 0) + ',' + myDir;
+      if (text !== lastSentPos && (mv || hop || now - lastPosAt > 900)) {
+        lastSentPos = text; lastPosAt = now;
+        send('pos', text);
+      }
+    }
+    if (cfg.companion) {
+      window.addEventListener('pointerdown', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('#jumpBtn, .actionBtn')) {
+          hopSendUntil = Date.now() + 450;
+          return;
+        }
+        if (t && t.closest && t.closest('button, .overlay, #hud, #joyBase')) return;
+        pointer = pointerFraction(e);
+      }, true);
+      window.addEventListener('pointermove', function (e) {
+        if (pointer) pointer = pointerFraction(e);
+      }, true);
+      function clearPointer() { pointer = null; }
+      window.addEventListener('pointerup', clearPointer, true);
+      window.addEventListener('pointercancel', clearPointer, true);
+      window.addEventListener('keydown', function (e) {
+        keys[String(e.key || '').toLowerCase()] = true;
+        if (e.key === ' ') hopSendUntil = Date.now() + 450;
+      }, true);
+      window.addEventListener('keyup', function (e) {
+        keys[String(e.key || '').toLowerCase()] = false;
+      }, true);
+      setInterval(moveStep, 90);
+      setInterval(renderCompanion, 33);
+    }
+
+    /* ---- 시작·다시 하기 같이 누르기: 한 명이 시작하면 친구도 같이 시작한다 ---- */
+    function clickIfVisible(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var ov = el.closest ? el.closest('.overlay') : null;
+      if (ov && ov.classList.contains('hidden')) return;
+      if (window.getComputedStyle(el).display === 'none') return;
+      suppressStartUntil = Date.now() + 1500;
+      el.click();
+    }
+    if (cfg.startSync) {
+      document.addEventListener('click', function (e) {
+        if (!connected || Date.now() < suppressStartUntil) return;
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#startBtn')) send('start', '');
+        else if (t.closest('#againBtn')) send('again', '');
+      }, true);
+    }
+
     window.addEventListener('message', function (e) {
       var d = e.data;
       if (!d || typeof d !== 'object') return;
       if (d.type === 'bw-room-state') {
         var was = connected;
         connected = !!d.connected;
-        if (connected && !was) { last = ''; finished = false; send('hello', ''); tick(); }
+        if (d.friendName) friendName = String(d.friendName).slice(0, 10);
+        if (typeof d.friendLook === 'string' && d.friendLook !== friendLook) {
+          friendLook = d.friendLook;
+          buildCompanion();
+          refreshCompanionLook();
+        }
+        buildCompanion();
+        if (comp) comp.style.display = connected ? 'block' : 'none';
+        if (connected && !was) {
+          last = ''; finished = false; lastSentPos = '';
+          send('hello', ''); tick(); moveStep();
+        }
+      } else if (d.type === 'bw-room-msg' && d.data && d.data.t === 'bw-together') {
+        var m = d.data, text = String(m.text || '');
+        if (m.kind === 'pos') {
+          var p = text.split(',');
+          var px = parseFloat(p[0]), py = parseFloat(p[1]);
+          if (!isNaN(px)) tgt.x = clamp(px, 0.06, 0.94);
+          if (!isNaN(py)) tgt.y = clamp(py, 0.36, 0.93);
+          if (p[2] === '1') hopUntil = Date.now() + 450;
+          compMoving = p[3] === '1';
+          compDir = p[4] === '-1' ? -1 : 1;
+        } else if (m.kind === 'chat') {
+          showBubble(text.slice(0, 40));
+        } else if (m.kind === 'start' && cfg.startSync) {
+          clickIfVisible('startBtn');
+        } else if (m.kind === 'again' && cfg.startSync) {
+          clickIfVisible('againBtn');
+        }
       }
     });
     setInterval(tick, 800);
@@ -2114,6 +2330,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var data = window.BW_INLINE;
     if (!data || !data.games[game]) return null;
     var doc = data.games[game];
+    /* 광장·대결·하드코어는 게임 안에 이미 친구 캐릭터가 있어 겹치지 않게 끈다.
+       나머지 모든 게임은 친구 캐릭터를 화면 안에 세우고 시작도 같이 누른다. */
+    var nativeTogether = game === 'plaza' || game === 'versus' || doc.indexOf('hardcore.js') >= 0;
     doc = doc.replace('<link rel="stylesheet" href="common.css">', function () {
       return '<style>' + data.libs.css + '<' + '/style>';
     });
@@ -2122,9 +2341,11 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         var key = name === 'three.min' ? 'three' : name;
         return '<script>' + data.libs[key] + '<' + '/script>';
       });
-    /* 어느 게임이든 친구 점수·끝남 알림이 오가게 같이 하기 다리를 넣는다 */
+    /* 어느 게임이든 친구 캐릭터·점수·시작이 오가게 같이 하기 다리를 넣는다 */
     doc = doc.replace(/<\/body>/i, function (m) {
-      return '<script>(' + bwTogetherInject.toString() + ')();<' + '/script>' + m;
+      return '<script>(' + bwTogetherInject.toString() + ')(' +
+        JSON.stringify({ companion: !nativeTogether, startSync: !nativeTogether }) +
+        ');<' + '/script>' + m;
     });
     var search = '?look=' + encodeLook(myLook) + '&name=' + encodeURIComponent(myName);
     doc = doc.replace(/<head[^>]*>/i, function (m) {
@@ -2213,9 +2434,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     frame.srcdoc = doc;
   }
 
-  function exitToHome(result) {
-    if (typeof room !== 'undefined' && room && room.connected)
-      roomSendData({ t: 'bw-together', kind: 'lobby', text: '' });
+  function exitToHome(result, fromFriend) {
+    if (typeof room !== 'undefined' && room && room.connected && !fromFriend)
+      roomSendData({ t: 'bw-move', game: 'home' });
     togetherFriend = null;
     updatePresence();
     hideLoading();
@@ -2277,7 +2498,11 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       }
       if (byId[d.game]) askMode(d.game, byId[d.game].title);
     } else if (d.type === 'bw-restart') {
-      if (currentGame && byId[currentGame]) play(currentGame, byId[currentGame].title);
+      if (currentGame && byId[currentGame]) {
+        if (typeof room !== 'undefined' && room && room.connected)
+          roomSendData({ t: 'bw-move', game: currentGame, restart: 1 });
+        play(currentGame, byId[currentGame].title);
+      }
     } else if (d.type === 'bw-exit') {
       exitToHome(d.result || {});
     }
@@ -3150,7 +3375,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var l2 = document.getElementById('togetherLine2');
     if (room.connected) {
       l1.textContent = room.friendName + ' 친구랑 같이 하는 중';
-      l2.textContent = friendStatus ? '친구 · ' + friendStatus : '친구 점수가 여기 떠요';
+      l2.textContent = friendStatus ? '친구 · ' + friendStatus : '같은 게임에서 같이 하고 있어요';
     } else if (room.role === 'host') {
       l1.textContent = '방 코드 ' + room.code;
       l2.textContent = '친구가 이 코드를 치면 여기로 들어와요';
@@ -3201,7 +3426,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     } else {
       b.textContent = '친구랑 같이 하기';
       if (ct) ct.textContent = '방 만들기';
-      if (cs) cs.textContent = '모든 게임에서 친구랑 같이 해요';
+      if (cs) cs.textContent = '방 만들면 친구가 같은 게임으로 바로 들어와요';
     }
     refreshTogetherBar();
   }
@@ -3218,7 +3443,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     document.getElementById('roomEnterBtn').style.display =
       (room.role === 'host') ? 'block' : 'none';
     document.querySelector('#roomEnterBtn b').textContent =
-      (currentGame && currentGame === room.game) ? '게임으로 돌아가기'
+      (currentGame && currentGame === room.game) ? '게임에서 기다리기'
       : (room.game === 'plaza' ? '광장 들어가서 기다리기' : '게임 들어가서 기다리기');
     document.getElementById('roomJoinWrap').style.display = room.role ? 'none' : 'block';
     document.getElementById('roomLeaveBtn').style.display = room.role ? 'block' : 'none';
@@ -3234,7 +3459,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     try {
       if (frame.contentWindow) frame.contentWindow.postMessage(
         { type: 'bw-room-state', connected: room.connected, role: room.role,
-          code: room.code, friendName: room.friendName }, '*');
+          code: room.code, friendName: room.friendName, friendLook: room.friendLook }, '*');
     } catch (e) {}
   }
   function flushRoomQueue() {
@@ -3295,6 +3520,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         look: encodeLook(myLook), code: room.code });
       roomStatus(room.friendName + ' 들어왔어! 같이 시작!');
       toast(room.friendName + ' 친구가 방에 들어왔어!');
+      closeRoomModal();
       sendRoomStateToGame(); refreshRoomModal();
       if (currentGame !== room.game) play(room.game, gameTitle(room.game));
       return;
@@ -3320,6 +3546,10 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       var g2 = room.game; closeRoom(true); room.game = g2; refreshRoomModal();
       return;
     }
+    if (m.t === 'bw-together' && (m.kind === 'pos' || m.kind === 'start' || m.kind === 'again')) {
+      forwardToGame(m);
+      return;
+    }
     if (m.t === 'bw-together') {
       var who = room.friendName || '친구';
       if (m.kind === 'status') { friendStatus = String(m.text || '').slice(0, 70); }
@@ -3329,6 +3559,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         if (currentGame) showTogetherBubble(who + ' 친구는 홈으로 갔어');
         else toast(who + ' 친구는 홈으로 갔어');
       } else if (m.kind === 'chat') {
+        forwardToGame(m);
         if (currentGame) showTogetherBubble(who + ': ' + String(m.text || '').slice(0, 40));
         else toast(who + ': ' + String(m.text || '').slice(0, 40));
       } else if (m.kind === 'finish') {
@@ -3339,10 +3570,19 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       refreshTogetherBar();
       return;
     }
+    if (m.t === 'bw-move' && m.game === 'home') {
+      friendStatus = '홈에 있어요';
+      if (currentGame) {
+        exitToHome({}, true);
+        toast(room.friendName + ' 친구랑 같이 홈으로 왔어');
+      }
+      updatePresence(); refreshRoomModal();
+      return;
+    }
     if (m.t === 'bw-move' && knownGame(m.game)) {
       room.game = m.game;
       if (room.friendName) togetherFriend = { name: room.friendName, game: m.game };
-      if (currentGame !== m.game) {
+      if (currentGame !== m.game || m.restart) {
         room.following = true;
         play(m.game, gameTitle(m.game));
         room.following = false;
@@ -3389,6 +3629,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var tries = retry ? room.tries : 0;
     closeRoom(true); room.tries = tries;
     room.role = 'host'; room.game = game; room.code = genRoomCode();
+    /* 방을 만들면 먼저 그 게임(홈이면 광장)에 들어가서 기다린다.
+       코드는 그 위에 크게 뜨고, 친구가 치면 같은 게임으로 바로 들어온다. */
+    if (currentGame !== game) play(game, gameTitle(game));
     openRoomModal();
     if (typeof Peer === 'undefined') {
       roomStatus('연결 준비가 안 됐어. 인터넷 확인하고 다시 눌러줘.');
