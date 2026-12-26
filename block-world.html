@@ -500,24 +500,51 @@
   .footBtn:active { transform:scale(.96); }
   .footBtn.primary { background:#02b757; border:none; color:#fff; font-weight:900; font-size:18px; padding:0 34px; }
   .footBtn.primary:active { background:#029a4a; }
-  .modeBtn { display:block; width:100%; text-align:left; min-height:76px; margin-top:12px;
-    padding:14px 18px; border-radius:14px; border:2px solid #4a4f59; background:#232529; color:#fff; }
-  .modeBtn b { display:block; font-size:22px; font-weight:900; }
-  .modeBtn small { display:block; margin-top:3px; font-size:14.5px; font-weight:700; color:#9aa1ad; }
+  .modeBtn { display:block; width:100%; text-align:left; min-height:92px; margin-top:12px;
+    padding:16px 20px; border-radius:16px; border:2px solid #4a4f59; background:#232529; color:#fff; }
+  .modeBtn b { display:block; font-size:27px; font-weight:900; line-height:1.2; }
+  .modeBtn small { display:block; margin-top:4px; font-size:15.5px; font-weight:700; color:#9aa1ad; line-height:1.45; }
   .modeBtn:active { transform:scale(.98); }
   .modeBtn.friend { background:#02b757; border-color:#02b757; }
   .modeBtn.friend small { color:#d8ffe9; }
+  /* 친구랑 같이 하기: 홈 맨 위 큰 버튼 두 개 */
+  #togetherPanel { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 0; }
+  .togetherBtn {
+    min-height:108px; border:none; border-radius:18px; padding:18px 22px;
+    text-align:left; color:#fff; display:flex; flex-direction:column;
+    justify-content:center; gap:5px;
+  }
+  .togetherBtn b { font-size:31px; font-weight:900; line-height:1.15; letter-spacing:-.5px;
+    font-variant-numeric:tabular-nums; }
+  .togetherBtn small { font-size:16.5px; font-weight:800; line-height:1.4; opacity:.94; }
+  .togetherBtn:active { transform:scale(.98); }
+  #homeRoomCreate { background:#02b757; box-shadow:0 12px 28px rgba(2,183,87,.35); }
+  #homeRoomCreate:active { background:#029a4a; }
+  #homeRoomJoin { background:#2e7de9; box-shadow:0 12px 28px rgba(46,125,233,.35); }
+  #homeRoomJoin:active { background:#1f68c9; }
+  @media (orientation:portrait), (max-width:640px) {
+    #togetherPanel { grid-template-columns:1fr; gap:10px; margin-top:14px; }
+    .togetherBtn { min-height:96px; padding:16px 20px; }
+    .togetherBtn b { font-size:29px; }
+  }
   /* 방 코드 */
   #roomModal { z-index:46; }
+  .roomCodeBox {
+    background:#101216; border:3px solid #ffd94d; border-radius:18px;
+    padding:16px 10px 18px; margin-top:6px; text-align:center;
+  }
+  .roomCodeLabel { margin:0; font-size:19px; font-weight:900; color:#fff; }
   .roomCodeBig {
-    text-align:center; font-size:64px; font-weight:900; letter-spacing:10px;
-    line-height:1.15; padding:14px 0 6px 10px; color:#ffd94d;
+    text-align:center; font-size:clamp(58px,17vw,92px); font-weight:900; letter-spacing:.1em;
+    line-height:1.15; padding:4px 0 2px .1em; color:#ffd94d;
     font-variant-numeric:tabular-nums; user-select:text; -webkit-user-select:text;
   }
-  .roomStatus { text-align:center; font-size:16.5px; font-weight:800; line-height:1.55; color:#cfd5df; margin:6px 0 4px; }
+  .roomCodeHint { margin:2px 0 0; font-size:17px; font-weight:800; line-height:1.5; color:#cfd5df; }
+  .roomStatus { text-align:center; font-size:18px; font-weight:800; line-height:1.55; color:#cfd5df; margin:12px 0 4px; }
   .roomJoinRow { display:flex; gap:10px; margin-top:10px; }
-  .roomJoinRow .textInput { flex:1; min-width:0; text-align:center; font-size:30px; font-weight:900; letter-spacing:6px; min-height:64px; }
-  .roomJoinRow .footBtn.primary { flex:none; min-height:64px; font-size:19px; }
+  .roomJoinRow .textInput { flex:1; min-width:0; text-align:center; font-size:36px; font-weight:900; letter-spacing:6px; min-height:78px; border-radius:14px; }
+  .roomJoinRow .footBtn.primary { flex:none; min-height:78px; font-size:22px; padding:0 26px; border-radius:14px; }
+  .roomJoinRow .textInput::placeholder { font-size:25px; letter-spacing:1px; color:#8b93a1; }
   .roomOr { display:flex; align-items:center; gap:12px; margin:20px 0 2px; color:#8b93a1; font-size:14px; font-weight:800; }
   .roomOr::before, .roomOr::after { content:""; flex:1; height:1px; background:#3a3e46; }
   #roomLeaveBtn { width:100%; margin-top:12px; color:#ffb3ab; }
@@ -687,9 +714,13 @@
         <div class="homeActions">
           <button class="homeActionBtn" id="dressBtn"><span class="miniAva" id="dressBtnAva"></span>캐릭터 꾸미기<span class="freeBadge">전부 무료</span></button>
           <button class="homeActionBtn plain" id="friendBtn">친구 <span id="friendCount">0</span></button>
-          <button class="homeActionBtn plain" id="roomHomeBtn" style="background:#02b757;border-color:#02b757">방 코드로 들어가기</button>
         </div>
       </div>
+
+      <section id="togetherPanel" aria-label="친구랑 같이 하기">
+        <button class="togetherBtn" id="homeRoomCreate"><b id="homeRoomCreateTitle">방 만들기</b><small id="homeRoomCreateSub">누르면 코드가 크게 나와요</small></button>
+        <button class="togetherBtn" id="homeRoomJoin"><b>코드 치고 들어가기</b><small>친구한테 받은 숫자 6자리를 쳐요</small></button>
+      </section>
 
       <section id="plazaHero" aria-label="3D 블록 광장">
         <svg class="skyline" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
@@ -822,10 +853,10 @@
       <button class="sheetClose" id="modeClose" aria-label="닫기">✕</button></div>
     <div class="sheetBodyPad">
       <button class="modeBtn" id="modeSolo"><b>혼자 하기</b><small>바로 게임으로 들어가요</small></button>
-      <button class="modeBtn friend" id="modeHost"><b>방 만들기</b><small>숫자 코드가 나와요. 친구한테 코드만 알려주면 친구가 치고 바로 들어와요</small></button>
+      <button class="modeBtn friend" id="modeHost"><b>방 만들기</b><small>숫자 코드가 크게 나와요. 친구한테 알려주면 친구가 치고 바로 들어와요</small></button>
       <div class="roomOr">친구 방에 들어가기</div>
       <div class="roomJoinRow">
-        <input class="textInput" id="modeCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="방 코드" autocomplete="off" aria-label="방 코드 6자리">
+        <input class="textInput" id="modeCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="off" aria-label="방 코드 6자리">
         <button class="footBtn primary" id="modeJoin">들어가기</button>
       </div>
     </div>
@@ -837,17 +868,18 @@
     <div class="sheetHead"><h2 id="roomTitle">친구랑 같이 하기</h2>
       <button class="sheetClose" id="roomClose" aria-label="닫기">✕</button></div>
     <div class="sheetBodyPad">
-      <div id="roomCodeWrap" style="display:none">
-        <p style="text-align:center;margin:0">친구한테 이 코드를 알려줘</p>
+      <div id="roomCodeWrap" class="roomCodeBox" style="display:none">
+        <p class="roomCodeLabel">내 방 코드</p>
         <div class="roomCodeBig" id="roomCodeBig">------</div>
+        <p class="roomCodeHint">친구한테 이 숫자를 알려줘요.<br>친구가 치면 바로 들어와요.</p>
       </div>
-      <div class="roomStatus" id="roomStatus">방을 만들거나, 친구 방 코드를 쳐줘.</div>
-      <button class="modeBtn friend" id="roomCreateBtn"><b>방 만들기</b><small>숫자 코드가 나와요. 친구가 코드 치면 바로 들어와요</small></button>
-      <button class="modeBtn friend" id="roomEnterBtn" style="display:none"><b>게임으로 들어가서 기다리기</b><small>친구는 코드 치면 언제든 들어올 수 있어요</small></button>
+      <div class="roomStatus" id="roomStatus">방 만들기를 누르거나, 친구 코드를 쳐줘요.</div>
+      <button class="modeBtn friend" id="roomCreateBtn"><b>방 만들기</b><small>누르면 숫자 코드가 바로 크게 나와요</small></button>
+      <button class="modeBtn friend" id="roomEnterBtn" style="display:none"><b>들어가서 기다리기</b><small>친구는 코드 치면 언제든 들어올 수 있어요</small></button>
       <div id="roomJoinWrap">
         <div class="roomOr">친구 방에 들어가기</div>
         <div class="roomJoinRow">
-          <input class="textInput" id="roomCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="방 코드" autocomplete="off" aria-label="방 코드 6자리">
+          <input class="textInput" id="roomCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="off" aria-label="방 코드 6자리">
           <button class="footBtn primary" id="roomJoinBtn">들어가기</button>
         </div>
       </div>
@@ -2932,8 +2964,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   document.getElementById('roomFriendBtn').addEventListener('click', function () {
     document.getElementById('friendModal').classList.remove('open');
     openRoomModal(currentGame || '');
-    if (!room.role) roomStatus(currentGame ? '방을 만들거나, 친구 방 코드를 쳐줘.'
-      : '친구 방 코드를 쳐줘. 방 만들려면 게임 먼저 골라줘.');
+    if (!room.role) roomStatus('방 만들기를 누르거나, 친구 코드를 쳐줘요.');
   });
   function onFriendDelClick(e) {
     var b = e.target.closest ? e.target.closest('[data-del]') : null;
@@ -2972,29 +3003,47 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   function roomStatus(t) { document.getElementById('roomStatus').textContent = t; }
   function updateInviteBtn() {
     var b = document.getElementById('inviteBtn');
-    if (room.connected) b.textContent = room.friendName + ' 같이 하는 중 · 방 ' + room.code;
-    else if (room.role === 'host' && room.code) b.textContent = '방 코드 ' + room.code + ' · 친구 기다리는 중';
-    else if (room.role === 'guest') b.textContent = '방 ' + room.code + ' 연결 중…';
-    else b.textContent = '친구랑 같이 하기';
+    var ct = document.getElementById('homeRoomCreateTitle');
+    var cs = document.getElementById('homeRoomCreateSub');
+    if (room.connected) {
+      b.textContent = room.friendName + ' 같이 하는 중 · 방 ' + room.code;
+      if (ct) ct.textContent = room.friendName + ' 같이 하는 중';
+      if (cs) cs.textContent = '방 코드 ' + room.code + ' · 눌러서 크게 보기';
+    } else if (room.role === 'host' && room.code) {
+      b.textContent = '방 코드 ' + room.code + ' · 친구 기다리는 중';
+      if (ct) ct.textContent = '내 방 코드 ' + room.code;
+      if (cs) cs.textContent = '친구 기다리는 중 · 눌러서 크게 보기';
+    } else if (room.role === 'guest') {
+      b.textContent = '방 ' + room.code + ' 연결 중…';
+      if (ct) ct.textContent = '방 ' + room.code + ' 들어가는 중';
+      if (cs) cs.textContent = '잠깐만 기다려줘요';
+    } else {
+      b.textContent = '친구랑 같이 하기';
+      if (ct) ct.textContent = '방 만들기';
+      if (cs) cs.textContent = '누르면 코드가 크게 나와요';
+    }
   }
   function refreshRoomModal() {
     document.getElementById('roomTitle').textContent =
-      room.game ? gameTitle(room.game) + ' 방' : '친구랑 같이 하기';
+      room.role === 'host' ? '내 방 코드'
+      : room.role === 'guest' ? '방에 들어가는 중'
+      : room.game ? gameTitle(room.game) + ' 방' : '친구랑 같이 하기';
     document.getElementById('roomCodeWrap').style.display =
       (room.role === 'host' && room.code) ? 'block' : 'none';
     document.getElementById('roomCodeBig').textContent = room.code || '------';
     document.getElementById('roomCreateBtn').style.display =
-      (!room.role && (room.game || currentGame)) ? 'block' : 'none';
+      (!room.role) ? 'block' : 'none';
     document.getElementById('roomEnterBtn').style.display =
       (room.role === 'host') ? 'block' : 'none';
     document.querySelector('#roomEnterBtn b').textContent =
-      (currentGame && currentGame === room.game) ? '게임으로 돌아가기' : '게임으로 들어가서 기다리기';
+      (currentGame && currentGame === room.game) ? '게임으로 돌아가기'
+      : (room.game === 'plaza' ? '광장 들어가서 기다리기' : '게임 들어가서 기다리기');
     document.getElementById('roomJoinWrap').style.display = room.role ? 'none' : 'block';
     document.getElementById('roomLeaveBtn').style.display = room.role ? 'block' : 'none';
     updateInviteBtn();
   }
   function openRoomModal(game) {
-    if (game && knownGame(game) && !room.role) room.game = game;
+    if (!room.role) room.game = (game && knownGame(game)) ? game : '';
     refreshRoomModal();
     document.getElementById('roomModal').classList.add('open');
   }
@@ -3062,6 +3111,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       roomStatus(room.friendName + ' 들어왔어! 같이 시작!');
       toast(room.friendName + ' 친구가 방에 들어왔어!');
       sendRoomStateToGame(); refreshRoomModal();
+      if (currentGame !== room.game) play(room.game, gameTitle(room.game));
       return;
     }
     if (m.t === 'bw-welcome' && room.role === 'guest') {
@@ -3124,9 +3174,13 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (!room.connected) roomStatus('연결이 안 됐어. 인터넷 확인하고 다시 해봐.');
   }
   function createRoom(game, title, retry) {
-    if (!knownGame(game)) game = currentGame || '';
-    if (!knownGame(game)) { openRoomModal(); roomStatus('방 만들려면 게임 먼저 골라줘.'); return; }
-    if (room.role === 'host' && room.game === game && room.code) { openRoomModal(); return; }
+    if (!knownGame(game)) game = currentGame || 'plaza';
+    if (room.role === 'host' && room.code) {
+      openRoomModal();
+      roomStatus(room.connected ? room.friendName + ' 친구와 같이 하는 중이야.'
+        : '친구한테 이 숫자를 알려줘요. 친구가 치면 바로 들어와요!');
+      return;
+    }
     var tries = retry ? room.tries : 0;
     closeRoom(true); room.tries = tries;
     room.role = 'host'; room.game = game; room.code = genRoomCode();
@@ -3141,7 +3195,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var opened = false;
     room.peer.on('open', function () {
       opened = true;
-      roomStatus('친구한테 이 코드를 알려줘. 친구가 코드 치면 바로 들어와!');
+      roomStatus('친구한테 이 숫자를 알려줘요. 친구가 치면 바로 들어와요!');
       refreshRoomModal();
     });
     setTimeout(function () {
@@ -3166,7 +3220,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var code = String(raw || '').replace(/[^0-9]/g, '');
     if (code.length !== 6) {
       openRoomModal();
-      roomStatus('방 코드 숫자 6자리를 쳐줘.');
+      roomStatus('숫자 6자리를 쳐줘요. 친구한테 받은 코드예요.');
+      setTimeout(function () { try { document.getElementById('roomCodeInput').focus(); } catch (e) {} }, 80);
       return;
     }
     if (room.role === 'host' && room.code === code) {
@@ -3198,17 +3253,34 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   }
   document.getElementById('inviteBtn').addEventListener('click', function () {
     openRoomModal(currentGame || '');
-    if (!room.role) roomStatus('방을 만들거나, 친구 방 코드를 쳐줘.');
+    if (!room.role) roomStatus('방 만들기를 누르거나, 친구 코드를 쳐줘요.');
     else if (room.role === 'host' && !room.connected)
-      roomStatus('친구한테 이 코드를 알려줘. 친구가 코드 치면 바로 들어와!');
+      roomStatus('친구한테 이 숫자를 알려줘요. 친구가 치면 바로 들어와요!');
     else if (room.connected) roomStatus(room.friendName + ' 친구와 같이 하는 중이야.');
   });
-  document.getElementById('roomHomeBtn').addEventListener('click', function () {
+  document.getElementById('homeRoomCreate').addEventListener('click', function () {
+    if (room.role) {
+      openRoomModal();
+      roomStatus(room.connected ? room.friendName + ' 친구와 같이 하는 중이야.'
+        : room.role === 'host' ? '친구한테 이 숫자를 알려줘요. 친구가 치면 바로 들어와요!'
+        : '방에 들어가는 중이야. 잠깐만 기다려줘요.');
+      return;
+    }
+    createRoom(currentGame || 'plaza', '');
+  });
+  document.getElementById('homeRoomJoin').addEventListener('click', function () {
+    if (room.role) {
+      openRoomModal();
+      roomStatus(room.connected ? room.friendName + ' 친구와 같이 하는 중이야.'
+        : room.role === 'host' ? '이게 내 방 코드야. 친구한테 알려줘요!'
+        : '방에 들어가는 중이야. 잠깐만 기다려줘요.');
+      return;
+    }
     openRoomModal('');
-    if (!room.role) roomStatus('친구 방 코드를 쳐줘. 방 만들려면 게임 먼저 골라줘.');
+    roomStatus('친구한테 받은 숫자 6자리를 쳐줘요.');
     setTimeout(function () {
       var inp = document.getElementById('roomCodeInput');
-      if (inp && !room.connected) inp.focus();
+      if (inp) inp.focus();
     }, 80);
   });
   document.getElementById('roomClose').addEventListener('click', closeRoomModal);
@@ -3216,7 +3288,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (e.target === this) closeRoomModal();
   });
   document.getElementById('roomCreateBtn').addEventListener('click', function () {
-    createRoom(room.game || currentGame || '', '');
+    createRoom(room.game || currentGame || 'plaza', '');
   });
   document.getElementById('roomEnterBtn').addEventListener('click', function () {
     closeRoomModal();
@@ -3227,6 +3299,12 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   });
   document.getElementById('roomCodeInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') document.getElementById('roomJoinBtn').click();
+  });
+  ['roomCodeInput', 'modeCodeInput'].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener('input', function () {
+      el.value = el.value.replace(/[^0-9]/g, '').slice(0, 6);
+    });
   });
   document.getElementById('roomLeaveBtn').addEventListener('click', function () { closeRoom(false); });
 
