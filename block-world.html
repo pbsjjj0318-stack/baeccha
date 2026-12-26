@@ -552,19 +552,6 @@
   .friendDel { min-height:40px; padding:0 14px; border-radius:8px; border:1px solid #4a4f59;
     background:transparent; color:#ffb3ab; font-size:14px; font-weight:700; flex:none; }
   #friendEmpty { color:#8b93a1; font-size:15px; padding:16px 0 6px; text-align:center; line-height:1.6; }
-  #requestCard {
-    display:none; margin:12px 0 4px; padding:14px; border-radius:12px;
-    background:#123524; border:2px solid #02b757;
-  }
-  #requestCard .reqHead { font-size:15px; font-weight:900; color:#3ddc84; margin-bottom:10px; }
-  #requestCard .who { display:flex; align-items:center; gap:12px; }
-  #requestCard .miniAva { width:52px; height:52px; border-radius:50%; overflow:hidden; flex:none;
-    background:linear-gradient(#7ec8f7,#dff5ff); border:2px solid #4a4f59; }
-  #requestCard b { font-size:17px; }
-  #requestCard .btns { display:flex; gap:9px; margin-top:12px; }
-  #requestCard .btns button { flex:1; min-height:48px; border-radius:8px; font-size:16px; font-weight:900; }
-  #acceptRequestBtn { background:#02b757; border:none; color:#fff; }
-  #declineRequestBtn { background:transparent; border:1px solid #4a4f59; color:#e8ebf0; }
   .friendSteps { background:#1d1f24; border:1px solid #3a3e46; border-radius:10px;
     padding:12px 14px; margin:14px 0 2px; font-size:15px; line-height:1.65; color:#cfd5df; }
   .friendSteps b { color:#ffd94d; }
@@ -741,7 +728,7 @@
 
 <div id="gameLayer">
   <iframe id="gameFrame" title="게임 화면" allow="fullscreen" allowfullscreen></iframe>
-  <button id="inviteBtn">친구 초대 코드</button>
+  <button id="inviteBtn">친구 초대 링크</button>
   <div id="presenceBar" role="status"></div>
   <div id="loading">
     <div class="spinCube"></div>
@@ -804,41 +791,20 @@
     <div class="sheetBodyPad">
       <div class="idPreview"><span class="miniAva" id="friendMyAva"></span>
         <div><b id="friendMyName">블록 친구</b><small>내 아이디 · 처음 정한 아이디예요 (바꿀 수 없어요)</small></div></div>
-      <div id="requestCard">
-        <div class="reqHead">받은 요청 · 수락할까요?</div>
-        <div class="who"><span class="miniAva" id="requestAva"></span><b id="requestText"></b></div>
-        <div class="btns">
-          <button id="acceptRequestBtn">수락하기</button>
-          <button id="declineRequestBtn">거절하기</button>
-        </div>
-      </div>
       <div class="friendSteps">
-        <b>1단계</b> 친구 아이디를 치고 <b>[친구 추가하기]</b>를 눌러줘. 요청 코드가 만들어져요. <b>아직 친구 아니에요.</b><br>
-        <b>2단계</b> 그 코드를 친구에게 보내줘. 친구가 코드를 복사하고 <b>[친구]</b>에 들어가면 <b>수락하기</b>가 바로 떠요. (안 뜨면 아래 칸에 붙여넣어줘)<br>
-        <b>3단계</b> 친구가 <b>[수락하기]</b>를 누르고 수락 코드를 보내주면, 그 코드를 여기 붙여넣어줘. <b>그때 둘 다 친구가 돼요.</b> 거절하면 친구가 안 돼요.
+        <b>복사·코드 없어요!</b><br>
+        ① 친구 아이디를 치고 <b>[친구 추가하기]</b>를 누르면 <b>바로 친구 목록에 떠요.</b><br>
+        ② <b>[내 친구 링크 보내기]</b>로 링크를 보내면, 친구가 링크를 <b>누르는 순간</b> 친구 목록에 내가 떠요.
       </div>
-      <label class="fieldLabel" for="requestCodeIn">친구가 보낸 코드 붙여넣기 (요청·수락·친구·초대 코드 전부 여기!)</label>
-      <textarea class="codeBox" id="requestCodeIn" placeholder="친구가 보낸 코드를 여기에 붙여넣어줘. 붙여넣으면 바로 확인해요"></textarea>
-      <button class="footBtn primary" id="checkRequestBtn" style="width:100%;margin-top:9px">코드 확인하기</button>
-      <div id="requestStatus" style="display:none;margin-top:10px;padding:11px 13px;border-radius:10px;background:#2a2113;border:1px solid #b98a1d;color:#ffd94d;font-size:15px;font-weight:800;line-height:1.55"></div>
-      <label class="fieldLabel" for="friendIdInput">1단계 · 친구 아이디로 추가하기</label>
-      <input class="textInput" id="friendIdInput" type="text" maxlength="10" placeholder="친구 아이디를 쳐줘 (예: 블록왕)" autocomplete="off" aria-label="친구 아이디">
+      <label class="fieldLabel" for="friendIdInput">친구 아이디 치기</label>
+      <input class="textInput" id="friendIdInput" type="text" maxlength="10" placeholder="친구 아이디를 쳐줘 (예: Lily0318)" autocomplete="off" aria-label="친구 아이디">
       <button class="footBtn primary" id="requestFriendBtn" style="width:100%;margin-top:9px">친구 추가하기</button>
-      <label class="fieldLabel">내 친구 목록 (수락한 친구만 떠요)</label>
+      <div id="requestStatus" style="display:none;margin-top:10px;padding:11px 13px;border-radius:10px;background:#12351f;border:1px solid #02b757;color:#7bf0a8;font-size:15px;font-weight:800;line-height:1.55"></div>
+      <button class="footBtn primary" id="shareFriendLink" style="width:100%;margin-top:14px">내 친구 링크 보내기</button>
+      <a class="footBtn" id="smsFriendLink" href="sms:?&amp;body=" style="width:100%;margin-top:9px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">문자로 링크 보내기</a>
+      <label class="fieldLabel">내 친구 목록</label>
       <div id="friendList"></div>
-      <div id="friendEmpty">아직 친구가 없어요.<br>친구가 요청을 <b>수락해야</b> 여기에 친구로 떠요.</div>
-      <div id="pendingWrap" style="display:none">
-        <label class="fieldLabel">요청 보냄 · 수락 기다리는 중 (아직 친구 아님)</label>
-        <div id="pendingList"></div>
-      </div>
-      <div id="outgoingReq" style="display:none">
-        <label class="fieldLabel" for="requestCodeOut" id="requestCodeLabel">요청 코드</label>
-        <textarea class="codeBox" id="requestCodeOut" readonly></textarea>
-        <button class="footBtn primary" id="copyRequestCode" style="width:100%;margin-top:9px">요청 코드 친구에게 보내기</button>
-      </div>
-      <label class="fieldLabel" for="myFriendCode">내 친구 코드 보내기 (선택)</label>
-      <textarea class="codeBox" id="myFriendCode" readonly></textarea>
-      <button class="footBtn" id="copyFriendCode" style="width:100%;margin-top:9px">내 코드 복사하기</button>
+      <div id="friendEmpty">아직 친구가 없어요.<br>위에서 친구 아이디를 치면 <b>바로 여기에 떠요.</b></div>
     </div>
   </div>
 </div>
@@ -850,18 +816,13 @@
     <div class="sheetBodyPad">
       <p id="inviteDesc">같이 할 친구를 골라줘.</p>
       <div class="friendSteps">
-        <b>1단계</b> 같이 할 친구를 골라줘.<br>
-        <b>2단계</b> 요청 코드를 그 친구에게 보내줘. 친구가 [친구] 칸에 붙여넣으면 요청이 떠요.<br>
-        <b>3단계</b> 친구가 <b>수락</b>하면 수락 코드를 받아 아래 칸에 붙여넣어줘. 그때 같이 들어가요. <b>거절하면 같이 할 수 없어요.</b>
+        같이 할 친구를 고르고 <b>[초대 링크 보내기]</b>를 눌러줘.<br>
+        친구가 링크를 누르면 <b>바로 같이 하러 들어와요.</b> 복사할 건 없어요!
       </div>
       <label class="fieldLabel">같이 할 친구 고르기</label>
       <div id="inviteFriends"></div>
-      <label class="fieldLabel" for="inviteCode" id="inviteCodeLabel">요청 코드</label>
-      <textarea class="codeBox" id="inviteCode" readonly></textarea>
-      <button class="footBtn primary" id="copyInviteCode" style="width:100%;margin-top:10px">요청 코드 친구에게 보내기</button>
-      <label class="fieldLabel" for="inviteReplyIn">친구가 보낸 수락/거절 코드 붙여넣기</label>
-      <textarea class="codeBox" id="inviteReplyIn" placeholder="친구가 수락하면 받은 코드를 여기에 붙여넣어줘"></textarea>
-      <button class="footBtn primary" id="inviteReplyBtn" style="width:100%;margin-top:9px">코드 확인하기</button>
+      <button class="footBtn primary" id="copyInviteCode" style="width:100%;margin-top:10px">초대 링크 보내기</button>
+      <a class="footBtn" id="smsInviteLink" href="sms:?&amp;body=" style="width:100%;margin-top:9px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">문자로 초대 링크 보내기</a>
       <button class="footBtn" id="inviteSolo" style="width:100%;margin-top:9px">혼자 하기</button>
       <button class="footBtn" id="inviteBack" style="width:100%;margin-top:9px">닫기</button>
     </div>
@@ -874,7 +835,7 @@
       <button class="sheetClose" id="modeClose" aria-label="닫기">✕</button></div>
     <div class="sheetBodyPad">
       <button class="modeBtn" id="modeSolo"><b>혼자 하기</b><small>바로 게임으로 들어가요</small></button>
-      <button class="modeBtn friend" id="modeFriend"><b>친구랑 같이 하기</b><small>친구를 골라 요청을 보내고, 친구가 수락하면 같이 해요 (거절하면 못 해요)</small></button>
+      <button class="modeBtn friend" id="modeFriend"><b>친구랑 같이 하기</b><small>친구를 골라 초대 링크를 보내면, 링크를 누르는 순간 바로 같이 해요</small></button>
     </div>
   </div>
 </div>
@@ -2136,10 +2097,11 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     try {
       var arr = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]');
       if (Array.isArray(arr)) friends = arr.filter(function (f) { return f && f.n; })
-        .map(function (f) { return { name: String(f.n).slice(0, 10), look: decodeLook(f.l), game: f.g || '', pending: !!f.p }; });
+        .map(function (f) { return { name: String(f.n).slice(0, 10), look: decodeLook(f.l), game: f.g || '', pending: false /* 예전 요청 보냄도 바로 친구 목록에 */ }; });
     } catch (e) {}
   })();
-  var togetherFriend = null; /* {name, game} 같은 맵에서 함께 하는 친구 */
+  var togetherFriend = null;
+  var pendingLinkFriend = null; /* 링크 눌러 들어왔는데 아직 내 아이디가 없을 때 */ /* {name, game} 같은 맵에서 함께 하는 친구 */
   function updatePresence() {
     var bar = document.getElementById('presenceBar');
     if (togetherFriend && currentGame && togetherFriend.game === currentGame && byId[currentGame]) {
@@ -2340,10 +2302,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     document.getElementById('railName').textContent = myName;
     document.getElementById('friendMyName').textContent = myName;
     document.getElementById('greetingTitle').textContent = '안녕, ' + myName + '!';
-    var incomingWaiting = false;
-    try { incomingWaiting = !!localStorage.getItem('bw-incoming-req'); } catch (e) {}
-    document.getElementById('friendCount').textContent =
-      friends.filter(function (f) { return !f.pending; }).length + (incomingWaiting ? ' · 수락!' : '');
+    document.getElementById('friendCount').textContent = friends.length;
   }
 
   /* 꾸미기 옵션 정의 */
@@ -2853,92 +2812,80 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     idModal.classList.remove('open');
     refreshAvatars(); renderFriends();
     toast('반가워, ' + myName + '! 이 아이디로 친구 추가를 주고받을 수 있어');
+    if (pendingLinkFriend) applyLinkFriend();
   });
 
   /* 친구 */
-  function encodeFriendCode(obj) {
-    /* + / = 가 메신저·복사 과정에서 깨지는 경우가 있어 - _ 로 바꾸고 = 를 뺀다 */
-    return 'BW친구.' + btoa(unescape(encodeURIComponent(JSON.stringify(obj))))
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
   function sameName(a, b) {
     return cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
   }
-  function myFriendCode() {
-    return encodeFriendCode({ n: myName, l: encodeLook(myLook) });
+  /* 친구 추가는 링크 하나로: 링크를 누르면 보낸 사람이 바로 친구 목록에 들어간다 */
+  function pageLink(hash) {
+    return location.href.split('#')[0] + '#' + hash;
+  }
+  function friendLink() {
+    return pageLink('friend=' + encodeURIComponent(myName) + '&look=' + encodeLook(myLook));
+  }
+  function lookForName(name) {
+    var h = 0, str = String(name || '');
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    function pickAt(list, shift) { return list[(h >> shift) % list.length]; }
+    return encodeLook({ skin: pickAt(SKINS, 0), shirt: pickAt(COLORS, 3), pants: pickAt(COLORS, 6),
+      hat: pickAt(HAT_KEYS, 9), hatColor: pickAt(COLORS, 12), face: pickAt(FACE_KEYS, 15),
+      pat: pickAt(PAT_KEYS, 18), acc: pickAt(ACC_KEYS, 21), accColor: pickAt(COLORS, 24),
+      shoes: pickAt(COLORS, 27), h: 100, w: 100 });
+  }
+  function shareLink(title, text, url, smsId) {
+    if (navigator.share) {
+      navigator.share({ title: title, text: text, url: url }).catch(function () {});
+    } else {
+      var a = document.getElementById(smsId);
+      if (a) a.click();
+    }
   }
   function renderFriends() {
-    document.getElementById('myFriendCode').value = myFriendCode();
-    /* 수락한 사람만 친구 목록에, 요청만 보낸 사람은 아래 '요청 보냄'에 따로 */
-    var confirmed = [], waiting = [];
-    friends.forEach(function (f, i) { (f.pending ? waiting : confirmed).push({ f: f, i: i }); });
-    document.getElementById('friendList').innerHTML = confirmed.map(function (x) {
-      var f = x.f, g = f.game && byId[f.game] ? byId[f.game] : null;
+    document.getElementById('friendList').innerHTML = friends.map(function (f, i) {
+      var g = f.game && byId[f.game] ? byId[f.game] : null;
       return '<div class="friendRow"><span class="miniAva">' + avatarSvg(f.look) + '</span>' +
         '<span class="whoCol"><b>' + esc(f.name) + '</b>' +
         (g ? '<small>' + esc(g.title) + ' 하는 중</small>' : '<small>친구</small>') + '</span>' +
-        (g ? '<button class="friendGo" data-go="' + x.i + '">따라가기</button>' : '') +
-        '<button class="friendDel" data-del="' + x.i + '">삭제</button></div>';
+        (g ? '<button class="friendGo" data-go="' + i + '">따라가기</button>' : '') +
+        '<button class="friendDel" data-del="' + i + '">삭제</button></div>';
     }).join('');
-    document.getElementById('pendingList').innerHTML = waiting.map(function (x) {
-      var f = x.f;
-      return '<div class="friendRow"><span class="miniAva">' + avatarSvg(f.look) + '</span>' +
-        '<span class="whoCol"><b>' + esc(f.name) + '</b>' +
-        '<small>요청 보냄 · 수락 기다리는 중 · 아직 친구 아님</small></span>' +
-        '<button class="friendGo" data-resend="' + x.i + '">코드 다시 보내기</button>' +
-        '<button class="friendDel" data-del="' + x.i + '">요청 취소</button></div>';
-    }).join('');
-    document.getElementById('friendEmpty').style.display = confirmed.length ? 'none' : 'block';
-    document.getElementById('pendingWrap').style.display = waiting.length ? 'block' : 'none';
+    document.getElementById('friendEmpty').style.display = friends.length ? 'none' : 'block';
+    var sms = document.getElementById('smsFriendLink');
+    if (sms) sms.href = 'sms:?&body=' + encodeURIComponent(
+      '블록 월드 친구 링크야! 이 링크를 누르면 내가 바로 친구 목록에 떠.\n' + friendLink());
     refreshAvatars();
   }
   function addFriend(name, lookStr, quiet, game, pending) {
     name = cleanName(name);
-    if (!name) { if (!quiet) toast('친구 코드를 다시 확인해줘'); return false; }
+    pending = false; /* 아이디를 치든 링크를 누르든 바로 친구 목록에 들어간다 */
+    if (!name) { if (!quiet) toast('친구 아이디를 다시 확인해줘'); return false; }
     if (sameName(name, myName)) { if (!quiet) toast('내 아이디는 추가할 수 없어'); return false; }
     for (var i = 0; i < friends.length; i++) {
       if (sameName(friends[i].name, name)) {
-        var wasPending = !!friends[i].pending;
         if (!pending) friends[i].name = name;   /* 상대 실제 아이디 표기로 맞춘다 */
         if (lookStr) friends[i].look = decodeLook(lookStr);
-        if (!pending) friends[i].pending = false;   /* 수락 코드를 받으면 그때 친구가 된다 */
+        if (!pending) friends[i].pending = false;   /* 바로 친구가 된다 */
         if (game && byId[game]) friends[i].game = game;
         saveFriends();
         renderFriends();
-        if (!quiet) toast(wasPending && !pending ? name + '님이 수락해서 친구가 됐어!'
-          : wasPending ? name + '님에게 이미 요청을 보냈어. 수락을 기다려줘'
-          : name + '님은 이미 친구야' + (lookStr ? ' · 모습을 새로 받았어' : ''));
+        if (!quiet) toast(name + '님은 이미 친구 목록에 있어' + (lookStr ? ' · 모습을 새로 받았어' : ''));
         return true;
       }
     }
-    friends.push({ name: name, look: decodeLook(lookStr), game: (game && byId[game]) ? game : '', pending: !!pending });
+    friends.push({ name: name, look: decodeLook(lookStr || lookForName(name)), game: (game && byId[game]) ? game : '', pending: !!pending });
     saveFriends();
     renderFriends();
-    toast(pending ? name + '님에게 친구 요청을 만들었어!' : name + ' 친구를 추가했어!');
+    toast(name + '님이 바로 친구 목록에 들어갔어!');
     return true;
   }
   function openFriends() {
     renderFriends();
-    /* 받은 요청이 있으면 창 열자마자 맨 위에 수락/거절부터 보여준다 */
-    if (!pendingRequest) {
-      var savedReq = loadIncoming();
-      if (savedReq && !sameName(savedReq.n, myName)) showRequestCard(savedReq, false);
-    } else {
-      showRequestCard(pendingRequest, false);
-    }
-    var waiting = friends.filter(function (f) { return f.pending; });
-    var outBox = document.getElementById('outgoingReq');
-    if (waiting.length && outBox.style.display !== 'block') {
-      document.getElementById('requestCodeLabel').textContent =
-        waiting[0].name + '님에게 보낼 친구 요청 코드 (수락해야 친구가 돼요)';
-      document.getElementById('copyRequestCode').textContent = '요청 코드 친구에게 보내기';
-      document.getElementById('requestCodeOut').value = friendPayload('req', waiting[0].name);
-      outBox.style.display = 'block';
-    }
     document.getElementById('friendModal').classList.add('open');
     var fbody = document.querySelector('#friendModal .sheetBodyPad');
     if (fbody) fbody.scrollTop = 0;
-    autoReadClipboardCode();
   }
   document.getElementById('friendBtn').addEventListener('click', openFriends);
   document.getElementById('friendClose').addEventListener('click', function () {
@@ -2947,8 +2894,10 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   document.getElementById('friendModal').addEventListener('click', function (e) {
     if (e.target === this) this.classList.remove('open');
   });
-  document.getElementById('copyFriendCode').addEventListener('click', function () {
-    copyBox(document.getElementById('myFriendCode'), '친구 코드를 복사했어. 친구에게 보내줘!');
+  document.getElementById('shareFriendLink').addEventListener('click', function () {
+    shareLink('블록 월드 친구 링크',
+      '블록 월드 친구 링크야! 이 링크를 누르면 내가 바로 친구 목록에 떠.',
+      friendLink(), 'smsFriendLink');
   });
   function onFriendDelClick(e) {
     var b = e.target.closest ? e.target.closest('[data-del]') : null;
@@ -2956,26 +2905,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     var gone = friends.splice(parseInt(b.getAttribute('data-del'), 10), 1)[0];
     saveFriends();
     renderFriends();
-    if (gone) toast(gone.pending ? gone.name + '님에게 보낸 요청을 취소했어'
-      : gone.name + ' 친구를 삭제했어');
+    if (gone) toast(gone.name + ' 친구를 삭제했어');
   }
   document.getElementById('friendList').addEventListener('click', onFriendDelClick);
-  document.getElementById('pendingList').addEventListener('click', onFriendDelClick);
-  document.getElementById('pendingList').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('[data-resend]') : null;
-    if (!b) return;
-    var f = friends[parseInt(b.getAttribute('data-resend'), 10)];
-    if (!f) return;
-    document.getElementById('requestCodeLabel').textContent =
-      f.name + '님에게 보낼 친구 요청 코드 (수락해야 친구가 돼요)';
-    document.getElementById('copyRequestCode').textContent = '요청 코드 친구에게 보내기';
-    document.getElementById('requestCodeOut').value = friendPayload('req', f.name);
-    document.getElementById('outgoingReq').style.display = 'block';
-    toast(f.name + '님 요청 코드를 다시 만들었어. 아래 버튼으로 보내줘');
-    var out = document.getElementById('outgoingReq');
-    if (out.scrollIntoView) out.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
-
   document.getElementById('friendList').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-go]') : null;
     if (!b) return;
@@ -2986,19 +2918,6 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     toast(f.name + ' 친구를 따라 ' + byId[f.game].title + '(으)로 들어가요');
     play(f.game, byId[f.game].title);
   });
-  function decodeFriendCode(raw) {
-    /* 메신저에서 줄이 바뀌거나 공백이 끼어도 코드가 끊기지 않게 전부 지우고 찾는다.
-       안내 문장까지 통째로 붙여넣어도 코드 부분만 골라낸다. */
-    var text = String(raw || '').replace(/[\s\u200b\u200c\u200d\ufeff]+/g, '');
-    var m = text.match(/BW친구\.([A-Za-z0-9+/=_-]+)/);
-    var b64 = m ? m[1] : text.replace(/^BW친구\./, '');
-    b64 = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
-    while (b64.length % 4) b64 += '=';
-    return JSON.parse(decodeURIComponent(escape(atob(b64))));
-  }
-  function hasFriendCode(v) {
-    return /BW친구\.[A-Za-z0-9+/=_-]{20,}/.test(String(v || '').replace(/[\s\u200b\u200c\u200d\ufeff]+/g, ''));
-  }
   function setReqStatus(msg) {
     var el = document.getElementById('requestStatus');
     if (!el) return;
@@ -3006,24 +2925,21 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     el.style.display = msg ? 'block' : 'none';
     if (msg && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
-  /* 같이 하기: 친구 선택 -> 요청 코드 -> 상대 수락 코드 받아야 같이 입장, 거절하면 못 함 */
+  /* 같이 하기: 친구 선택 -> 초대 링크 -> 링크 누르면 바로 같이 입장 */
   var inviteGame = '';
   var inviteFriend = '';
   function knownGame(g) { return !!byId[g] || g === 'plaza'; }
   function gameTitle(g) { return byId[g] ? byId[g].title : (g === 'plaza' ? '3D 블록 광장' : g); }
-  function inviteCode() {
-    return encodeFriendCode({ t: 'inv', n: myName, l: encodeLook(myLook),
-      g: inviteGame || currentGame || '', to: inviteFriend || '' });
+  function inviteLink() {
+    return pageLink('invite=' + encodeURIComponent(inviteGame || currentGame || '') +
+      '&friend=' + encodeURIComponent(myName) + '&look=' + encodeLook(myLook));
   }
   function renderInviteFriends() {
     var box = document.getElementById('inviteFriends');
-    var confirmed = friends.filter(function (f) { return !f.pending; });
+    var confirmed = friends;
     if (!confirmed.length) {
-      var waiting = friends.some(function (f) { return f.pending; });
-      box.innerHTML = '<p style="margin:4px 0">' + (waiting
-        ? '아직 수락한 친구가 없어요. 요청 보낸 친구가 수락하면 같이 할 수 있어요.'
-        : '아직 친구가 없어요. 먼저 [친구]에서 아이디로 친구 요청을 보내줘.') + '</p>' +
-        '<button class="footBtn primary" id="inviteAddFriend" style="width:100%">친구 요청하러 가기</button>';
+      box.innerHTML = '<p style="margin:4px 0">아직 친구가 없어요. 먼저 [친구]에서 아이디를 치면 바로 친구가 돼요.</p>' +
+        '<button class="footBtn primary" id="inviteAddFriend" style="width:100%">친구 추가하러 가기</button>';
       document.getElementById('inviteAddFriend').addEventListener('click', function () {
         closeInvite(); openFriends();
       });
@@ -3038,19 +2954,18 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
           '</span><span>' + esc(f.name) + '<small>같이 하기 요청 보내기</small></span></button>';
       }).join('');
     }
-    document.getElementById('inviteCodeLabel').textContent = inviteFriend
-      ? inviteFriend + '님에게 보낼 같이 하기 요청 코드' : '요청 코드';
-    document.getElementById('inviteCode').value = inviteFriend ? inviteCode() : '';
     document.getElementById('copyInviteCode').disabled = !inviteFriend;
+    var smsInv = document.getElementById('smsInviteLink');
+    if (smsInv) smsInv.href = 'sms:?&body=' + encodeURIComponent(
+      '블록 월드에서 ' + gameTitle(inviteGame) + ' 같이 하자! 이 링크를 누르면 바로 같이 하러 들어와.\n' + inviteLink());
   }
   function openInvite(game) {
     inviteGame = (game && knownGame(game)) ? game : (currentGame || '');
     if (!inviteGame || !knownGame(inviteGame)) return;
     document.getElementById('inviteDesc').textContent =
-      gameTitle(inviteGame) + ' — 같이 할 친구를 골라줘. 친구가 수락해야 같이 할 수 있어요.' +
+      gameTitle(inviteGame) + ' — 같이 할 친구를 골라줘. 초대 링크를 누르면 친구가 바로 들어와요.' +
       ((inviteGame === 'versus' || inviteGame === 'merciless' || inviteGame === 'slapmeter')
         ? ' 같은 방에서 같이 하려면 게임 안에서 방 코드도 주고받아줘.' : '');
-    document.getElementById('inviteReplyIn').value = '';
     document.getElementById('inviteSolo').textContent =
       currentGame === inviteGame ? '게임으로 돌아가기' : '혼자 하기';
     renderInviteFriends();
@@ -3061,7 +2976,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (!b) return;
     inviteFriend = b.getAttribute('data-invite-friend');
     renderInviteFriends();
-    toast(inviteFriend + '님을 골랐어. 요청 코드를 보내줘');
+    toast(inviteFriend + '님을 골랐어. 초대 링크를 보내줘');
   });
   document.getElementById('inviteBtn').addEventListener('click', function () { openInvite(); });
   function closeInvite() { document.getElementById('inviteModal').classList.remove('open'); }
@@ -3074,292 +2989,68 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   });
   document.getElementById('copyInviteCode').addEventListener('click', function () {
     if (!inviteFriend) { toast('같이 할 친구를 먼저 골라줘'); return; }
-    var code = document.getElementById('inviteCode').value;
-    var text = '블록 월드에서 ' + gameTitle(inviteGame) + ' 같이 하자! 게임에서 [친구]를 누르고 아래 코드를 붙여넣으면 요청이 떠. [수락하고 같이 하기]를 눌러줘!\n' + code;
-    if (navigator.share) {
-      navigator.share({ title: '블록 월드 같이 하기 요청', text: text }).catch(function () {
-        copyBox(document.getElementById('inviteCode'), '요청 코드를 복사했어. ' + inviteFriend + '님에게 보내줘!');
-      });
-    } else {
-      copyBox(document.getElementById('inviteCode'), '요청 코드를 복사했어. ' + inviteFriend + '님에게 보내줘!');
-    }
-  });
-  document.getElementById('inviteReplyBtn').addEventListener('click', function () {
-    try {
-      var data = decodeFriendCode(document.getElementById('inviteReplyIn').value);
-      if (data.to && !sameName(data.to, myName)) { toast('이 코드는 다른 사람 거야'); return; }
-      if (data.t === 'dec') {
-        toast(cleanName(data.n) + '님이 거절했어. 같이 할 수 없어');
-        document.getElementById('inviteReplyIn').value = '';
-        return;
-      }
-      if (data.t !== 'acc') { toast('수락 코드가 아니야. 친구가 보낸 코드를 붙여넣어줘'); return; }
-      var g = data.g && knownGame(data.g) ? data.g : inviteGame;
-      addFriend(data.n, data.l, false, g);
-      togetherFriend = { name: cleanName(data.n), game: g };
-      document.getElementById('inviteReplyIn').value = '';
-      closeInvite();
-      toast(cleanName(data.n) + '님이 수락했어! 같이 하러 들어가요');
-      if (currentGame !== g) play(g, gameTitle(g)); else updatePresence();
-    } catch (e) {
-      toast('코드를 다시 확인해줘. 친구가 보낸 코드를 통째로 붙여넣어줘');
-    }
-  });
-  var replyTimer = null;
-  document.getElementById('inviteReplyIn').addEventListener('input', function () {
-    if (!hasFriendCode(this.value)) return;
-    if (replyTimer) clearTimeout(replyTimer);
-    replyTimer = setTimeout(function () {
-      document.getElementById('inviteReplyBtn').click();
-    }, 350);
+    shareLink('블록 월드 초대 링크',
+      '블록 월드에서 ' + gameTitle(inviteGame) + ' 같이 하자! 이 링크를 누르면 바로 같이 하러 들어와.',
+      inviteLink(), 'smsInviteLink');
+    toast(inviteFriend + '님에게 초대 링크를 보내줘. 링크를 누르면 바로 들어와요');
   });
 
-  /* 아이디로 친구 요청 -> 상대 수락 -> 친구 추가 */
-  var pendingRequest = null;
-  var INCOMING_KEY = 'bw-incoming-req';
-  function saveIncoming() {
-    try {
-      if (pendingRequest) localStorage.setItem(INCOMING_KEY, JSON.stringify(pendingRequest));
-      else localStorage.removeItem(INCOMING_KEY);
-    } catch (e) {}
-  }
-  function loadIncoming() {
-    try {
-      var d = JSON.parse(localStorage.getItem(INCOMING_KEY) || 'null');
-      if (d && d.n && (d.t === 'req' || d.t === 'inv' || (!d.t && d.g))) return d;
-    } catch (e) {}
-    return null;
-  }
-  function showRequestCard(data, scroll) {
-    pendingRequest = data;
-    saveIncoming();
-    setReqStatus('');
-    var isInv = data.t === 'inv' || (!data.t && data.g && knownGame(data.g));
-    document.getElementById('requestAva').innerHTML = avatarSvg(decodeLook(data.l));
-    document.getElementById('requestText').textContent = isInv
-      ? cleanName(data.n) + '님이 ' + gameTitle(data.g) + ' 같이 하자고 초대했어요'
-      : cleanName(data.n) + '님이 친구 요청을 보냈어요';
-    document.getElementById('acceptRequestBtn').textContent = isInv ? '수락하고 같이 하기' : '수락하기';
-    document.getElementById('declineRequestBtn').textContent = '거절하기';
-    var card = document.getElementById('requestCard');
-    card.style.display = 'block';
-    refreshAvatars();
-    if (scroll !== false && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
-  var AUTO_CODE_KEY = 'bw-auto-code';
-  function autoReadClipboardCode() {
-    /* 메신저에서 친구 코드 복사하고 [친구]에 들어오면 붙여넣지 않아도 수락이 바로 뜨게 */
-    if (!navigator.clipboard || !navigator.clipboard.readText) return;
-    navigator.clipboard.readText().then(function (text) {
-      if (!hasFriendCode(text)) return;
-      var m = String(text).replace(/[\s\u200b\u200c\u200d\ufeff]+/g, '').match(/BW친구\.[A-Za-z0-9+/=_-]+/);
-      if (!m) return;
-      var code = m[0];
-      try { if (localStorage.getItem(AUTO_CODE_KEY) === code) return; } catch (e) {}
-      var data;
-      try { data = decodeFriendCode(code); } catch (e) { return; }
-      if (!data || !data.n || sameName(data.n, myName)) return;
-      if (data.to && !sameName(data.to, myName)) return; /* 다른 사람 거면 조용히 넘어간다 */
-      if (data.t !== 'req' && data.t !== 'inv' && data.t !== 'acc' && data.t !== 'dec') return;
-      try { localStorage.setItem(AUTO_CODE_KEY, code); } catch (e) {}
-      document.getElementById('requestCodeIn').value = code;
-      document.getElementById('checkRequestBtn').click();
-    }).catch(function () {});
-  }
-  function friendPayload(type, to, game) {
-    return encodeFriendCode({ t: type, n: myName, l: encodeLook(myLook), to: to || '', g: game || '' });
-  }
-  function copyBox(box, msg) {
-    box.focus(); box.select();
-    function fallback() {
-      var ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) {}
-      if (ok) toast(msg);
-      else { box.select(); toast('복사가 막혔어. 코드 칸을 길게 눌러 전체 복사해줘'); setReqStatus('복사가 막혔어요. 코드 칸을 길게 눌러 전체 복사한 뒤 친구에게 보내주세요.'); }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(box.value).then(function () { toast(msg); }, fallback);
-    } else fallback();
-  }
+  /* 링크로 들어온 친구·초대 처리 */
+  /* 아이디 치면 바로 친구 목록에 들어간다 */
   document.getElementById('requestFriendBtn').addEventListener('click', function () {
     var input = document.getElementById('friendIdInput');
-    var target = cleanName(input.value);
+    var target = cleanName(String(input.value || '').trim().split(/\s+/)[0]);
     if (target.length < 2) { toast('친구 아이디를 2글자 이상 쳐줘'); input.focus(); return; }
     if (sameName(target, myName)) { toast('내 아이디는 추가할 수 없어'); return; }
-    if (!addFriend(target, '', false, '', true)) return;
+    if (!addFriend(target, '', false, '')) return;
     input.value = '';
-    /* 상대도 나를 추가할 수 있게 요청 코드를 같이 만들어준다 (선택) */
-    document.getElementById('requestCodeLabel').textContent =
-      target + '님에게 보낼 친구 요청 코드 (수락해야 친구가 돼요)';
-    document.getElementById('copyRequestCode').textContent = '요청 코드 친구에게 보내기';
-    document.getElementById('requestCodeOut').value = friendPayload('req', target);
-    document.getElementById('outgoingReq').style.display = 'block';
-    var out = document.getElementById('outgoingReq');
-    if (out.scrollIntoView) out.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setReqStatus(target + '님이 바로 친구 목록에 들어갔어요! 이제 아래 [내 친구 링크 보내기]로 링크를 보내면, 친구가 누르는 순간 친구 목록에도 내가 떠요.');
+    var list = document.getElementById('friendList');
+    if (list.scrollIntoView) list.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
   document.getElementById('friendIdInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') document.getElementById('requestFriendBtn').click();
   });
-  document.getElementById('copyRequestCode').addEventListener('click', function () {
-    var code = document.getElementById('requestCodeOut').value;
-    var kind = 'req';
-    try { kind = decodeFriendCode(code).t || 'req'; } catch (e) {}
-    var text = kind === 'acc'
-      ? '블록 월드 친구 수락 코드야! 게임에서 [친구]를 누르고 아래 코드를 붙여넣으면 둘 다 친구가 돼!\n' + code
-      : kind === 'dec'
-      ? '블록 월드 거절 코드야. 게임에서 [친구]를 누르고 아래 코드를 붙여넣어줘.\n' + code
-      : '블록 월드 친구 요청이야! 게임에서 [친구]를 누르고 아래 코드를 붙여넣으면 요청이 떠. [수락하기]를 눌러줘!\n' + code;
-    var label = kind === 'acc' ? '수락' : kind === 'dec' ? '거절' : '요청';
-    if (navigator.share) {
-      navigator.share({ title: '블록 월드 친구 ' + label, text: text }).catch(function () {
-        copyBox(document.getElementById('requestCodeOut'), label + ' 코드를 복사했어. 친구에게 보내줘!');
-      });
-    } else {
-      copyBox(document.getElementById('requestCodeOut'), label + ' 코드를 복사했어. 친구에게 보내줘!');
-    }
-  });
-  document.getElementById('checkRequestBtn').addEventListener('click', function () {
-    try {
-      var data = decodeFriendCode(document.getElementById('requestCodeIn').value);
-      if (data.t === 'dec') {
-        if (data.to && !sameName(data.to, myName)) { toast('이 코드는 다른 사람 거야'); setReqStatus('이 거절 코드는 ' + cleanName(data.to) + '님에게 온 거예요. 내 아이디는 ' + myName + '이에요.'); return; }
-        document.getElementById('requestCodeIn').value = '';
-        /* 거절당하면 '요청 보냄'에서도 지운다 (친구가 된 적 없음) */
-        var decName = cleanName(data.n);
-        var before = friends.length;
-        friends = friends.filter(function (f) { return !(f.pending && sameName(f.name, decName)); });
-        if (friends.length !== before) { saveFriends(); renderFriends(); }
-        toast(decName + '님이 거절했어. 친구가 되지 않았어요');
-        return;
-      }
-      if (data.t === 'acc') {
-        if (data.to && !sameName(data.to, myName)) { toast('이 수락 코드는 다른 사람 거야'); setReqStatus('이 수락 코드는 ' + cleanName(data.to) + '님에게 온 거예요. 내 아이디는 ' + myName + '이에요. 친구가 내 아이디를 정확히 쳤는지 확인해줘.'); return; }
-        addFriend(data.n, data.l, false, data.g);
-        document.getElementById('requestCodeIn').value = '';
-        if (data.g && knownGame(data.g)) {
-          togetherFriend = { name: cleanName(data.n), game: data.g };
-          toast(cleanName(data.n) + '님이 수락했어! 같이 하러 들어가요');
-          document.getElementById('friendModal').classList.remove('open');
-          if (currentGame !== data.g) play(data.g, gameTitle(data.g)); else updatePresence();
-        } else {
-          toast(cleanName(data.n) + '님이 수락해서 친구가 됐어!');
-        }
-        return;
-      }
-      if (data.t === 'inv' || (!data.t && data.g && knownGame(data.g))) {
-        if (!data.n || !knownGame(data.g)) { toast('초대 코드를 다시 확인해줘'); return; }
-        if (data.to && !sameName(data.to, myName)) {
-          toast('이 요청은 ' + cleanName(data.to) + '님에게 온 거야'); setReqStatus('이 요청은 ' + cleanName(data.to) + '님에게 온 거예요. 내 아이디는 ' + myName + '이에요. 친구에게 내 아이디를 정확히 알려주고 다시 요청해달라고 해줘.'); return;
-        }
-        showRequestCard(data);
-        return;
-      }
-      if (data.t !== 'req') {
-        /* 그냥 친구 코드만으로는 바로 친구가 안 된다.
-           요청을 만들어 보내고, 상대가 수락해야 둘 다 친구가 된다. */
-        var plainName = cleanName(data.n);
-        if (!plainName) { toast('코드를 다시 확인해줘'); return; }
-        if (friends.some(function (f) { return sameName(f.name, plainName) && !f.pending; })) {
-          document.getElementById('requestCodeIn').value = '';
-          toast(plainName + '님은 이미 친구야');
-          return;
-        }
-        if (addFriend(data.n, data.l, true, '', true)) {
-          document.getElementById('requestCodeIn').value = '';
-          document.getElementById('requestCodeLabel').textContent =
-            plainName + '님에게 보낼 친구 요청 코드 (수락해야 친구가 돼요)';
-          document.getElementById('copyRequestCode').textContent = '요청 코드 친구에게 보내기';
-          document.getElementById('requestCodeOut').value = friendPayload('req', plainName);
-          document.getElementById('outgoingReq').style.display = 'block';
-          toast(plainName + '님에게 요청을 만들었어. 코드를 보내고 수락을 기다려줘');
-          var outPlain = document.getElementById('outgoingReq');
-          if (outPlain.scrollIntoView) outPlain.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }
-        return;
-      }
-      if (data.to && !sameName(data.to, myName)) {
-        toast('이 요청은 ' + cleanName(data.to) + '님에게 온 거야');
-        setReqStatus('이 요청은 ' + cleanName(data.to) + '님에게 온 거예요. 내 아이디는 ' + myName + '이에요. 친구에게 내 아이디를 정확히 알려주고 다시 요청해달라고 해줘.');
-        return;
-      }
-      showRequestCard(data);
-    } catch (e) {
-      toast('코드를 다시 확인해줘');
-      setReqStatus('코드를 읽지 못했어요. 친구가 보낸 BW친구. 로 시작하는 코드를 처음부터 끝까지 통째로 복사해서 붙여넣어줘. 중간이 잘리면 안 돼요.');
-    }
-  });
-  var pasteTimer = null;
-  document.getElementById('requestCodeIn').addEventListener('input', function () {
-    if (!hasFriendCode(this.value)) return;
-    if (pasteTimer) clearTimeout(pasteTimer);
-    pasteTimer = setTimeout(function () {
-      document.getElementById('checkRequestBtn').click();
-    }, 350);
-  });
-  var acceptedInvite = null;
-  document.getElementById('acceptRequestBtn').addEventListener('click', function () {
-    if (acceptedInvite) {
-      var ai = acceptedInvite; acceptedInvite = null;
-      document.getElementById('requestCard').style.display = 'none';
-      document.getElementById('friendModal').classList.remove('open');
-      togetherFriend = { name: ai.name, game: ai.game };
-      play(ai.game, gameTitle(ai.game));
-      toast(ai.name + ' 친구와 ' + gameTitle(ai.game) + ' 같이 해요!');
+  function applyLinkFriend() {
+    var d = pendingLinkFriend;
+    if (!d) return;
+    pendingLinkFriend = null;
+    if (sameName(d.n, myName)) return;
+    if (d.t === 'inv' && knownGame(d.g)) {
+      addFriend(d.n, d.l, true, d.g);
+      togetherFriend = { name: cleanName(d.n), game: d.g };
+      toast(cleanName(d.n) + ' 친구와 ' + gameTitle(d.g) + ' 같이 해요!');
+      if (currentGame !== d.g) play(d.g, gameTitle(d.g)); else updatePresence();
       return;
     }
-    if (!pendingRequest) return;
-    var from = cleanName(pendingRequest.n);
-    var isInvite = pendingRequest.t === 'inv' || (!pendingRequest.t && pendingRequest.g);
-    var game = isInvite && knownGame(pendingRequest.g) ? pendingRequest.g : '';
-    addFriend(pendingRequest.n, pendingRequest.l, false, game);
-    document.getElementById('requestCodeIn').value = '';
-    document.getElementById('requestCodeLabel').textContent = game
-      ? from + '님에게 보낼 수락 코드 (보내면 ' + from + '님도 같이 하러 들어와요)'
-      : from + '님에게 보낼 수락 코드 (보내면 둘 다 친구가 돼요)';
-    document.getElementById('copyRequestCode').textContent =
-      '수락 코드 ' + from + '님에게 보내기 (둘 다 친구 돼요)';
-    document.getElementById('requestCodeOut').value = friendPayload('acc', from, game);
-    document.getElementById('outgoingReq').style.display = 'block';
-    pendingRequest = null;
-    saveIncoming(); refreshAvatars();
-    if (game) {
-      acceptedInvite = { name: from, game: game };
-      document.getElementById('requestText').textContent =
-        '수락했어! 수락 코드를 ' + from + '님에게 보내고, 아래 버튼으로 같이 하러 가자';
-      document.getElementById('acceptRequestBtn').textContent = '지금 같이 하기';
-      document.getElementById('declineRequestBtn').textContent = '닫기';
-      toast(from + '님 초대를 수락했어!');
-    } else {
-      document.getElementById('requestCard').style.display = 'none';
-      toast(from + '님과 친구가 됐어! 아래 수락 코드를 보내면 ' + from + '님도 친구가 돼요');
-    }
-    var out2 = document.getElementById('outgoingReq');
-    if (out2.scrollIntoView) out2.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
-  document.getElementById('declineRequestBtn').addEventListener('click', function () {
-    document.getElementById('requestCard').style.display = 'none';
-    document.getElementById('requestCodeIn').value = '';
-    if (acceptedInvite) { acceptedInvite = null; return; }
-    if (pendingRequest) {
-      var from = cleanName(pendingRequest.n);
-      var game = pendingRequest.g && knownGame(pendingRequest.g) ? pendingRequest.g : '';
-      document.getElementById('requestCodeLabel').textContent =
-        from + '님에게 보낼 거절 코드 (보내면 같이 할 수 없다고 알려줘요)';
-      document.getElementById('copyRequestCode').textContent = '거절 코드 친구에게 보내기';
-      document.getElementById('requestCodeOut').value = friendPayload('dec', from, game);
-      document.getElementById('outgoingReq').style.display = 'block';
-      var out3 = document.getElementById('outgoingReq');
-      if (out3.scrollIntoView) out3.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-    pendingRequest = null;
-    saveIncoming(); refreshAvatars();
-    toast('요청을 거절했어. 거절 코드도 보내줘');
-  });
+    addFriend(d.n, d.l, false, '');
+    openFriends();
+    setReqStatus(d.n + '님이 바로 친구 목록에 들어갔어요!');
+  }
+  function handleFriendLink() {
+    var hash = String(location.hash || '').replace(/^#/, '');
+    if (!hash) return;
+    var params = {};
+    hash.split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i > 0) params[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+    });
+    var name = cleanName(params.friend || '');
+    if (!name) return;
+    try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+    pendingLinkFriend = params.invite
+      ? { t: 'inv', n: name, l: params.look || '', g: params.invite }
+      : { t: 'friend', n: name, l: params.look || '' };
+    if (savedId) applyLinkFriend();
+    /* 아이디가 아직 없으면 아이디 정한 뒤 applyLinkFriend가 실행된다 */
+  }
+  window.addEventListener('hashchange', handleFriendLink);
 
   if (savedId) myName = savedId;   /* 저장된 아이디로 바로 시작, 다시 묻지 않는다 */
   refreshAvatars();
   renderFriends();
-  if (savedId && loadIncoming()) toast('친구 요청이 와 있어요! [친구]를 누르면 수락이 바로 떠요');
+  handleFriendLink();
+  try { localStorage.removeItem('bw-incoming-req'); } catch (e) {} /* 예전 수락 대기 기록 정리 */
   if (!savedId) openId();
 
 
