@@ -728,7 +728,7 @@
 
 <div id="gameLayer">
   <iframe id="gameFrame" title="게임 화면" allow="fullscreen" allowfullscreen></iframe>
-  <button id="inviteBtn">친구 초대 링크</button>
+  <button id="inviteBtn">친구랑 같이 하기</button>
   <div id="presenceBar" role="status"></div>
   <div id="loading">
     <div class="spinCube"></div>
@@ -791,40 +791,12 @@
     <div class="sheetBodyPad">
       <div class="idPreview"><span class="miniAva" id="friendMyAva"></span>
         <div><b id="friendMyName">블록 친구</b><small>내 아이디 · 처음 정한 아이디예요 (바꿀 수 없어요)</small></div></div>
-      <div class="friendSteps">
-        <b>복사·코드 없어요!</b><br>
-        ① 친구 아이디를 치고 <b>[친구 추가하기]</b>를 누르면 <b>바로 친구 목록에 떠요.</b><br>
-        ② <b>[내 친구 링크 보내기]</b>로 링크를 보내면, 친구가 링크를 <b>누르는 순간</b> 친구 목록에 내가 떠요.
-      </div>
-      <label class="fieldLabel" for="friendIdInput">친구 아이디 치기</label>
-      <input class="textInput" id="friendIdInput" type="text" maxlength="10" placeholder="친구 아이디를 쳐줘 (예: Lily0318)" autocomplete="off" aria-label="친구 아이디">
-      <button class="footBtn primary" id="requestFriendBtn" style="width:100%;margin-top:9px">친구 추가하기</button>
-      <div id="requestStatus" style="display:none;margin-top:10px;padding:11px 13px;border-radius:10px;background:#12351f;border:1px solid #02b757;color:#7bf0a8;font-size:15px;font-weight:800;line-height:1.55"></div>
-      <button class="footBtn primary" id="shareFriendLink" style="width:100%;margin-top:14px">내 친구 링크 보내기</button>
-      <a class="footBtn" id="smsFriendLink" href="sms:?&amp;body=" style="width:100%;margin-top:9px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">문자로 링크 보내기</a>
+      <button class="footBtn primary" id="shareFriendLink" style="width:100%;min-height:68px;margin-top:16px;font-size:21px;border-radius:14px">친구에게 링크 보내기</button>
+      <p style="text-align:center;margin:10px 0 0">친구가 링크를 누르면 <b style="color:#fff">바로 친구 목록에 떠요.</b></p>
+      <div id="requestStatus" style="display:none;margin-top:12px;padding:11px 13px;border-radius:10px;background:#12351f;border:1px solid #02b757;color:#7bf0a8;font-size:15px;font-weight:800;line-height:1.55"></div>
       <label class="fieldLabel">내 친구 목록</label>
       <div id="friendList"></div>
-      <div id="friendEmpty">아직 친구가 없어요.<br>위에서 친구 아이디를 치면 <b>바로 여기에 떠요.</b></div>
-    </div>
-  </div>
-</div>
-
-<div class="sheetModal" id="inviteModal" role="dialog" aria-label="친구랑 같이 하기" style="z-index:46">
-  <div class="sheetCard smallCard">
-    <div class="sheetHead"><h2>친구랑 같이 하기</h2>
-      <button class="sheetClose" id="inviteClose" aria-label="닫기">✕</button></div>
-    <div class="sheetBodyPad">
-      <p id="inviteDesc">같이 할 친구를 골라줘.</p>
-      <div class="friendSteps">
-        같이 할 친구를 고르고 <b>[초대 링크 보내기]</b>를 눌러줘.<br>
-        친구가 링크를 누르면 <b>바로 같이 하러 들어와요.</b> 복사할 건 없어요!
-      </div>
-      <label class="fieldLabel">같이 할 친구 고르기</label>
-      <div id="inviteFriends"></div>
-      <button class="footBtn primary" id="copyInviteCode" style="width:100%;margin-top:10px">초대 링크 보내기</button>
-      <a class="footBtn" id="smsInviteLink" href="sms:?&amp;body=" style="width:100%;margin-top:9px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">문자로 초대 링크 보내기</a>
-      <button class="footBtn" id="inviteSolo" style="width:100%;margin-top:9px">혼자 하기</button>
-      <button class="footBtn" id="inviteBack" style="width:100%;margin-top:9px">닫기</button>
+      <div id="friendEmpty">아직 친구가 없어요.<br>위 버튼으로 링크를 보내줘.</div>
     </div>
   </div>
 </div>
@@ -835,7 +807,7 @@
       <button class="sheetClose" id="modeClose" aria-label="닫기">✕</button></div>
     <div class="sheetBodyPad">
       <button class="modeBtn" id="modeSolo"><b>혼자 하기</b><small>바로 게임으로 들어가요</small></button>
-      <button class="modeBtn friend" id="modeFriend"><b>친구랑 같이 하기</b><small>친구를 골라 초대 링크를 보내면, 링크를 누르는 순간 바로 같이 해요</small></button>
+      <button class="modeBtn friend" id="modeFriend"><b>친구랑 같이 하기</b><small>누르면 링크 보내기 창이 떠요. 친구가 링크를 누르면 바로 같이 해요</small></button>
     </div>
   </div>
 </div>
@@ -1984,7 +1956,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   document.getElementById('modeFriend').addEventListener('click', function () {
     if (!pendingMode) return;
     var p = pendingMode; closeMode();
-    openInvite(p.game);
+    sendInvite(p.game, p.title);
   });
 
   function play(game, title) {
@@ -2835,13 +2807,14 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       pat: pickAt(PAT_KEYS, 18), acc: pickAt(ACC_KEYS, 21), accColor: pickAt(COLORS, 24),
       shoes: pickAt(COLORS, 27), h: 100, w: 100 });
   }
-  function shareLink(title, text, url, smsId) {
+  function shareLink(title, text, url) {
     if (navigator.share) {
-      navigator.share({ title: title, text: text, url: url }).catch(function () {});
-    } else {
-      var a = document.getElementById(smsId);
-      if (a) a.click();
+      return navigator.share({ title: title, text: text, url: url })
+        .then(function () { return true; })
+        .catch(function () { return false; });
     }
+    location.href = 'sms:?&body=' + encodeURIComponent(text + '\n' + url);
+    return Promise.resolve(true);
   }
   function renderFriends() {
     document.getElementById('friendList').innerHTML = friends.map(function (f, i) {
@@ -2853,9 +2826,6 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         '<button class="friendDel" data-del="' + i + '">삭제</button></div>';
     }).join('');
     document.getElementById('friendEmpty').style.display = friends.length ? 'none' : 'block';
-    var sms = document.getElementById('smsFriendLink');
-    if (sms) sms.href = 'sms:?&body=' + encodeURIComponent(
-      '블록 월드 친구 링크야! 이 링크를 누르면 내가 바로 친구 목록에 떠.\n' + friendLink());
     refreshAvatars();
   }
   function addFriend(name, lookStr, quiet, game, pending) {
@@ -2897,7 +2867,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   document.getElementById('shareFriendLink').addEventListener('click', function () {
     shareLink('블록 월드 친구 링크',
       '블록 월드 친구 링크야! 이 링크를 누르면 내가 바로 친구 목록에 떠.',
-      friendLink(), 'smsFriendLink');
+      friendLink());
   });
   function onFriendDelClick(e) {
     var b = e.target.closest ? e.target.closest('[data-del]') : null;
@@ -2925,92 +2895,29 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     el.style.display = msg ? 'block' : 'none';
     if (msg && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
-  /* 같이 하기: 친구 선택 -> 초대 링크 -> 링크 누르면 바로 같이 입장 */
+  /* 같이 하기: 버튼 하나 -> 링크 보내기 -> 친구가 누르면 바로 같이 입장 */
   var inviteGame = '';
-  var inviteFriend = '';
   function knownGame(g) { return !!byId[g] || g === 'plaza'; }
   function gameTitle(g) { return byId[g] ? byId[g].title : (g === 'plaza' ? '3D 블록 광장' : g); }
   function inviteLink() {
     return pageLink('invite=' + encodeURIComponent(inviteGame || currentGame || '') +
       '&friend=' + encodeURIComponent(myName) + '&look=' + encodeLook(myLook));
   }
-  function renderInviteFriends() {
-    var box = document.getElementById('inviteFriends');
-    var confirmed = friends;
-    if (!confirmed.length) {
-      box.innerHTML = '<p style="margin:4px 0">아직 친구가 없어요. 먼저 [친구]에서 아이디를 치면 바로 친구가 돼요.</p>' +
-        '<button class="footBtn primary" id="inviteAddFriend" style="width:100%">친구 추가하러 가기</button>';
-      document.getElementById('inviteAddFriend').addEventListener('click', function () {
-        closeInvite(); openFriends();
-      });
-      inviteFriend = '';
-    } else {
-      if (!confirmed.some(function (f) { return f.name === inviteFriend; })) {
-        inviteFriend = confirmed[0].name;
-      }
-      box.innerHTML = confirmed.map(function (f) {
-        return '<button class="inviteFriendBtn' + (f.name === inviteFriend ? ' on' : '') +
-          '" data-invite-friend="' + esc(f.name) + '"><span class="miniAva">' + avatarSvg(f.look) +
-          '</span><span>' + esc(f.name) + '<small>같이 하기 요청 보내기</small></span></button>';
-      }).join('');
-    }
-    document.getElementById('copyInviteCode').disabled = !inviteFriend;
-    var smsInv = document.getElementById('smsInviteLink');
-    if (smsInv) smsInv.href = 'sms:?&body=' + encodeURIComponent(
-      '블록 월드에서 ' + gameTitle(inviteGame) + ' 같이 하자! 이 링크를 누르면 바로 같이 하러 들어와.\n' + inviteLink());
-  }
-  function openInvite(game) {
+  function sendInvite(game, title) {
     inviteGame = (game && knownGame(game)) ? game : (currentGame || '');
     if (!inviteGame || !knownGame(inviteGame)) return;
-    document.getElementById('inviteDesc').textContent =
-      gameTitle(inviteGame) + ' — 같이 할 친구를 골라줘. 초대 링크를 누르면 친구가 바로 들어와요.' +
-      ((inviteGame === 'versus' || inviteGame === 'merciless' || inviteGame === 'slapmeter')
-        ? ' 같은 방에서 같이 하려면 게임 안에서 방 코드도 주고받아줘.' : '');
-    document.getElementById('inviteSolo').textContent =
-      currentGame === inviteGame ? '게임으로 돌아가기' : '혼자 하기';
-    renderInviteFriends();
-    document.getElementById('inviteModal').classList.add('open');
-  }
-  document.getElementById('inviteFriends').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('[data-invite-friend]') : null;
-    if (!b) return;
-    inviteFriend = b.getAttribute('data-invite-friend');
-    renderInviteFriends();
-    toast(inviteFriend + '님을 골랐어. 초대 링크를 보내줘');
-  });
-  document.getElementById('inviteBtn').addEventListener('click', function () { openInvite(); });
-  function closeInvite() { document.getElementById('inviteModal').classList.remove('open'); }
-  document.getElementById('inviteClose').addEventListener('click', closeInvite);
-  document.getElementById('inviteBack').addEventListener('click', closeInvite);
-  document.getElementById('inviteSolo').addEventListener('click', function () {
-    var g = inviteGame;
-    closeInvite();
-    if (g && knownGame(g) && currentGame !== g) play(g, gameTitle(g));
-  });
-  document.getElementById('copyInviteCode').addEventListener('click', function () {
-    if (!inviteFriend) { toast('같이 할 친구를 먼저 골라줘'); return; }
+    var inGame = currentGame === inviteGame;
     shareLink('블록 월드 초대 링크',
       '블록 월드에서 ' + gameTitle(inviteGame) + ' 같이 하자! 이 링크를 누르면 바로 같이 하러 들어와.',
-      inviteLink(), 'smsInviteLink');
-    toast(inviteFriend + '님에게 초대 링크를 보내줘. 링크를 누르면 바로 들어와요');
-  });
+      inviteLink()).then(function (sent) {
+      if (!sent) { toast('링크 보내기를 취소했어'); return; }
+      toast('친구가 링크를 누르면 바로 같이 하러 들어와요');
+      if (!inGame) play(inviteGame, title || gameTitle(inviteGame));
+    });
+  }
+  document.getElementById('inviteBtn').addEventListener('click', function () { sendInvite(); });
 
   /* 링크로 들어온 친구·초대 처리 */
-  /* 아이디 치면 바로 친구 목록에 들어간다 */
-  document.getElementById('requestFriendBtn').addEventListener('click', function () {
-    var input = document.getElementById('friendIdInput');
-    var target = cleanName(String(input.value || '').trim().split(/\s+/)[0]);
-    if (target.length < 2) { toast('친구 아이디를 2글자 이상 쳐줘'); input.focus(); return; }
-    if (sameName(target, myName)) { toast('내 아이디는 추가할 수 없어'); return; }
-    if (!addFriend(target, '', false, '')) return;
-    input.value = '';
-    setReqStatus(target + '님이 바로 친구 목록에 들어갔어요! 이제 아래 [내 친구 링크 보내기]로 링크를 보내면, 친구가 누르는 순간 친구 목록에도 내가 떠요.');
-    var list = document.getElementById('friendList');
-    if (list.scrollIntoView) list.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
-  document.getElementById('friendIdInput').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') document.getElementById('requestFriendBtn').click();
-  });
   function applyLinkFriend() {
     var d = pendingLinkFriend;
     if (!d) return;
