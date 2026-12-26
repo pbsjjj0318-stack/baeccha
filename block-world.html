@@ -555,6 +555,38 @@
     font-size:15px; font-weight:900; backdrop-filter:blur(4px); white-space:nowrap;
   }
   #inviteBtn:active { transform:translateX(-50%) scale(.95); }
+  #togetherBar {
+    position:absolute; left:50%; top:calc(58px + env(safe-area-inset-top,0px)); transform:translateX(-50%);
+    z-index:4; display:none; align-items:center; gap:10px; max-width:94vw;
+    padding:6px 14px 6px 7px; border-radius:999px; background:rgba(2,140,70,.94); color:#fff;
+    box-shadow:0 6px 18px rgba(0,0,0,.4); cursor:pointer; border:1px solid rgba(255,255,255,.35);
+  }
+  #togetherBar .miniAva { width:42px; height:42px; border-radius:50%; overflow:hidden; flex:none;
+    background:linear-gradient(#7ec8f7,#dff5ff); border:2px solid rgba(255,255,255,.7); }
+  #togetherText { display:flex; flex-direction:column; min-width:0; line-height:1.25; text-align:left; }
+  #togetherLine1 { font-size:16px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #togetherLine2 { font-size:13.5px; font-weight:800; color:#d8ffe9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #togetherLine2:empty { display:none; }
+  #togetherChatHint { flex:none; font-size:13px; font-weight:900; background:rgba(255,255,255,.22);
+    border-radius:999px; padding:6px 11px; }
+  #togetherChat {
+    position:absolute; left:50%; top:calc(122px + env(safe-area-inset-top,0px)); transform:translateX(-50%);
+    z-index:4; display:none; gap:8px; max-width:96vw; flex-wrap:wrap; justify-content:center;
+  }
+  #togetherChat.open { display:flex; }
+  #togetherChat button {
+    min-height:46px; padding:0 18px; border-radius:999px; border:1px solid rgba(255,255,255,.45);
+    background:rgba(16,18,22,.88); color:#fff; font-family:inherit; font-size:16px; font-weight:900;
+    backdrop-filter:blur(4px); cursor:pointer;
+  }
+  #togetherChat button:active { transform:scale(.94); background:rgba(2,140,70,.95); }
+  #togetherBubble {
+    position:absolute; left:50%; top:calc(122px + env(safe-area-inset-top,0px)); transform:translateX(-50%) translateY(-6px);
+    z-index:5; display:none; max-width:92vw; padding:10px 20px; border-radius:16px;
+    background:#fff; color:#191b1f; font-size:17px; font-weight:900; text-align:center;
+    box-shadow:0 8px 22px rgba(0,0,0,.45); pointer-events:none; opacity:0; transition:opacity .2s, transform .2s;
+  }
+  #togetherBubble.show { display:block; opacity:1; transform:translateX(-50%) translateY(0); }
   #presenceBar {
     position:absolute; left:50%; top:calc(60px + env(safe-area-inset-top,0px)); transform:translateX(-50%);
     z-index:3; display:none; max-width:94vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -718,7 +750,7 @@
       </div>
 
       <section id="togetherPanel" aria-label="친구랑 같이 하기">
-        <button class="togetherBtn" id="homeRoomCreate"><b id="homeRoomCreateTitle">방 만들기</b><small id="homeRoomCreateSub">누르면 코드가 크게 나와요</small></button>
+        <button class="togetherBtn" id="homeRoomCreate"><b id="homeRoomCreateTitle">방 만들기</b><small id="homeRoomCreateSub">모든 게임에서 친구랑 같이 해요</small></button>
         <button class="togetherBtn" id="homeRoomJoin"><b>코드 치고 들어가기</b><small>친구한테 받은 숫자 6자리를 쳐요</small></button>
       </section>
 
@@ -776,6 +808,18 @@
   <iframe id="gameFrame" title="게임 화면" allow="fullscreen" allowfullscreen></iframe>
   <button id="inviteBtn">친구랑 같이 하기</button>
   <div id="presenceBar" role="status"></div>
+  <div id="togetherBar" role="status" aria-label="친구랑 같이 하는 중">
+    <span class="miniAva" id="togetherAva"></span>
+    <span id="togetherText"><b id="togetherLine1"></b><small id="togetherLine2"></small></span>
+    <span id="togetherChatHint">말하기</span>
+  </div>
+  <div id="togetherChat" aria-label="친구한테 말하기">
+    <button data-chat="하이!">하이!</button>
+    <button data-chat="잘한다!">잘한다!</button>
+    <button data-chat="기다려줘!">기다려줘!</button>
+    <button data-chat="다시 하자!">다시 하자!</button>
+  </div>
+  <div id="togetherBubble" role="status"></div>
   <div id="loading">
     <div class="spinCube"></div>
     <div class="msg" id="loadingMsg">게임 불러오는 중…</div>
@@ -853,7 +897,7 @@
       <button class="sheetClose" id="modeClose" aria-label="닫기">✕</button></div>
     <div class="sheetBodyPad">
       <button class="modeBtn" id="modeSolo"><b>혼자 하기</b><small>바로 게임으로 들어가요</small></button>
-      <button class="modeBtn friend" id="modeHost"><b>방 만들기</b><small>숫자 코드가 크게 나와요. 친구한테 알려주면 친구가 치고 바로 들어와요</small></button>
+      <button class="modeBtn friend" id="modeHost"><b>방 만들기</b><small>숫자 코드가 크게 나와요. 친구가 치면 이 게임으로 바로 들어와요</small></button>
       <div class="roomOr">친구 방에 들어가기</div>
       <div class="roomJoinRow">
         <input class="textInput" id="modeCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="off" aria-label="방 코드 6자리">
@@ -871,7 +915,7 @@
       <div id="roomCodeWrap" class="roomCodeBox" style="display:none">
         <p class="roomCodeLabel">내 방 코드</p>
         <div class="roomCodeBig" id="roomCodeBig">------</div>
-        <p class="roomCodeHint">친구한테 이 숫자를 알려줘요.<br>친구가 치면 바로 들어와요.</p>
+        <p class="roomCodeHint">친구한테 이 숫자를 알려줘요.<br>어느 게임에 있어도 친구가 치면 여기로 들어와요.</p>
       </div>
       <div class="roomStatus" id="roomStatus">방 만들기를 누르거나, 친구 코드를 쳐줘요.</div>
       <button class="modeBtn friend" id="roomCreateBtn"><b>방 만들기</b><small>누르면 숫자 코드가 바로 크게 나와요</small></button>
@@ -2000,6 +2044,71 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     loading.classList.add('hidden');
     if (loadingTimer) { clearTimeout(loadingTimer); loadingTimer = null; }
   }
+  /* 모든 게임 공통 같이 하기 다리: 게임 화면(HUD) 점수를 읽어 친구한테 보내고,
+     게임이 끝나면 끝났다고 알려준다. 허브 화면 위쪽 바에 친구 점수가 뜬다.
+     이 함수는 허브에서 실행하지 않고, 글자로 바꿔 각 게임 안에 넣는다. */
+  function bwTogetherInject() {
+    var connected = false, last = '', finished = false;
+    function send(kind, text) {
+      if (!connected) return;
+      try {
+        parent.postMessage({ type: 'bw-room-send',
+          data: { t: 'bw-together', kind: kind, text: String(text || '').slice(0, 90) } }, '*');
+      } catch (e) {}
+    }
+    function scrape() {
+      var parts = [], chips = document.querySelectorAll('#hud .chip');
+      for (var i = 0; i < chips.length && parts.length < 3; i++) {
+        var l = chips[i].querySelector('.label'), v = chips[i].querySelector('.value');
+        var lt = l ? l.textContent.replace(/\s+/g, ' ').trim() : '';
+        var vt = (v ? v.textContent : chips[i].textContent).replace(/\s+/g, ' ').trim();
+        if (vt) parts.push(lt ? lt + ' ' + vt : vt);
+      }
+      if (!parts.length) {
+        var hr = document.getElementById('hudRight');
+        if (hr) {
+          var t = hr.textContent.replace(/\s+/g, ' ').trim();
+          if (t) parts.push(t.slice(0, 50));
+        }
+      }
+      return parts.join(' · ').slice(0, 70);
+    }
+    function endShown() {
+      var ids = ['endOverlay', 'overOverlay', 'winOverlay'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (!el || el.classList.contains('hidden')) continue;
+        var cs = window.getComputedStyle(el);
+        if (cs.display !== 'none' && cs.visibility !== 'hidden') return el;
+      }
+      return null;
+    }
+    function tick() {
+      if (!connected) return;
+      var end = endShown();
+      if (end && !finished) {
+        finished = true;
+        var t = end.textContent.replace(/\s+/g, ' ')
+          .replace(/다시 하기|다시하기|나가기/g, '').trim().slice(0, 80);
+        send('finish', t);
+      }
+      if (!end) finished = false;
+      var s = scrape();
+      if (s && s !== last) { last = s; send('status', s); }
+    }
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'bw-room-state') {
+        var was = connected;
+        connected = !!d.connected;
+        if (connected && !was) { last = ''; finished = false; send('hello', ''); tick(); }
+      }
+    });
+    setInterval(tick, 800);
+    try { parent.postMessage({ type: 'bw-room-ask' }, '*'); } catch (e) {}
+  }
+
   /* 단일 파일: 게임 문서와 공용 라이브러리를 이 파일 안에서 조립해 iframe에 넣는다 */
   function inlineGameDoc(game) {
     var data = window.BW_INLINE;
@@ -2013,6 +2122,10 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         var key = name === 'three.min' ? 'three' : name;
         return '<script>' + data.libs[key] + '<' + '/script>';
       });
+    /* 어느 게임이든 친구 점수·끝남 알림이 오가게 같이 하기 다리를 넣는다 */
+    doc = doc.replace(/<\/body>/i, function (m) {
+      return '<script>(' + bwTogetherInject.toString() + ')();<' + '/script>' + m;
+    });
     var search = '?look=' + encodeLook(myLook) + '&name=' + encodeURIComponent(myName);
     doc = doc.replace(/<head[^>]*>/i, function (m) {
       return m + '<script>window.__BW_SEARCH = ' + JSON.stringify(search) + ';<'+'/script>';
@@ -2024,6 +2137,15 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
      친구 따라 들어가기·초대 코드로 들어오기·다시 시작은 이미 친구와 함께라 바로 입장한다. */
   var pendingMode = null;
   function askMode(game, title) {
+    /* 이미 방에 있으면 묻지 않고 바로 같이 이동한다.
+       연결됐으면 친구가 따라오고, 기다리는 중이면 친구가 코드 칠 때 여기로 들어온다. */
+    if (typeof room !== 'undefined' && room && room.role) {
+      play(game, title);
+      toast(room.connected ? room.friendName + ' 친구랑 같이 ' + title + '(으)로 가요'
+        : room.role === 'host' ? '방 코드 ' + room.code + ' · 친구가 치면 여기로 들어와요'
+        : '방 연결되면 친구 게임으로 가요');
+      return;
+    }
     pendingMode = { game: game, title: title };
     document.getElementById('modeTitle').textContent = title + ' — 어떻게 할래?';
     document.getElementById('modeModal').classList.add('open');
@@ -2077,6 +2199,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     }
     if (typeof room !== 'undefined' && room && room.connected && room.friendName)
       togetherFriend = { name: room.friendName, game: game };
+    if (typeof friendStatus !== 'undefined') friendStatus = '';
     updatePresence();
     loadingMsg.textContent = title + ' 불러오는 중…';
     loading.classList.remove('hidden');
@@ -2091,6 +2214,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   }
 
   function exitToHome(result) {
+    if (typeof room !== 'undefined' && room && room.connected)
+      roomSendData({ t: 'bw-together', kind: 'lobby', text: '' });
     togetherFriend = null;
     updatePresence();
     hideLoading();
@@ -2134,6 +2259,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         sendRoomStateToGame();
         flushRoomQueue();
       }
+    } else if (d.type === 'bw-room-ask') {
+      if (typeof room !== 'undefined' && room) sendRoomStateToGame();
     } else if (d.type === 'bw-room-send') {
       if (d.data && typeof d.data === 'object') roomSendData(d.data);
     } else if (d.type === 'bw-friend') {
@@ -2189,6 +2316,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   /* {name, game} 같은 맵에서 함께 하는 친구 */
   function updatePresence() {
     var bar = document.getElementById('presenceBar');
+    if (typeof refreshTogetherBar === 'function') refreshTogetherBar();
+    if (typeof room !== 'undefined' && room && room.role) { bar.style.display = 'none'; return; }
     if (togetherFriend && currentGame && togetherFriend.game === currentGame && byId[currentGame]) {
       bar.textContent = togetherFriend.name + ' 친구와 ' + byId[currentGame].title + ' 맵을 하고 있습니다';
       bar.style.display = 'block';
@@ -2996,8 +3125,60 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
      연결은 PeerJS 공개 중계로 두 폰을 직접 잇는다 (긴 코드 복사 없음). */
   function knownGame(g) { return !!byId[g] || g === 'plaza'; }
   function gameTitle(g) { return byId[g] ? byId[g].title : (g === 'plaza' ? '3D 블록 광장' : g); }
-  var room = { role: '', code: '', peer: null, conn: null, game: '', friendName: '',
+  var room = { role: '', code: '', peer: null, conn: null, game: '', friendName: '', friendLook: '',
     connected: false, following: false, gameReady: false, queue: [], joinTimer: null, tries: 0 };
+  var friendStatus = '';   /* 친구 게임 화면 점수 (모든 게임 공통) */
+  var togetherAvaLook = null, togetherBubbleTimer = null;
+  function showTogetherBubble(text) {
+    var b = document.getElementById('togetherBubble');
+    b.textContent = text;
+    b.classList.add('show');
+    if (togetherBubbleTimer) clearTimeout(togetherBubbleTimer);
+    togetherBubbleTimer = setTimeout(function () { b.classList.remove('show'); }, 3200);
+  }
+  function refreshTogetherBar() {
+    var bar = document.getElementById('togetherBar');
+    if (!bar) return;
+    var chat = document.getElementById('togetherChat');
+    if (typeof room === 'undefined' || !room || !room.role || !currentGame) {
+      bar.style.display = 'none';
+      if (chat) chat.classList.remove('open');
+      return;
+    }
+    bar.style.display = 'flex';
+    var l1 = document.getElementById('togetherLine1');
+    var l2 = document.getElementById('togetherLine2');
+    if (room.connected) {
+      l1.textContent = room.friendName + ' 친구랑 같이 하는 중';
+      l2.textContent = friendStatus ? '친구 · ' + friendStatus : '친구 점수가 여기 떠요';
+    } else if (room.role === 'host') {
+      l1.textContent = '방 코드 ' + room.code;
+      l2.textContent = '친구가 이 코드를 치면 여기로 들어와요';
+    } else {
+      l1.textContent = '방 ' + room.code + ' 들어가는 중…';
+      l2.textContent = '잠깐만 기다려줘요';
+    }
+    document.getElementById('togetherChatHint').style.display = room.connected ? 'block' : 'none';
+    document.getElementById('togetherAva').style.display = room.connected ? 'block' : 'none';
+    bar.style.paddingLeft = room.connected ? '7px' : '18px';
+    if (togetherAvaLook !== room.friendLook) {
+      togetherAvaLook = room.friendLook;
+      document.getElementById('togetherAva').innerHTML =
+        avatarSvg(decodeLook(room.friendLook || ''));
+    }
+  }
+  document.getElementById('togetherBar').addEventListener('click', function () {
+    if (!room.connected) { openRoomModal(currentGame || ''); return; }
+    document.getElementById('togetherChat').classList.toggle('open');
+  });
+  document.getElementById('togetherChat').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-chat]') : null;
+    if (!b || !room.connected) return;
+    var text = b.getAttribute('data-chat');
+    roomSendData({ t: 'bw-together', kind: 'chat', text: text });
+    showTogetherBubble('나: ' + text);
+    this.classList.remove('open');
+  });
   function roomPeerId(code) { return 'bwroom-' + code; }
   function genRoomCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
   function roomStatus(t) { document.getElementById('roomStatus').textContent = t; }
@@ -3020,8 +3201,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     } else {
       b.textContent = '친구랑 같이 하기';
       if (ct) ct.textContent = '방 만들기';
-      if (cs) cs.textContent = '누르면 코드가 크게 나와요';
+      if (cs) cs.textContent = '모든 게임에서 친구랑 같이 해요';
     }
+    refreshTogetherBar();
   }
   function refreshRoomModal() {
     document.getElementById('roomTitle').textContent =
@@ -3076,7 +3258,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     try { if (room.conn) room.conn.close(); } catch (e) {}
     try { if (room.peer) room.peer.destroy(); } catch (e) {}
     room.role = ''; room.code = ''; room.peer = null; room.conn = null;
-    room.friendName = ''; room.connected = false; room.queue = []; room.tries = 0;
+    room.friendName = ''; room.friendLook = ''; room.connected = false; room.queue = []; room.tries = 0;
+    friendStatus = '';
     togetherFriend = null; updatePresence();
     sendRoomStateToGame();
     if (!silent) { roomStatus('방에서 나왔어.'); refreshRoomModal(); }
@@ -3085,7 +3268,8 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   function onRoomDisconnected() {
     if (!room.role) return;
     var was = room.connected;
-    room.connected = false; room.conn = null; room.friendName = '';
+    room.connected = false; room.conn = null; room.friendName = ''; room.friendLook = '';
+    friendStatus = '';
     togetherFriend = null; updatePresence(); sendRoomStateToGame();
     if (room.role === 'host') {
       roomStatus(was ? '친구 연결이 끊겼어. 코드는 그대로야, 친구가 다시 치면 들어와.'
@@ -3103,6 +3287,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (m.t === 'bw-join' && room.role === 'host') {
       room.connected = true;
       room.friendName = cleanName(m.name || '친구') || '친구';
+      room.friendLook = m.look || ''; friendStatus = '';
       addFriend(room.friendName, m.look || '', true, room.game);
       togetherFriend = { name: room.friendName, game: room.game };
       updatePresence();
@@ -3119,6 +3304,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
       room.connected = true;
       room.game = knownGame(m.game) ? m.game : 'plaza';
       room.friendName = cleanName(m.name || '친구') || '친구';
+      room.friendLook = m.look || ''; friendStatus = '';
       addFriend(room.friendName, m.look || '', true, room.game);
       togetherFriend = { name: room.friendName, game: room.game };
       closeRoomModal();
@@ -3132,6 +3318,25 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (m.t === 'bw-full') {
       roomStatus('그 방에는 이미 친구가 있어. 다른 코드로 해봐.');
       var g2 = room.game; closeRoom(true); room.game = g2; refreshRoomModal();
+      return;
+    }
+    if (m.t === 'bw-together') {
+      var who = room.friendName || '친구';
+      if (m.kind === 'status') { friendStatus = String(m.text || '').slice(0, 70); }
+      else if (m.kind === 'hello') { friendStatus = ''; }
+      else if (m.kind === 'lobby') {
+        friendStatus = '홈에 있어요';
+        if (currentGame) showTogetherBubble(who + ' 친구는 홈으로 갔어');
+        else toast(who + ' 친구는 홈으로 갔어');
+      } else if (m.kind === 'chat') {
+        if (currentGame) showTogetherBubble(who + ': ' + String(m.text || '').slice(0, 40));
+        else toast(who + ': ' + String(m.text || '').slice(0, 40));
+      } else if (m.kind === 'finish') {
+        friendStatus = '끝났어! ' + String(m.text || '').slice(0, 50);
+        if (currentGame) showTogetherBubble(who + ' 친구 끝났어! ' + String(m.text || '').slice(0, 50));
+        else toast(who + ' 친구 끝났어! ' + String(m.text || '').slice(0, 50));
+      }
+      refreshTogetherBar();
       return;
     }
     if (m.t === 'bw-move' && knownGame(m.game)) {
