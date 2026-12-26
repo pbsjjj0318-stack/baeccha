@@ -112,6 +112,52 @@
     background:#2a2d33; border:1px solid #454a54; border-radius:8px;
     padding:8px 14px; font-size:14px; color:#ffd9a0; font-weight:700;
   }
+
+  /* ---------- 3D plaza hero ---------- */
+  #plazaHero {
+    position:relative; margin:18px 0 4px; border-radius:16px; overflow:hidden;
+    border:1px solid #3a4256; min-height:190px; display:flex; align-items:stretch;
+    background:linear-gradient(180deg,#1b2a52 0%,#3d5a8a 52%,#8a5a44 78%,#2c3444 78.2%,#232a38 100%);
+    box-shadow:0 18px 44px rgba(0,0,0,.5);
+  }
+  #plazaHero .skyline { position:absolute; inset:auto 0 21% 0; height:58%; pointer-events:none; }
+  #plazaHero .groundGrid { position:absolute; left:0; right:0; bottom:0; height:22%; pointer-events:none;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.13) 0 2px, transparent 2px 54px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.10) 0 2px, transparent 2px 20px),
+      linear-gradient(180deg, rgba(245,166,35,.20), rgba(0,0,0,.25)); }
+  #plazaHero .portalRing { position:absolute; right:9%; bottom:16%; width:118px; height:158px;
+    border:7px solid #12c96a; border-bottom:none; border-radius:64px 64px 0 0;
+    box-shadow:0 0 34px rgba(18,201,106,.75), inset 0 0 34px rgba(18,201,106,.45);
+    background:linear-gradient(180deg, rgba(18,201,106,.30), rgba(18,201,106,.05)); pointer-events:none; }
+  #plazaHero .portalRing.two { right:calc(9% + 150px); width:82px; height:116px; border-color:#f15bb5;
+    box-shadow:0 0 28px rgba(241,91,181,.7), inset 0 0 28px rgba(241,91,181,.4);
+    background:linear-gradient(180deg, rgba(241,91,181,.28), rgba(241,91,181,.05)); }
+  #plazaHero .copy { position:relative; z-index:2; padding:24px 26px; max-width:560px;
+    display:flex; flex-direction:column; justify-content:center; gap:8px; }
+  #plazaHero .kicker { font-size:13px; font-weight:900; letter-spacing:2.2px; color:#ffd94d; }
+  #plazaHero h2 { margin:0; font-size:34px; font-weight:900; letter-spacing:-.8px; line-height:1.12;
+    text-shadow:0 3px 14px rgba(0,0,0,.55); }
+  #plazaHero p { margin:0; font-size:15px; line-height:1.55; color:#dbe4f2;
+    text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  #plazaBtn { align-self:flex-start; margin-top:8px; min-height:54px; padding:0 30px;
+    border:none; border-radius:10px; background:#02b757; color:#fff;
+    font-size:19px; font-weight:900; letter-spacing:.3px;
+    box-shadow:0 10px 26px rgba(2,183,87,.45); display:flex; align-items:center; gap:10px; }
+  #plazaBtn:active { transform:scale(.97); background:#029a4a; }
+  #plazaBtn .tri { width:0; height:0; border-top:8px solid transparent;
+    border-bottom:8px solid transparent; border-left:13px solid #fff; }
+  @media (max-width:760px) {
+    #plazaHero { min-height:172px; }
+    #plazaHero .copy { padding:18px; max-width:78%; }
+    #plazaHero h2 { font-size:26px; }
+    #plazaHero p { font-size:13.5px; }
+    #plazaHero .portalRing { right:4%; width:76px; height:112px; }
+    #plazaHero .portalRing.two { display:none; }
+    #plazaBtn { min-height:50px; font-size:17px; padding:0 22px; }
+  }
+  .thumb { border:1px solid rgba(255,255,255,.09); }
+
   /* category chips */
   #chips { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 6px; }
   .chipBtn {
@@ -607,6 +653,7 @@
       </svg></span>
       <span class="who"><b id="railName">블록 친구</b><small id="railSub">게임 100종</small></span></button>
     <button class="railBtn on" data-rail="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>홈</span></button>
+    <button class="railBtn" data-rail="plaza"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg><span>3D 광장</span></button>
     <button class="railBtn" data-rail="추천"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg><span>추천 게임</span></button>
     <button class="railBtn" data-rail="전체"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>모든 게임</span></button>
     <button class="railBtn" data-rail="versus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.8.2 4.8 1.7 5.5 4.8"/></svg><span>친구랑 대결</span></button>
@@ -628,6 +675,33 @@
           <button class="homeActionBtn plain" id="friendBtn">친구 <span id="friendCount">0</span></button>
         </div>
       </div>
+
+      <section id="plazaHero" aria-label="3D 블록 광장">
+        <svg class="skyline" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="rgba(10,14,24,.72)">
+            <rect x="0" y="90" width="110" height="130"/><rect x="130" y="50" width="90" height="170"/>
+            <rect x="240" y="110" width="130" height="110"/><rect x="760" y="70" width="100" height="150"/>
+            <rect x="880" y="30" width="120" height="190"/><rect x="1020" y="95" width="180" height="125"/>
+          </g>
+          <g fill="#ffd98a">
+            <rect x="28" y="116" width="16" height="20"/><rect x="62" y="150" width="16" height="20"/>
+            <rect x="156" y="82" width="15" height="19"/><rect x="186" y="126" width="15" height="19"/>
+            <rect x="790" y="102" width="15" height="19"/><rect x="916" y="66" width="16" height="20"/>
+            <rect x="952" y="116" width="16" height="20"/><rect x="1070" y="126" width="16" height="20"/>
+          </g>
+          <rect x="880" y="24" width="120" height="7" fill="#f15bb5"/>
+          <rect x="130" y="44" width="90" height="7" fill="#00c8e8"/>
+        </svg>
+        <div class="groundGrid"></div>
+        <div class="portalRing two"></div>
+        <div class="portalRing"></div>
+        <div class="copy">
+          <div class="kicker">3D 탐험 로비</div>
+          <h2>블록 광장에서<br>뛰어놀아봐</h2>
+          <p>내 캐릭터로 조이스틱 이동 · 카메라 회전 · 점프 탐험. 포털에 들어가면 게임이 바로 시작돼.</p>
+          <button id="plazaBtn"><span class="tri"></span>광장 입장</button>
+        </div>
+      </section>
       <div id="rotateHint">폰을 가로로 돌리면 게임이 더 크게 보여요</div>
       <div id="chips" role="tablist" aria-label="게임 종류"></div>
       <div class="sectionTitle"><span id="sectionName">추천 게임</span><small id="sectionCount"></small></div>
@@ -1284,22 +1358,22 @@ THUMB.pyramtower = TOWER_THUMB('gt6','#f2994a','#fdeecb','#e8c98a','#d9b06a','#a
  '<circle cx="84" cy="60" r="34" fill="#ffd94d"/><polygon points="0,304 180,120 360,304" fill="#dcb26e"/><polygon points="180,120 360,304 180,304" fill="#c9a256"/><polygon points="400,304 520,190 640,304" fill="#dcb26e"/><g stroke="#8a6a34" stroke-width="5"><path d="M96 224h168M130 182h100"/></g>');
 
 var EXTRA_GAMES = [
- {id:'lavatower',title:'용암 화산 타워',genre:'타워 · 점프',cat:'타워',btn:'#c22525,#ff5a4e,#7a1414',
+ {id:'lavatower',title:'용암 화산 타워',genre:'타워 · 용암 함정',cat:'타워',btn:'#c22525,#ff5a4e,#7a1414',
   desc:'화산 속 타워를 올라라. 빨간 용암 발판이 사방에 깔렸고, 깜빡이는 발판까지. 30단계 분화구가 목표!',
   meta:['30단계','용암 발판 가득','체크포인트 10마다']},
- {id:'icetower',title:'얼음 왕국 타워',genre:'타워 · 점프',cat:'타워',btn:'#0d8ac2,#2eb8d8,#075a80',
+ {id:'icetower',title:'얼음 왕국 타워',genre:'타워 · 미끄럼 발판',cat:'타워',btn:'#0d8ac2,#2eb8d8,#075a80',
   desc:'전부 얼음 발판이라 미끄럽다! 오로라 아래 얼음 궁전을 올라 30단계 꼭대기에 닿아봐.',
   meta:['30단계','전부 미끄러운 발판','오로라 하늘']},
- {id:'spacetower',title:'우주 정거장 타워',genre:'타워 · 점프',cat:'타워',btn:'#4a3ad6,#7a5af8,#241a6e',
+ {id:'spacetower',title:'우주 정거장 타워',genre:'타워 · 점프 패드',cat:'타워',btn:'#4a3ad6,#7a5af8,#241a6e',
   desc:'점프 패드로 날아오르고 움직이는 발판을 타는 우주 타워. 별빛 속 30단계를 정복해봐.',
   meta:['30단계','점프 패드 다수','움직이는 발판']},
- {id:'neontower',title:'네온 시티 타워',genre:'타워 · 점프',cat:'타워',btn:'#c73a8f,#f15bb5,#6e1a4e',
+ {id:'neontower',title:'네온 시티 타워',genre:'타워 · 회전 바',cat:'타워',btn:'#c73a8f,#f15bb5,#6e1a4e',
   desc:'밤도시 네온 빌딩 사이를 오르는 타워. 깜빡이는 발판과 회전 바가 앞을 막는다.',
   meta:['30단계','깜빡이는 발판','회전 바']},
- {id:'jungletower',title:'정글 나무 타워',genre:'타워 · 점프',cat:'타워',btn:'#1f7a3d,#3ecf5f,#14522a',
+ {id:'jungletower',title:'정글 나무 타워',genre:'타워 · 움직이는 통나무',cat:'타워',btn:'#1f7a3d,#3ecf5f,#14522a',
   desc:'거대한 정글 나무를 타고 올라라. 넓은 발판 대신 좁은 가지와 움직이는 통나무가 기다린다.',
   meta:['30단계','좁은 가지 발판','움직이는 통나무']},
- {id:'pyramtower',title:'사막 피라미드 타워',genre:'타워 · 점프',cat:'타워',btn:'#d97b16,#ff9d2e,#8a4d08',
+ {id:'pyramtower',title:'사막 피라미드 타워',genre:'타워 · 모래 함정',cat:'타워',btn:'#d97b16,#ff9d2e,#8a4d08',
   desc:'피라미드 꼭대기의 황금 보물을 노려라. 모래 발판과 함정 블록을 피해 30단계를 올라가.',
   meta:['30단계','함정 블록','황금 꼭대기']}
 ];
@@ -1491,6 +1565,50 @@ function MORE_THUMB(g){
     s+='<rect x="404" y="218" width="66" height="86" rx="9" fill="#e03131"/><rect x="412" y="226" width="50" height="13" rx="5" fill="rgba(255,255,255,.45)"/>';
     s+='<rect x="516" y="150" width="62" height="46" rx="9" fill="'+b+'"/><path d="M547 150 V104" stroke="rgba(255,255,255,.6)" stroke-width="5"/>';
     s+=SHD(238,306,46)+CHAR(238,222,b,a,1.12)+COIN(330,196,16)+COIN(372,164,14);
+  } else if(['odd','quiz','maze','merge','grid','lights'].indexOf(m)<0){
+    /* 고유 방식 게임: 플레이 장면 모티프 썸네일 */
+    var M={
+     sonar:'<circle cx="300" cy="160" r="46" fill="none" stroke="'+a+'" stroke-width="6"/><circle cx="300" cy="160" r="88" fill="none" stroke="'+a+'" stroke-width="5" opacity=".55"/><circle cx="300" cy="160" r="128" fill="none" stroke="'+a+'" stroke-width="4" opacity=".3"/><rect x="238" y="138" width="124" height="46" rx="23" fill="#f5a623"/><rect x="286" y="118" width="40" height="24" rx="8" fill="#d98a1e"/><circle cx="272" cy="161" r="11" fill="#bfeaff"/><circle cx="302" cy="161" r="11" fill="#bfeaff"/><circle cx="332" cy="161" r="11" fill="#bfeaff"/>'+STAR(452,96,20)+STAR(176,238,16),
+     grapple:'<path d="M150 60 Q320 240 470 70" stroke="#fff" stroke-width="6" fill="none" stroke-dasharray="13 11"/><circle cx="150" cy="60" r="17" fill="#ffd94d"/><circle cx="470" cy="70" r="17" fill="#ffd94d"/><path d="M0 328 L150 190 L260 328Z" fill="rgba(0,0,0,.4)"/><path d="M380 328 L520 170 L640 328Z" fill="rgba(0,0,0,.45)"/>'+CHAR(320,168,b,a,1.15),
+     sort:'<rect x="276" y="36" width="88" height="220" fill="#26292f"/><path d="M320 36 V256" stroke="rgba(255,255,255,.5)" stroke-width="5" stroke-dasharray="22 18"/><rect x="292" y="70" width="56" height="76" rx="12" fill="#2ee8c8"/><text x="320" y="122" font-size="44" font-weight="900" text-anchor="middle" fill="#fff">♻</text><rect x="96" y="216" width="150" height="92" rx="14" fill="#2fbf71"/><rect x="394" y="216" width="150" height="92" rx="14" fill="#8a94a6"/><text x="171" y="272" font-size="30" font-weight="900" text-anchor="middle" fill="#fff">재활용</text><text x="469" y="272" font-size="30" font-weight="900" text-anchor="middle" fill="#fff">일반</text>',
+     ski:'<polygon points="190,328 450,328 372,40 268,40" fill="rgba(255,255,255,.92)"/><rect x="238" y="120" width="16" height="92" rx="7" fill="#e03131"/><rect x="386" y="120" width="16" height="92" rx="7" fill="#2e6ee8"/><polygon points="96,268 140,168 184,268" fill="#1e5e34"/><polygon points="470,268 514,168 558,268" fill="#1e5e34"/>'+CHAR(320,196,b,a,1.1),
+     rescue:'<rect x="70" y="190" width="110" height="118" fill="#2c3444"/><rect x="460" y="160" width="110" height="148" fill="#2c3444"/><g fill="#ffd98a"><rect x="92" y="216" width="18" height="22"/><rect x="126" y="252" width="18" height="22"/><rect x="486" y="192" width="18" height="22"/><rect x="520" y="232" width="18" height="22"/></g><rect x="238" y="104" width="164" height="72" rx="34" fill="#e86a12"/><rect x="318" y="118" width="58" height="44" rx="14" fill="#bfeaff"/><path d="M180 88 H460" stroke="#e8eef4" stroke-width="9" stroke-linecap="round"/><path d="M320 176 V238" stroke="#fff" stroke-width="5"/>'+CHAR(320,244,b,a,.95),
+     kite:'<path d="M170 300 Q280 210 330 150" stroke="rgba(255,255,255,.8)" stroke-width="4" fill="none"/><polygon points="330,44 402,150 330,268 258,150" fill="'+a+'"/><polygon points="330,44 402,150 330,150" fill="'+b+'"/>'+STAR(478,96,22)+STAR(150,110,18)+CHAR(170,238,b,a,1),
+     bridge:'<rect x="0" y="226" width="210" height="102" fill="'+th[4]+'"/><rect x="450" y="226" width="190" height="102" fill="'+th[4]+'"/><rect x="210" y="272" width="240" height="56" fill="rgba(30,110,170,.85)"/><rect x="196" y="208" width="268" height="22" rx="8" fill="#c98a4b"/><path d="M240 208 V230M300 208 V230M360 208 V230M420 208 V230" stroke="#8a5a2e" stroke-width="8"/>'+CHAR(130,150,b,a,1.05)+STAR(522,150,22),
+     crane:'<path d="M40 64 H600" stroke="#8a94a6" stroke-width="12"/><path d="M320 64 V150" stroke="#e8eef4" stroke-width="6"/><rect x="282" y="150" width="76" height="34" rx="9" fill="#343a40"/><path d="M292 184 L268 226M348 184 L372 226" stroke="#ffd94d" stroke-width="10"/><rect x="248" y="226" width="144" height="72" rx="10" fill="#e86a12"/><path d="M284 232 V292M320 232 V292M356 232 V292" stroke="rgba(0,0,0,.3)" stroke-width="7"/>',
+     parry:'<circle cx="320" cy="150" r="86" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="13"/><path d="M320 64 A86 86 0 0 1 394 193" fill="none" stroke="'+b+'" stroke-width="13"/><text x="320" y="196" font-size="110" font-weight="900" text-anchor="middle" fill="'+b+'">→</text>'+CHAR(150,210,b,a,1.05)+CHAR(492,210,'#343a40','#e03131',1.05),
+     constellation:'<path d="M140 240 L240 130 L340 190 L440 90 L520 180" stroke="#ffd94d" stroke-width="5" fill="none"/>'+STAR(140,240,24)+STAR(240,130,28)+STAR(340,190,24)+STAR(440,90,30)+STAR(520,180,24),
+     airhockey:'<rect x="150" y="44" width="340" height="240" rx="22" fill="rgba(14,17,24,.88)"/><path d="M150 164 H490" stroke="rgba(255,255,255,.45)" stroke-width="5"/><circle cx="320" cy="164" r="52" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="5"/><rect x="245" y="44" width="150" height="16" rx="8" fill="#e03131"/><rect x="245" y="268" width="150" height="16" rx="8" fill="#2e6ee8"/><circle cx="320" cy="96" r="34" fill="#e03131"/><circle cx="320" cy="236" r="36" fill="#2e6ee8"/><circle cx="320" cy="236" r="16" fill="#fff"/><circle cx="392" cy="168" r="20" fill="#ffd94d"/>',
+     pinball:'<rect x="170" y="36" width="300" height="256" rx="26" fill="rgba(14,17,24,.88)"/><circle cx="250" cy="110" r="34" fill="'+a+'"/><circle cx="390" cy="110" r="34" fill="'+b+'"/><circle cx="320" cy="180" r="34" fill="#ffd94d"/><circle cx="250" cy="110" r="16" fill="#fff"/><circle cx="390" cy="110" r="16" fill="#fff"/><circle cx="320" cy="180" r="16" fill="#fff"/><rect x="196" y="262" width="104" height="22" rx="11" fill="#ffd94d" transform="rotate(18 196 262)"/><rect x="340" y="262" width="104" height="22" rx="11" fill="#ffd94d" transform="rotate(-18 444 262)"/><circle cx="356" cy="226" r="19" fill="#fff"/>',
+     orbit:'<ellipse cx="320" cy="164" rx="220" ry="118" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="4" stroke-dasharray="12 11"/><circle cx="320" cy="164" r="76" fill="#2e6ee8"/><circle cx="292" cy="136" r="24" fill="#7ec8f7" opacity=".8"/><ellipse cx="320" cy="164" rx="116" ry="30" fill="none" stroke="#ffd94d" stroke-width="9" transform="rotate(-16 320 164)"/><rect x="486" y="66" width="52" height="30" rx="8" fill="#e8eef4"/><rect x="452" y="72" width="30" height="18" fill="#2e6ee8"/><rect x="542" y="72" width="30" height="18" fill="#2e6ee8"/>',
+     jetpack:CHAR(300,150,b,a,1.2)+'<rect x="238" y="118" width="34" height="76" rx="12" fill="#8a94a6"/><polygon points="238,194 272,194 255,268" fill="#ffb03a"/><rect x="452" y="96" width="52" height="76" rx="12" fill="#e03131"/><text x="478" y="146" font-size="38" font-weight="900" text-anchor="middle" fill="#fff">F</text>'+COIN(150,110,18)+COIN(520,240,16),
+     td:'<rect x="0" y="138" width="640" height="62" fill="#3a3428"/><path d="M0 169 H640" stroke="#ffd94d" stroke-width="5" stroke-dasharray="28 20"/><rect x="150" y="66" width="72" height="72" rx="12" fill="#2c3444"/><rect x="164" y="36" width="44" height="42" rx="10" fill="'+a+'"/><rect x="150" y="216" width="72" height="72" rx="12" fill="#2c3444"/><rect x="164" y="186" width="44" height="42" rx="10" fill="'+b+'"/><rect x="392" y="140" width="58" height="58" rx="12" fill="#343a40"/><circle cx="410" cy="164" r="7" fill="#e03131"/><circle cx="432" cy="164" r="7" fill="#e03131"/>'+'<path d="M222 58 L392 156M222 208 L392 176" stroke="#ffd94d" stroke-width="5"/>',
+     shield:CHAR(320,176,b,a,1.25)+'<path d="M408 96 A118 118 0 0 1 408 256" fill="none" stroke="#7ec8f7" stroke-width="17"/><polygon points="540,164 478,140 478,188" fill="#e8eef4"/><rect x="540" y="154" width="52" height="20" rx="7" fill="#e03131"/><polygon points="100,164 162,140 162,188" fill="#e8eef4"/><rect x="48" y="154" width="52" height="20" rx="7" fill="#e03131"/>',
+     typing:'<text x="320" y="138" font-size="76" font-weight="900" text-anchor="middle" fill="#fff" font-family="monospace">ROCKET</text><rect x="118" y="196" width="120" height="72" rx="14" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><rect x="262" y="196" width="120" height="72" rx="14" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><rect x="406" y="196" width="120" height="72" rx="14" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><text x="178" y="246" font-size="42" font-weight="900" text-anchor="middle" fill="#fff">R</text><text x="322" y="246" font-size="42" font-weight="900" text-anchor="middle" fill="#ffd94d">O</text><text x="466" y="246" font-size="42" font-weight="900" text-anchor="middle" fill="#fff">C</text>',
+     mash:'<rect x="70" y="104" width="500" height="20" rx="10" fill="rgba(255,255,255,.16)"/><rect x="70" y="104" width="330" height="20" rx="10" fill="#2e6ee8"/><rect x="70" y="216" width="500" height="20" rx="10" fill="rgba(255,255,255,.16)"/><rect x="70" y="216" width="240" height="20" rx="10" fill="#e03131"/>'+CHAR(400,58,'#2e6ee8','#ffd94d',1)+CHAR(310,170,'#e03131','#343a40',1),
+     hidden:'<circle cx="170" cy="110" r="34" fill="#e03131"/><rect x="268" y="76" width="68" height="68" rx="13" fill="#2e6ee8"/>'+STAR(452,112,40,'#ffd94d')+'<circle cx="452" cy="112" r="54" fill="none" stroke="#ffd94d" stroke-width="6"/><rect x="120" y="206" width="68" height="68" rx="13" fill="#2fbf71"/><circle cx="300" cy="240" r="34" fill="#f15bb5"/>'+STAR(470,240,38,'#9b5de5'),
+     shell:'<polygon points="110,250 142,118 218,118 250,250" fill="#2e6ee8"/><polygon points="252,250 284,96 360,96 392,250" fill="#2e6ee8"/><polygon points="394,250 426,118 502,118 534,250" fill="#2e6ee8"/><rect x="284" y="96" width="76" height="22" rx="10" fill="rgba(255,255,255,.45)"/>'+'<polygon points="322,268 352,300 322,322 292,300" fill="#f15bb5"/>',
+     sequence:'<rect x="66" y="104" width="96" height="110" rx="16" fill="rgba(14,17,24,.9)"/><rect x="182" y="104" width="96" height="110" rx="16" fill="rgba(14,17,24,.9)"/><rect x="298" y="104" width="96" height="110" rx="16" fill="rgba(14,17,24,.9)"/><rect x="414" y="104" width="96" height="110" rx="16" fill="rgba(14,17,24,.9)"/><text x="114" y="176" font-size="52" font-weight="900" text-anchor="middle" fill="#fff">2</text><text x="230" y="176" font-size="52" font-weight="900" text-anchor="middle" fill="#fff">4</text><text x="346" y="176" font-size="52" font-weight="900" text-anchor="middle" fill="#fff">8</text><text x="462" y="176" font-size="56" font-weight="900" text-anchor="middle" fill="#ffd94d">?</text>',
+     anagram:'<rect x="96" y="104" width="104" height="118" rx="17" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><rect x="222" y="104" width="104" height="118" rx="17" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><rect x="348" y="104" width="104" height="118" rx="17" fill="rgba(14,17,24,.9)" stroke="'+a+'" stroke-width="4"/><text x="148" y="184" font-size="66" font-weight="900" text-anchor="middle" fill="#fff">나</text><text x="274" y="184" font-size="66" font-weight="900" text-anchor="middle" fill="#ffd94d">사</text><text x="400" y="184" font-size="66" font-weight="900" text-anchor="middle" fill="#fff">과</text>',
+     laser:'<path d="M90 100 H300 V220 H470 V100 H560" stroke="#ff4d6d" stroke-width="8" fill="none"/><path d="M262 138 L338 62" stroke="#bfeaff" stroke-width="13"/><path d="M262 182 L338 258" stroke="#bfeaff" stroke-width="13"/><path d="M432 258 L508 182" stroke="#bfeaff" stroke-width="13"/><rect x="52" y="76" width="52" height="52" rx="10" fill="#343a40"/>'+STAR(566,100,30),
+     slide15:'<rect x="196" y="44" width="248" height="248" rx="20" fill="rgba(14,17,24,.9)"/><g font-size="52" font-weight="900" text-anchor="middle" fill="#fff"><rect x="210" y="58" width="70" height="70" rx="13" fill="#2fbf71"/><text x="245" y="108">1</text><rect x="288" y="58" width="70" height="70" rx="13" fill="'+a+'"/><text x="323" y="108">2</text><rect x="366" y="58" width="70" height="70" rx="13" fill="'+a+'"/><text x="401" y="108">3</text><rect x="210" y="136" width="70" height="70" rx="13" fill="'+a+'"/><text x="245" y="186">4</text><rect x="366" y="136" width="70" height="70" rx="13" fill="'+a+'"/><text x="401" y="186">6</text><rect x="288" y="214" width="70" height="70" rx="13" fill="#ffd94d"/><text x="323" y="264" fill="#22242a">8</text></g>',
+     flood:'<g>'+(function(){var o='',cols=['#e03131','#2e6ee8','#2fbf71','#ffd94d'];for(var r=0;r<5;r++)for(var c=0;c<7;c++)o+='<rect x="'+(150+c*50)+'" y="'+(52+r*50)+'" width="44" height="44" rx="9" fill="'+cols[(r*3+c)%4]+'"/>';return o;})()+'</g><rect x="150" y="52" width="44" height="44" rx="9" fill="none" stroke="#fff" stroke-width="5"/>',
+     connect4:'<rect x="176" y="40" width="288" height="248" rx="20" fill="rgba(14,17,24,.92)"/>'+(function(){var o='';for(var r=0;r<5;r++)for(var c=0;c<6;c++){var col=(r+c)%4===0?'#ffd94d':(r*2+c)%5===0?'#e03131':'rgba(255,255,255,.14)';o+='<circle cx="'+(212+c*44)+'" cy="'+(76+r*44)+'" r="18" fill="'+col+'"/>';}return o;})(),
+     wires:'<rect x="130" y="52" width="380" height="224" rx="20" fill="rgba(14,17,24,.92)"/><path d="M170 96 Q320 130 470 96" stroke="#e03131" stroke-width="13" fill="none"/><path d="M170 146 Q320 180 470 146" stroke="#2e6ee8" stroke-width="13" fill="none"/><path d="M170 196 Q320 230 470 196" stroke="#ffd94d" stroke-width="13" fill="none"/><path d="M170 246 Q320 276 470 246" stroke="#2fbf71" stroke-width="13" fill="none"/><circle cx="320" cy="164" r="34" fill="#343a40"/><text x="320" y="178" font-size="34" font-weight="900" text-anchor="middle" fill="#ffd94d">!</text>',
+     juggle:'<circle cx="190" cy="96" r="42" fill="#e03131"/><circle cx="320" cy="62" r="42" fill="#ffd94d"/><circle cx="452" cy="96" r="42" fill="#2e6ee8"/><circle cx="176" cy="82" r="13" fill="rgba(255,255,255,.6)"/><circle cx="306" cy="48" r="13" fill="rgba(255,255,255,.6)"/><circle cx="438" cy="82" r="13" fill="rgba(255,255,255,.6)"/><path d="M190 138 Q250 220 320 104 Q390 220 452 138" stroke="rgba(255,255,255,.5)" stroke-width="5" fill="none" stroke-dasharray="10 10"/>'+CHAR(320,218,b,a,1.05),
+     top:'<circle cx="320" cy="164" r="132" fill="#2c3444"/><circle cx="320" cy="164" r="132" fill="none" stroke="'+a+'" stroke-width="7"/><circle cx="320" cy="164" r="74" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="4"/><polygon points="238,164 286,132 286,196" fill="#2e6ee8"/><polygon points="238,164 206,116 262,116" fill="#2e6ee8"/><polygon points="238,164 206,212 262,212" fill="#2e6ee8"/><circle cx="238" cy="164" r="17" fill="#fff"/><polygon points="410,164 362,132 362,196" fill="#e03131"/><polygon points="410,164 378,116 434,116" fill="#e03131"/><polygon points="410,164 378,212 434,212" fill="#e03131"/><circle cx="410" cy="164" r="17" fill="#fff"/>',
+     drift:'<rect x="70" y="52" width="500" height="224" rx="22" fill="rgba(14,17,24,.88)"/><path d="M70 164 H570" stroke="rgba(255,255,255,.3)" stroke-width="5" stroke-dasharray="28 22"/><rect x="414" y="96" width="132" height="92" rx="14" fill="rgba(47,191,113,.22)" stroke="#2fbf71" stroke-width="6"/><text x="480" y="156" font-size="48" font-weight="900" text-anchor="middle" fill="#fff">P</text><g transform="translate(230 190) rotate(-14)"><rect x="-64" y="-34" width="128" height="68" rx="18" fill="'+a+'"/><rect x="-20" y="-26" width="54" height="52" rx="11" fill="#a5d3f5"/><circle cx="62" cy="-18" r="8" fill="#ffd94d"/><circle cx="62" cy="18" r="8" fill="#ffd94d"/></g><polygon points="356,238 378,196 400,238" fill="#e86a12"/>',
+     train:'<path d="M30 96 H610M30 164 H610M30 232 H610" stroke="rgba(255,255,255,.65)" stroke-width="6"/><rect x="452" y="56" width="150" height="80" rx="14" fill="rgba(14,17,24,.9)"/><rect x="452" y="56" width="150" height="34" rx="14" fill="#2fbf71"/><text x="527" y="122" font-size="28" font-weight="900" text-anchor="middle" fill="#fff">초록역</text><rect x="110" y="128" width="190" height="76" rx="20" fill="#2e6ee8"/><rect x="238" y="140" width="52" height="52" rx="12" fill="#bfeaff"/><circle cx="150" cy="212" r="19" fill="#22242a"/><circle cx="248" cy="212" r="19" fill="#22242a"/><circle cx="300" cy="166" r="11" fill="#ffd94d"/>',
+     raft:'<rect x="130" y="0" width="380" height="328" fill="#146a8a"/><path d="M190 60 Q240 34 290 60M350 140 Q400 114 450 140M200 240 Q250 214 300 240" stroke="rgba(255,255,255,.65)" stroke-width="7" fill="none"/><polygon points="150,150 196,96 242,150" fill="#5a6474"/><rect x="252" y="196" width="150" height="66" rx="30" fill="#e86a12"/>'+CHAR(300,150,b,a,.95)+CHAR(362,150,b,a,.95)+COIN(452,84,18),
+     pogo:'<rect x="120" y="252" width="190" height="10" rx="5" fill="#ffd94d"/><path d="M320 190 V292" stroke="#e03131" stroke-width="11"/><rect x="278" y="290" width="84" height="15" rx="7" fill="#343a40"/>'+CHAR(320,124,b,a,1.15)+STAR(472,96,24)+STAR(168,80,19),
+     portal:'<rect x="0" y="104" width="640" height="17" fill="#3a2a52"/><rect x="0" y="252" width="640" height="17" fill="#26324e"/><ellipse cx="210" cy="62" rx="42" ry="58" fill="none" stroke="#f15bb5" stroke-width="9"/><ellipse cx="210" cy="210" rx="42" ry="58" fill="none" stroke="#2eb8d8" stroke-width="9"/><rect x="452" y="150" width="58" height="102" rx="11" fill="#e03131"/><text x="481" y="214" font-size="42" font-weight="900" text-anchor="middle" fill="#fff">✕</text>'+CHAR(210,178,b,a,1),
+     magnet:CHAR(220,196,b,a,1.1)+'<rect x="268" y="118" width="58" height="82" rx="12" fill="#e03131"/><text x="297" y="172" font-size="44" font-weight="900" text-anchor="middle" fill="#fff">N</text><circle cx="220" cy="180" r="118" fill="none" stroke="#e03131" stroke-width="5" opacity=".45"/>'+COIN(420,120,21)+COIN(492,190,18)+'<polygon points="452,286 486,226 520,286" fill="#e03131"/>',
+     keeper:'<rect x="130" y="56" width="380" height="190" rx="16" fill="rgba(14,17,24,.9)"/><path d="M257 56 V246M383 56 V246M130 151 H510" stroke="rgba(255,255,255,.45)" stroke-width="5"/><circle cx="446" cy="104" r="34" fill="rgba(224,49,49,.45)"/><circle cx="380" cy="286" r="27" fill="#fff"/><path d="M380 286 L446 104" stroke="rgba(255,255,255,.55)" stroke-width="5" stroke-dasharray="11 10"/>'+CHAR(446,150,b,a,1),
+     lock:'<rect x="196" y="36" width="248" height="256" rx="26" fill="rgba(14,17,24,.92)"/><circle cx="320" cy="164" r="96" fill="#2c3444"/><circle cx="320" cy="164" r="96" fill="none" stroke="#8a94a6" stroke-width="9"/><g font-size="36" font-weight="900" text-anchor="middle" fill="#e8eef4"><text x="320" y="102">7</text><text x="382" y="138">8</text><text x="382" y="204">9</text><text x="320" y="240">0</text><text x="258" y="204">1</text><text x="258" y="138">6</text></g><polygon points="298,28 342,28 320,66" fill="#e03131"/><circle cx="320" cy="164" r="34" fill="#454c5c"/>',
+     billiards:'<rect x="96" y="62" width="448" height="204" rx="28" fill="#14532d"/><rect x="122" y="88" width="396" height="152" rx="18" fill="#1e7a44"/><circle cx="122" cy="88" r="27" fill="#0c0f14"/><circle cx="518" cy="88" r="27" fill="#0c0f14"/><circle cx="122" cy="240" r="27" fill="#0c0f14"/><circle cx="518" cy="240" r="27" fill="#0c0f14"/><circle cx="220" cy="164" r="25" fill="#fff"/><path d="M245 164 L360 138" stroke="rgba(255,255,255,.8)" stroke-width="5" stroke-dasharray="11 10"/><circle cx="392" cy="132" r="25" fill="#e03131"/><circle cx="448" cy="176" r="25" fill="#ffd94d"/><circle cx="392" cy="204" r="25" fill="#2e6ee8"/>',
+     plinko:'<rect x="130" y="40" width="380" height="248" rx="22" fill="rgba(14,17,24,.9)"/>'+(function(){var o='';for(var r=0;r<5;r++)for(var c=0;c<7;c++)o+='<circle cx="'+(190+c*44+(r%2?22:0))+'" cy="'+(92+r*36)+'" r="8" fill="#e8eef4"/>';return o;})()+'<circle cx="320" cy="66" r="19" fill="#ffd94d"/><rect x="146" y="252" width="72" height="30" rx="8" fill="#2c3444"/><rect x="284" y="252" width="72" height="30" rx="8" fill="#f5a623"/><rect x="422" y="252" width="72" height="30" rx="8" fill="#2c3444"/><text x="320" y="275" font-size="22" font-weight="900" text-anchor="middle" fill="#fff">500</text>'
+    };
+    s+=M[m]||'';
   } else {
     var gc=[a,b,'#ffd94d','#f15bb5','#2fbf71','#3d7be9'];
     for(var r2=0;r2<3;r2++)for(var c2=0;c2<4;c2++){
@@ -1506,66 +1624,66 @@ function MORE_THUMB(g){
   return s;
 }
 var MORE_GAMES=[
- {id:"crystaltower",title:"크리스탈 스카이 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#1a2a6e", "#7a5af8", "#2eb8d8", "#f15bb5", "#241a4a"],btn:"#2eb8d8,#f15bb5,#1a2a6e",desc:"수정 발판을 밟고 하늘 끝까지. 황금 점프 패드를 밟으면 단숨에 솟아올라.",meta:["타워 · 점프", "목표 40", "신규"]},
- {id:"deeptower",title:"심해 기둥 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#062a4a", "#0d6e8a", "#2ed8b8", "#ffd94d", "#04203a"],btn:"#2ed8b8,#ffd94d,#062a4a",desc:"깊은 바다 속 산호 기둥을 올라라. 물속이라 천천히 떨어지고, 해파리 발판이 움직여.",meta:["타워 · 점프", "목표 36", "신규"]},
- {id:"duskcliff",title:"황혼 절벽 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#3a1a4a", "#e86a3a", "#ffb03a", "#ff5a4e", "#2a1220"],btn:"#ffb03a,#ff5a4e,#3a1a4a",desc:"노을 진 절벽을 오르는 타워. 바람이 불어 몸이 밀리고 발판은 좁아.",meta:["타워 · 점프", "목표 44", "신규"]},
+ {id:"crystaltower",title:"크리스탈 스카이 타워",genre:"타워 · 자동 점프",cat:"타워",mode:"climb",th:["#1a2a6e", "#7a5af8", "#2eb8d8", "#f15bb5", "#241a4a"],btn:"#2eb8d8,#f15bb5,#1a2a6e",desc:"수정 발판을 밟고 하늘 끝까지. 황금 점프 패드를 밟으면 단숨에 솟아올라.",meta:["타워 · 자동 점프", "목표 40", "고유 방식"]},
+ {id:"deeptower",title:"잠수함 소나 탐험",genre:"탐험 · 소나",cat:"액션",mode:"sonar",th:["#04263a", "#0a4a66", "#2ee8c8", "#ffd94d", "#06303f"],btn:"#2ee8c8,#ffd94d,#04263a",desc:"소나 파동이 닿을 때만 보물과 기뢰가 반짝여. 위치를 기억해 보물 6개를 건져 올려.",meta:["탐험 · 소나", "목표 6", "고유 방식"]},
+ {id:"duskcliff",title:"그래플링 절벽",genre:"스윙 · 속도",cat:"액션",mode:"grapple",th:["#2a1638", "#6e2a4a", "#ffb03a", "#f15bb5", "#241226"],btn:"#ffb03a,#f15bb5,#2a1638",desc:"갈고리에 매달려 진자처럼 흔들리다 날아가 다음 고리를 잡아. 700m 절벽을 건너봐.",meta:["스윙 · 속도", "목표 700", "고유 방식"]},
  {id:"neonhighway",title:"네온 하이웨이",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#0a0a2a", "#2a1a5e", "#00e5ff", "#f15bb5", "#14142e"],btn:"#00e5ff,#f15bb5,#0a0a2a",desc:"네온 불빛 고속도로를 질주해라. 차선을 바꿔 장애물을 피하고 코인을 쓸어 담아.",meta:["러너 · 레인", "목표 1000", "신규"]},
- {id:"desertcaravan",title:"사막 캐러밴 러시",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#7a3a12", "#f2b04a", "#e86a12", "#2eb8d8", "#8a5a2e"],btn:"#e86a12,#2eb8d8,#7a3a12",desc:"뜨거운 사막 길을 달리는 캐러밴. 바위를 피하고 황금 코인을 모아 오아시스까지.",meta:["러너 · 레인", "목표 900", "신규"]},
- {id:"icecanyon",title:"얼음 협곡 질주",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#0d3a5e", "#7ec8f7", "#2eb8d8", "#ffffff", "#1a4a6e"],btn:"#2eb8d8,#ffffff,#0d3a5e",desc:"얼어붙은 협곡을 미끄러지듯 달려라. 속도가 빠르고 차선이 다섯 개야.",meta:["러너 · 레인", "목표 1100", "신규"]},
+ {id:"desertcaravan",title:"컨베이어 분류 공장",genre:"분류 · 순발력",cat:"캐주얼",mode:"sort",th:["#1c2436", "#2e4a5e", "#2fbf71", "#8a94a6", "#232a38"],btn:"#2fbf71,#8a94a6,#1c2436",desc:"컨베이어로 내려오는 캔과 봉투를 좌우로 분류해. 속도가 점점 빨라져.",meta:["분류 · 순발력", "목표 18", "고유 방식"]},
+ {id:"icecanyon",title:"알파인 스키 슬라럼",genre:"스키 · 속도",cat:"스포츠",mode:"ski",th:["#16324e", "#3a6e9e", "#e03131", "#2e6ee8", "#dfeaf4"],btn:"#e03131,#2e6ee8,#16324e",desc:"눈 덮인 슬로프를 질주하며 빨강·파랑 게이트 사이를 통과해. 나무는 피하고.",meta:["스키 · 속도", "목표 900", "고유 방식"]},
  {id:"canyonglider",title:"협곡 글라이더",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#5e2a12", "#f2994a", "#ffb03a", "#2eb8d8", "#6e3a1e"],btn:"#ffb03a,#2eb8d8,#5e2a12",desc:"붉은 협곡 사이를 글라이더로 통과해라. 눌러서 떠오르고 놓으면 내려가.",meta:["비행 · 타이밍", "목표 12", "신규"]},
- {id:"stormdrone",title:"폭풍 속 드론",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#141c2e", "#3a4a6e", "#ffd94d", "#2eb8d8", "#1c2436"],btn:"#ffd94d,#2eb8d8,#141c2e",desc:"폭풍우 속 드론을 조종해 관문을 통과해라. 틈이 좁고 속도가 빨라.",meta:["비행 · 타이밍", "목표 14", "신규"]},
- {id:"dragonvalley",title:"용의 계곡 비행",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#1a3a2a", "#7ab84a", "#ff9d2e", "#e03131", "#1e4a2c"],btn:"#ff9d2e,#e03131,#1a3a2a",desc:"용이 사는 계곡을 날아라. 중력이 약해 붕붕 떠다니는 느낌이 달라.",meta:["비행 · 타이밍", "목표 12", "신규"]},
+ {id:"stormdrone",title:"헬기 구조 작전",genre:"구조 · 조종",cat:"액션",mode:"rescue",th:["#1a2436", "#3a4a6e", "#e86a12", "#2fbf71", "#232a38"],btn:"#e86a12,#2fbf71,#1a2436",desc:"헬기를 조종해 조난자를 태우고 착륙장 H까지 데려다줘. 바람에 흔들리는 줄을 조심해.",meta:["구조 · 조종", "목표 5", "고유 방식"]},
+ {id:"dragonvalley",title:"연날리기 챔피언",genre:"조종 · 수집",cat:"캐주얼",mode:"kite",th:["#123a4e", "#2e7a9e", "#ffb03a", "#f15bb5", "#175c44"],btn:"#ffb03a,#f15bb5,#123a4e",desc:"바람에 흔들리는 연을 조종해 별을 모으고 새를 피해. 줄의 탄성이 손맛을 살려.",meta:["조종 · 수집", "목표 12", "고유 방식"]},
  {id:"skylinebuilder",title:"스카이라인 빌더",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#1a2a4a", "#5a7ab8", "#ffb03a", "#2eb8d8", "#232529"],btn:"#ffb03a,#2eb8d8,#1a2a4a",desc:"블록을 떨어뜨려 빌딩을 쌓아라. 어긋난 만큼 좁아지니 중심을 맞춰봐.",meta:["쌓기 · 타이밍", "목표 10", "신규"]},
- {id:"crystalstack",title:"크리스탈 탑 쌓기",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#241040", "#7a3ad6", "#f15bb5", "#2eb8d8", "#1c0f33"],btn:"#f15bb5,#2eb8d8,#241040",desc:"반짝이는 수정 블록으로 탑을 쌓아라. 점점 빨라지는 블록을 정확히 멈춰봐.",meta:["쌓기 · 타이밍", "목표 12", "신규"]},
- {id:"harborstack",title:"항구 컨테이너 타워",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#0d3a4a", "#2e8aa8", "#ff9d2e", "#2fbf71", "#173a44"],btn:"#ff9d2e,#2fbf71,#0d3a4a",desc:"항구 크레인으로 컨테이너를 쌓아라. 넓게 시작하지만 방심하면 금방 좁아져.",meta:["쌓기 · 타이밍", "목표 9", "신규"]},
+ {id:"crystalstack",title:"다리 건설 챌린지",genre:"건설 · 길이",cat:"캐주얼",mode:"bridge",th:["#241a33", "#4a2f5e", "#c98a4b", "#2eb8d8", "#2c1e3a"],btn:"#c98a4b,#2eb8d8,#241a33",desc:"길게 눌러 다리를 늘리고 놓으면 쓰러져. 절벽 틈에 딱 맞는 길이로 6번 건너봐.",meta:["건설 · 길이", "목표 6", "고유 방식"]},
+ {id:"harborstack",title:"항구 크레인 집게",genre:"크레인 · 타이밍",cat:"캐주얼",mode:"crane",th:["#0d2f3f", "#1e5e7a", "#e86a12", "#ffd94d", "#173a44"],btn:"#e86a12,#ffd94d,#0d2f3f",desc:"좌우로 움직이는 집게를 컨테이너 위에 정확히 내려 실어. 트럭에 6개 실으면 성공.",meta:["크레인 · 타이밍", "목표 6", "고유 방식"]},
  {id:"shootingrange",title:"사격장 챌린지",genre:"조준 · 반응",cat:"스포츠",mode:"aim",th:["#1c2436", "#3a4a6e", "#e03131", "#ffd94d", "#232a3a"],btn:"#e03131,#ffd94d,#1c2436",desc:"움직이는 표적을 눌러 맞혀라. 작은 표적일수록 점수가 높고, 가짜 표적은 감점.",meta:["조준 · 반응", "목표 15", "신규"]},
- {id:"dronehunter",title:"드론 헌터",genre:"조준 · 반응",cat:"액션",mode:"aim",th:["#0a1428", "#1e3a5e", "#00e5ff", "#ff5a4e", "#101c30"],btn:"#00e5ff,#ff5a4e,#0a1428",desc:"빠르게 날아다니는 드론 표적을 격추해라. 속도가 빨라 눈이 바빠.",meta:["조준 · 반응", "목표 16", "신규"]},
- {id:"starshooter",title:"별똥별 저격",genre:"조준 · 반응",cat:"캐주얼",mode:"aim",th:["#101a33", "#2c3a6e", "#ffd94d", "#f15bb5", "#16203a"],btn:"#ffd94d,#f15bb5,#101a33",desc:"밤하늘 표적을 천천히 정확히. 표적이 크고 느린 대신 가짜가 많아.",meta:["조준 · 반응", "목표 14", "신규"]},
+ {id:"dronehunter",title:"검술 패링 아레나",genre:"패링 · 반응",cat:"액션",mode:"parry",th:["#1c1c26", "#3a2a3a", "#f15bb5", "#7ec8f7", "#26262f"],btn:"#f15bb5,#7ec8f7,#1c1c26",desc:"상대의 공격 방향 화살표를 보고 그쪽 화면을 눌러 막아내. 링이 사라지기 전에!",meta:["패링 · 반응", "목표 14", "고유 방식"]},
+ {id:"starshooter",title:"별자리 잇기",genre:"관찰 · 순서",cat:"퍼즐",mode:"constellation",th:["#0d1430", "#24306e", "#ffd94d", "#f15bb5", "#141b3a"],btn:"#ffd94d,#f15bb5,#0d1430",desc:"숫자 순서대로 별을 눌러 별자리를 완성해. 단계마다 별이 늘어나.",meta:["관찰 · 순서", "목표 3", "고유 방식"]},
  {id:"neonpong",title:"네온 퐁 아레나",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#0a0a2a", "#3a1a6e", "#00e5ff", "#f15bb5", "#14142e"],btn:"#00e5ff,#f15bb5,#0a0a2a",desc:"패들로 공을 받아치는 네온 아레나. 끝으로 맞힐수록 공이 꺾여.",meta:["아케이드 · 반사", "목표 20", "신규"]},
- {id:"icepong",title:"아이스 하키 퐁",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#0d3a5e", "#a5d3f5", "#2eb8d8", "#e03131", "#1a4a6e"],btn:"#2eb8d8,#e03131,#0d3a5e",desc:"얼음 위에서 미끄러지는 퍽을 받아쳐라. 공이 빠르고 패들이 좁아.",meta:["아케이드 · 반사", "목표 22", "신규"]},
- {id:"spacepong",title:"우주 탁구",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#141b33", "#4a3ad6", "#ffd94d", "#2eb8d8", "#1a2140"],btn:"#ffd94d,#2eb8d8,#141b33",desc:"무중력 우주에서 탁구 대결. 공이 느리게 시작해 점점 빨라져.",meta:["아케이드 · 반사", "목표 18", "신규"]},
+ {id:"icepong",title:"에어 하키 대결",genre:"스포츠 · 대결",cat:"스포츠",mode:"airhockey",th:["#0d2a44", "#1e4a7a", "#2e6ee8", "#e03131", "#17324e"],btn:"#2e6ee8,#e03131,#0d2a44",desc:"패들을 드래그해 퍽을 쳐서 위쪽 골대에 넣어. 먼저 5골 넣는 쪽이 승리.",meta:["스포츠 · 대결", "목표 5", "고유 방식"]},
+ {id:"spacepong",title:"핀볼 아레나",genre:"핀볼 · 반사",cat:"캐주얼",mode:"pinball",th:["#1a1033", "#3a1a6e", "#f15bb5", "#00e5ff", "#241240"],btn:"#f15bb5,#00e5ff,#1a1033",desc:"플리퍼로 공을 튕겨 범퍼를 맞혀. 공을 놓치면 목숨이 줄어.",meta:["핀볼 · 반사", "목표 20", "고유 방식"]},
  {id:"cannonfort",title:"대포 요새",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#2a2a33", "#5a5a6e", "#ffb03a", "#e03131", "#34343e"],btn:"#ffb03a,#e03131,#2a2a33",desc:"대포를 당겼다 놓아 요새 표적을 맞혀라. 점선 궤적을 보고 각도를 잡아봐.",meta:["발사 · 각도", "목표 5", "신규"]},
- {id:"catapult",title:"투석기 공성전",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#3a2a18", "#8a6a3a", "#ff9d2e", "#2fbf71", "#4a3620"],btn:"#ff9d2e,#2fbf71,#3a2a18",desc:"투석기로 성벽 표적을 무너뜨려라. 표적이 좌우로 움직여 타이밍도 중요해.",meta:["발사 · 각도", "목표 5", "신규"]},
- {id:"rocketpad",title:"로켓 발사대",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#0d1a33", "#2a4a8a", "#ff5a4e", "#ffd94d", "#16263f"],btn:"#ff5a4e,#ffd94d,#0d1a33",desc:"로켓을 쏘아 궤도 표적에 맞혀라. 중력이 약해 멀리 날아가.",meta:["발사 · 각도", "목표 6", "신규"]},
+ {id:"catapult",title:"행성 궤도 슬링샷",genre:"중력 · 궤도",cat:"액션",mode:"orbit",th:["#0a1226", "#1e2f5e", "#7ec8f7", "#ffd94d", "#121c38"],btn:"#7ec8f7,#ffd94d,#0a1226",desc:"탐사선을 쏘아 행성 중력으로 궤도를 휘게 해. 위성 4개를 스치며 모아봐.",meta:["중력 · 궤도", "목표 4", "고유 방식"]},
+ {id:"rocketpad",title:"제트팩 연료 러시",genre:"비행 · 연료",cat:"액션",mode:"jetpack",th:["#14263a", "#2e5e7a", "#ffb03a", "#e03131", "#1c3244"],btn:"#ffb03a,#e03131,#14263a",desc:"꾹 눌러 제트팩으로 떠오르고 연료통을 모아 900m를 날아. 장애물 바를 피해.",meta:["비행 · 연료", "목표 900", "고유 방식"]},
  {id:"crystalguard",title:"크리스탈 수호대",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#1a2a4a", "#3a5a9e", "#2eb8d8", "#ffd94d", "#232a3a"],btn:"#2eb8d8,#ffd94d,#1a2a4a",desc:"몬스터가 크리스탈을 노리고 몰려온다. 눌러서 물리치고 기지를 지켜라.",meta:["디펜스 · 탭", "목표 20", "신규"]},
- {id:"harbordefense",title:"항구 방어전",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#0d3a4a", "#1e6e8a", "#ffb03a", "#2ed8b8", "#173a44"],btn:"#ffb03a,#2ed8b8,#0d3a4a",desc:"바다에서 몰려오는 로봇을 막아 항구를 지켜라. 물량이 많아 손이 바빠.",meta:["디펜스 · 탭", "목표 26", "신규"]},
- {id:"robotinvasion",title:"로봇 침공 막기",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#1c1c26", "#4a2a3a", "#e03131", "#00e5ff", "#26262f"],btn:"#e03131,#00e5ff,#1c1c26",desc:"로봇 군단이 코어를 노린다. 빠르고 단단한 적을 전부 막아내봐.",meta:["디펜스 · 탭", "목표 24", "신규"]},
+ {id:"harbordefense",title:"타워 디펜스 라인",genre:"디펜스 · 전략",cat:"액션",mode:"td",th:["#1e2a1e", "#3a4a2e", "#ffb03a", "#2ed8b8", "#26331f"],btn:"#ffb03a,#2ed8b8,#1e2a1e",desc:"길목에 타워를 세워 몰려오는 적을 막아. 처치 코인으로 타워를 늘려 기지를 지켜.",meta:["디펜스 · 전략", "목표 24", "고유 방식"]},
+ {id:"robotinvasion",title:"방패 막기 4방향",genre:"방어 · 반응",cat:"액션",mode:"shield",th:["#141c2e", "#2a3a5e", "#7ec8f7", "#e03131", "#1c263e"],btn:"#7ec8f7,#e03131,#141c2e",desc:"사방에서 날아오는 화살 쪽 화면을 눌러 방패를 들어 막아내.",meta:["방어 · 반응", "목표 16", "고유 방식"]},
  {id:"neonbeat",title:"네온 비트 4레인",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#140a2e", "#4a1a6e", "#f15bb5", "#00e5ff", "#1c0f38"],btn:"#f15bb5,#00e5ff,#140a2e",desc:"떨어지는 노트를 판정선에서 눌러라. 네 레인 네온 비트에 몸을 맡겨봐.",meta:["리듬 · 탭", "목표 30", "신규"]},
- {id:"djstage",title:"DJ 스테이지",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#0a0a1e", "#2a1a4e", "#00e5a0", "#ffd94d", "#12122a"],btn:"#00e5a0,#ffd94d,#0a0a1e",desc:"DJ 부스에서 비트를 찍어라. 노트가 빠르게 떨어지는 하드 모드.",meta:["리듬 · 탭", "목표 36", "신규"]},
- {id:"drumbattle",title:"드럼 배틀",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#2a1a12", "#6e3a1e", "#ffb03a", "#e03131", "#38241a"],btn:"#ffb03a,#e03131,#2a1a12",desc:"드럼 비트에 맞춰 노트를 쳐라. 느긋한 템포로 정확도를 노리는 모드.",meta:["리듬 · 탭", "목표 24", "신규"]},
+ {id:"djstage",title:"타이핑 스프린트",genre:"타이핑 · 순발력",cat:"캐주얼",mode:"typing",th:["#0a1e2e", "#14405e", "#00e5a0", "#ffd94d", "#102a3a"],btn:"#00e5a0,#ffd94d,#0a1e2e",desc:"단어의 다음 글자를 빠르게 골라 완성해. 키보드로 직접 쳐도 돼.",meta:["타이핑 · 순발력", "목표 6", "고유 방식"]},
+ {id:"drumbattle",title:"연타 달리기 레이스",genre:"연타 · 대결",cat:"스포츠",mode:"mash",th:["#2a1a12", "#5e341e", "#ffb03a", "#e03131", "#38241a"],btn:"#ffb03a,#e03131,#2a1a12",desc:"왼쪽·오른쪽을 번갈아 빠르게 눌러 라이벌보다 먼저 결승선에 닿아. 2승 먼저!",meta:["연타 · 대결", "목표 2", "고유 방식"]},
  {id:"findodd",title:"다른 하나 찾기",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#1c2a3a", "#3a5a7a", "#ffd94d", "#2eb8d8", "#24344a"],btn:"#ffd94d,#2eb8d8,#1c2a3a",desc:"똑같아 보이는 것들 사이에서 다른 하나를 찾아 눌러라. 빠를수록 고득점.",meta:["관찰 · 찾기", "목표 10", "신규"]},
- {id:"camo",title:"위장 패턴 헌터",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#1e3a24", "#3a6e44", "#a4bd47", "#ffd94d", "#264a2e"],btn:"#a4bd47,#ffd94d,#1e3a24",desc:"위장 속에 숨은 다른 모양을 찾아라. 칸이 많아 눈이 더 바빠.",meta:["관찰 · 찾기", "목표 10", "신규"]},
- {id:"gemappraiser",title:"보석 감정사",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#2a1a3a", "#5a3a7a", "#f15bb5", "#2eb8d8", "#38244a"],btn:"#f15bb5,#2eb8d8,#2a1a3a",desc:"보석 더미에서 가짜를 골라내라. 감정사의 눈썰미를 시험해봐.",meta:["관찰 · 찾기", "목표 12", "신규"]},
+ {id:"camo",title:"숨은 그림 찾기",genre:"숨은 그림 · 관찰",cat:"퍼즐",mode:"hidden",th:["#1e3324", "#33543a", "#ffd94d", "#2eb8d8", "#26402c"],btn:"#ffd94d,#2eb8d8,#1e3324",desc:"노란 테두리 예시와 똑같은 모양·색 5개를 그림 속에서 찾아 눌러.",meta:["관찰 · 찾기", "목표 2", "고유 방식"]},
+ {id:"gemappraiser",title:"컵 속 보석 찾기",genre:"기억 · 눈썰미",cat:"캐주얼",mode:"shell",th:["#2a1638", "#4a2a6e", "#f15bb5", "#2e6ee8", "#331e44"],btn:"#f15bb5,#2e6ee8,#2a1638",desc:"보석이 든 컵을 기억하고, 섞이는 컵을 눈으로 따라가 맞혀. 점점 빨라져.",meta:["기억 · 눈썰미", "목표 5", "고유 방식"]},
  {id:"colortrick",title:"색깔 속임수",genre:"두뇌 · 순발력",cat:"퍼즐",mode:"quiz",th:["#1c1c26", "#3a3a4e", "#ffd94d", "#2eb8d8", "#26262f"],btn:"#ffd94d,#2eb8d8,#1c1c26",desc:"글자 뜻에 속지 마라. 글자의 색깔을 골라야 하는 순발력 테스트.",meta:["두뇌 · 순발력", "목표 12", "신규"]},
- {id:"mathrush",title:"번개 암산",genre:"두뇌 · 순발력",cat:"퍼즐",mode:"quiz",th:["#0d2a3a", "#1e5a7a", "#2ed8b8", "#ffd94d", "#173a4a"],btn:"#2ed8b8,#ffd94d,#0d2a3a",desc:"암산 문제를 번개처럼 풀어라. 곱셈까지 나오는 두뇌 스프린트.",meta:["두뇌 · 순발력", "목표 12", "신규"]},
- {id:"fruitquiz",title:"과일 이름 퀴즈",genre:"퀴즈 · 순발력",cat:"캐주얼",mode:"quiz",th:["#2a3a1a", "#5a7a2e", "#ff9d2e", "#f15bb5", "#384a24"],btn:"#ff9d2e,#f15bb5,#2a3a1a",desc:"과일을 보고 이름을 맞혀라. 쉬워 보여도 시간 압박이 있어.",meta:["퀴즈 · 순발력", "목표 12", "신규"]},
+ {id:"mathrush",title:"숫자 규칙 찾기",genre:"두뇌 · 규칙",cat:"퍼즐",mode:"sequence",th:["#0d2a3a", "#1e5a7a", "#2ed8b8", "#ffd94d", "#173a4a"],btn:"#2ed8b8,#ffd94d,#0d2a3a",desc:"숫자 나열의 규칙을 찾아 물음표에 들어갈 수를 골라. 곱셈·제곱·피보나치까지!",meta:["두뇌 · 규칙", "목표 8", "고유 방식"]},
+ {id:"fruitquiz",title:"글자 조합 퀴즈",genre:"단어 · 조합",cat:"캐주얼",mode:"anagram",th:["#2a3312", "#4a5e1e", "#ff9d2e", "#f15bb5", "#333d18"],btn:"#ff9d2e,#f15bb5,#2a3312",desc:"흩어진 글자 타일을 순서대로 눌러 단어를 완성해.",meta:["단어 · 조합", "목표 6", "고유 방식"]},
  {id:"templemaze",title:"고대 신전 미궁",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#2a2418", "#6e5a34", "#ffd94d", "#c98a4b", "#382f1e"],btn:"#ffd94d,#c98a4b,#2a2418",desc:"고대 신전 미궁에서 별을 찾아 탈출해라. 단계마다 미로가 커져.",meta:["미로 · 탈출", "목표 3", "신규"]},
- {id:"lasermaze",title:"레이저 미로",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#140a24", "#3a1a5e", "#f15bb5", "#00e5ff", "#1e1236"],btn:"#f15bb5,#00e5ff,#140a24",desc:"레이저 벽 사이를 빠져나가라. 미끄러워서 멈추는 타이밍이 중요해.",meta:["미로 · 탈출", "목표 3", "신규"]},
- {id:"icemaze",title:"얼음 미궁",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#0d3a5e", "#7ec8f7", "#ffffff", "#2eb8d8", "#1a4a6e"],btn:"#ffffff,#2eb8d8,#0d3a5e",desc:"얼음 미궁은 최고로 미끄럽다. 살살 밀어 별까지 미끄러져 가봐.",meta:["미로 · 탈출", "목표 3", "신규"]},
+ {id:"lasermaze",title:"거울 레이저 반사",genre:"퍼즐 · 반사",cat:"퍼즐",mode:"laser",th:["#160a2e", "#33165e", "#ff4d6d", "#00e5ff", "#1e1238"],btn:"#ff4d6d,#00e5ff,#160a2e",desc:"거울을 눌러 각도를 바꿔 레이저를 별까지 연결해. 거울 4개의 방향이 열쇠야.",meta:["퍼즐 · 반사", "목표 3", "고유 방식"]},
+ {id:"icemaze",title:"숫자 슬라이딩 퍼즐",genre:"퍼즐 · 슬라이딩",cat:"퍼즐",mode:"slide15",th:["#0d2f4e", "#1e5a8a", "#ffffff", "#2eb8d8", "#173f5e"],btn:"#ffffff,#2eb8d8,#0d2f4e",desc:"빈칸 옆 숫자를 밀어 1부터 8까지 순서대로 맞춰. 적은 수로 풀수록 고득점.",meta:["퍼즐 · 슬라이딩", "목표 1", "고유 방식"]},
  {id:"merge2048",title:"숫자 합치기 2048",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#2a2a33", "#4a4a5e", "#ffb03a", "#2eb8d8", "#34343e"],btn:"#ffb03a,#2eb8d8,#2a2a33",desc:"같은 숫자를 밀어 합쳐 256을 만들어라. 머리를 쓰는 정통 퍼즐.",meta:["퍼즐 · 합치기", "목표 256", "신규"]},
- {id:"gemmerge",title:"보석 머지",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#241040", "#5a2a8a", "#f15bb5", "#2eb8d8", "#301856"],btn:"#f15bb5,#2eb8d8,#241040",desc:"같은 보석을 합쳐 더 귀한 보석으로. 다이아몬드까지 키워봐.",meta:["퍼즐 · 합치기", "목표 128", "신규"]},
- {id:"planetmerge",title:"행성 합치기",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#0d1a33", "#2a3a7a", "#ffd94d", "#2eb8d8", "#16263f"],btn:"#ffd94d,#2eb8d8,#0d1a33",desc:"작은 행성을 합쳐 거대한 행성으로. 넓은 5×5 보드에서 여유롭게.",meta:["퍼즐 · 합치기", "목표 256", "신규"]},
+ {id:"gemmerge",title:"색칠 플러드 퍼즐",genre:"퍼즐 · 색칠",cat:"퍼즐",mode:"flood",th:["#241040", "#4a1e7a", "#f15bb5", "#2eb8d8", "#301856"],btn:"#f15bb5,#2eb8d8,#241040",desc:"색을 골라 왼쪽 위부터 같은 색으로 물들여. 24수 안에 보드 전체를 한 색으로!",meta:["퍼즐 · 색칠", "목표 1", "고유 방식"]},
+ {id:"planetmerge",title:"사목 대결 AI",genre:"보드 · 대결",cat:"퍼즐",mode:"connect4",th:["#0d1a33", "#243a7a", "#ffd94d", "#e03131", "#16263f"],btn:"#ffd94d,#e03131,#0d1a33",desc:"줄을 눌러 돌을 떨어뜨려 가로·세로·대각선 네 개를 먼저 이어. AI가 막아설 거야.",meta:["보드 · 대결", "목표 1", "고유 방식"]},
  {id:"treasuremine",title:"보물 광산 지뢰찾기",genre:"퍼즐 · 운과 추리",cat:"퍼즐",mode:"grid",th:["#2a1f14", "#5e4626", "#ffd94d", "#c98a4b", "#382a1a"],btn:"#ffd94d,#c98a4b,#2a1f14",desc:"폭탄을 피해 보물 칸을 전부 열어라. 운과 감이 필요한 광산 탐험.",meta:["퍼즐 · 운과 추리", "도전 모드", "신규"]},
- {id:"lightsout",title:"라이트 아웃",genre:"퍼즐 · 논리",cat:"퍼즐",mode:"grid",th:["#141c2e", "#2a3a5e", "#ffd94d", "#2eb8d8", "#1c263e"],btn:"#ffd94d,#2eb8d8,#141c2e",desc:"불을 전부 꺼라. 누른 칸과 주변 칸이 같이 바뀌는 논리 퍼즐.",meta:["퍼즐 · 논리", "도전 모드", "신규"]},
- {id:"bombdefuse",title:"폭탄 해체반",genre:"퍼즐 · 운과 추리",cat:"퍼즐",mode:"grid",th:["#26181c", "#5e2a34", "#e03131", "#ffb03a", "#332026"],btn:"#e03131,#ffb03a,#26181c",desc:"폭탄이 가득한 구역을 해체해라. 칸이 많고 폭탄도 많아 긴장감 최고.",meta:["퍼즐 · 운과 추리", "도전 모드", "신규"]},
+ {id:"lightsout",title:"라이트 아웃",genre:"퍼즐 · 논리",cat:"퍼즐",mode:"lights",th:["#141c2e", "#2a3a5e", "#ffd94d", "#2eb8d8", "#1c263e"],btn:"#ffd94d,#2eb8d8,#141c2e",desc:"불을 전부 꺼라. 누른 칸과 주변 칸이 같이 바뀌는 논리 퍼즐.",meta:["퍼즐 · 논리", "도전 모드", "신규"]},
+ {id:"bombdefuse",title:"폭탄 전선 해체",genre:"기억 · 순서",cat:"퍼즐",mode:"wires",th:["#26181c", "#4e2430", "#e03131", "#ffb03a", "#332026"],btn:"#e03131,#ffb03a,#26181c",desc:"전선 자르는 순서를 외우고, 기억한 순서대로 눌러 해체해. 틀리면 폭발 직전!",meta:["기억 · 순서", "목표 3", "고유 방식"]},
  {id:"tightrope",title:"외줄타기 챌린지",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#1a2a4a", "#5a7ab8", "#ffd94d", "#f15bb5", "#232a3a"],btn:"#ffd94d,#f15bb5,#1a2a4a",desc:"외줄 위에서 균형을 잡고 별을 모아라. 바람이 불어 더 어려워.",meta:["균형 · 타이밍", "목표 8", "신규"]},
- {id:"surfbalance",title:"서핑 밸런스",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#0d4a6e", "#2eb8d8", "#ffd94d", "#ff9d2e", "#175c7a"],btn:"#ffd94d,#ff9d2e,#0d4a6e",desc:"파도 위 보드에서 균형 잡기. 출렁이는 보드 위에서 별을 모아봐.",meta:["균형 · 타이밍", "목표 8", "신규"]},
- {id:"spaceshipbalance",title:"우주선 균형 잡기",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#141b33", "#3a4a8a", "#00e5ff", "#ffd94d", "#1a2140"],btn:"#00e5ff,#ffd94d,#141b33",desc:"우주선 날개 위에서 균형 잡기. 민감하게 반응하니 살살 움직여.",meta:["균형 · 타이밍", "목표 9", "신규"]},
+ {id:"surfbalance",title:"저글링 마스터",genre:"저글링 · 타이밍",cat:"캐주얼",mode:"juggle",th:["#0d3a4e", "#1e6e8a", "#ffd94d", "#ff9d2e", "#175c7a"],btn:"#ffd94d,#ff9d2e,#0d3a4e",desc:"떨어지는 공 3개를 눌러 다시 띄워. 하나라도 떨어뜨리면 목숨이 줄어.",meta:["저글링 · 타이밍", "목표 25", "고유 방식"]},
+ {id:"spaceshipbalance",title:"팽이 배틀 아레나",genre:"팽이 · 대결",cat:"액션",mode:"top",th:["#141b33", "#2e3a7a", "#2e6ee8", "#e03131", "#1a2140"],btn:"#2e6ee8,#e03131,#141b33",desc:"팽이를 발사해 부딪히며 상대 회전력을 깎고 아레나 밖으로 밀어내. 3승 먼저!",meta:["팽이 · 대결", "목표 3", "고유 방식"]},
  {id:"midnightgp",title:"미드나잇 그랑프리",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#0a0a1e", "#2a2a4e", "#ffd94d", "#e03131", "#12122a"],btn:"#ffd94d,#e03131,#0a0a1e",desc:"한밤의 고속도로 그랑프리. 앞차를 피해 달리며 추월 점수를 모아라.",meta:["레이싱 · 운전", "목표 1200", "신규"]},
- {id:"desertoffroad",title:"사막 오프로드",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#7a4a1e", "#e8a84a", "#e86a12", "#2eb8d8", "#8a5e2a"],btn:"#e86a12,#2eb8d8,#7a4a1e",desc:"사막 오프로드를 달리는 랠리. 차가 적어 속도를 내기 좋아.",meta:["레이싱 · 운전", "목표 1400", "신규"]},
- {id:"harbortruck",title:"항구 트럭 레이싱",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#0d3a4a", "#2e7a9e", "#ffb03a", "#2fbf71", "#173a44"],btn:"#ffb03a,#2fbf71,#0d3a4a",desc:"항구 도로를 달리는 트럭 레이싱. 차가 많아 요리조리 피해야 해.",meta:["레이싱 · 운전", "목표 1000", "신규"]},
+ {id:"desertoffroad",title:"드리프트 주차 챌린지",genre:"운전 · 주차",cat:"스포츠",mode:"drift",th:["#2e2112", "#5e421e", "#ffb03a", "#2fbf71", "#3a2c18"],btn:"#ffb03a,#2fbf71,#2e2112",desc:"드래그 방향으로 운전해 초록 주차 칸에 천천히 멈춰 세워. 콘을 치면 감점!",meta:["운전 · 주차", "목표 4", "고유 방식"]},
+ {id:"harbortruck",title:"기차 선로 스위치",genre:"선로 · 판단",cat:"캐주얼",mode:"train",th:["#10262e", "#1e4a5e", "#2e6ee8", "#ffd94d", "#173a44"],btn:"#2e6ee8,#ffd94d,#10262e",desc:"기차가 도착하기 전에 목표 역 선로로 스위치를 바꿔. 속도가 점점 빨라져.",meta:["선로 · 판단", "목표 8", "고유 방식"]},
  {id:"roofrunner",title:"지붕 위 러너",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#2a2a4a", "#7a5a9e", "#ffb03a", "#2eb8d8", "#34344e"],btn:"#ffb03a,#2eb8d8,#2a2a4a",desc:"지붕 위를 달리는 파쿠르 러너. 장애물은 점프, 높은 간판은 숙여서 피해.",meta:["러너 · 점프", "목표 800", "신규"]},
- {id:"junglerun",title:"정글 탈출 러너",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#123a24", "#2e7a44", "#ffd94d", "#ff9d2e", "#1a4a2e"],btn:"#ffd94d,#ff9d2e,#123a24",desc:"정글을 탈출하는 러너. 이단 점프가 가능해 높은 장애물도 넘어가.",meta:["러너 · 점프", "목표 900", "신규"]},
- {id:"trainrun",title:"기차 지붕 질주",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#1c2436", "#4a5a7a", "#e03131", "#ffd94d", "#262e44"],btn:"#e03131,#ffd94d,#1c2436",desc:"달리는 기차 지붕 위 질주. 속도가 빨라 반응 속도가 중요해.",meta:["러너 · 점프", "목표 1000", "신규"]},
+ {id:"junglerun",title:"급류 래프팅",genre:"래프팅 · 속도",cat:"액션",mode:"raft",th:["#0a2e3a", "#146a8a", "#e86a12", "#ffd94d", "#0e3d4a"],btn:"#e86a12,#ffd94d,#0a2e3a",desc:"급류를 타고 내려가며 바위를 피하고 코인을 모아. 물살이 점점 빨라져.",meta:["래프팅 · 속도", "목표 900", "고유 방식"]},
+ {id:"trainrun",title:"포고 스틱 트릭",genre:"점프 · 타이밍",cat:"스포츠",mode:"pogo",th:["#1c2436", "#3a4a6e", "#e03131", "#ffd94d", "#262e44"],btn:"#e03131,#ffd94d,#1c2436",desc:"떨어질 때 노란 선 아래에서 눌러 높이 튀어 올라 별을 모아. 타이밍이 전부야.",meta:["점프 · 타이밍", "목표 10", "고유 방식"]},
  {id:"gravityflip",title:"중력 반전 러너",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#1a1433", "#4a2a7a", "#00e5ff", "#f15bb5", "#241a44"],btn:"#00e5ff,#f15bb5,#1a1433",desc:"눌러서 중력을 뒤집어 천장과 바닥을 오가라. 가시를 피해 달려봐.",meta:["러너 · 중력", "목표 800", "신규"]},
- {id:"ceilingrunner",title:"천장 러너",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#2a1a2e", "#6e3a5e", "#ffb03a", "#2eb8d8", "#38243c"],btn:"#ffb03a,#2eb8d8,#2a1a2e",desc:"천장과 바닥을 번갈아 달리는 러너. 속도가 빨라 판단이 중요해.",meta:["러너 · 중력", "목표 950", "신규"]},
- {id:"dimensionflip",title:"차원 뒤집기",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#0d2a33", "#1e6e7a", "#2ed8b8", "#ffd94d", "#173a44"],btn:"#2ed8b8,#ffd94d,#0d2a33",desc:"차원을 뒤집으며 달리는 러너. 느긋한 속도로 정확히 피해봐.",meta:["러너 · 중력", "목표 700", "신규"]},
+ {id:"ceilingrunner",title:"포탈 러너",genre:"포탈 · 순간이동",cat:"액션",mode:"portal",th:["#1a1433", "#3a2a6e", "#f15bb5", "#2eb8d8", "#241a44"],btn:"#f15bb5,#2eb8d8,#1a1433",desc:"눌러 포탈로 위·아래 레인을 순간이동하며 벽을 피하고 코어를 모아.",meta:["포탈 · 순간이동", "목표 850", "고유 방식"]},
+ {id:"dimensionflip",title:"자석 극성 러너",genre:"자석 · 극성",cat:"액션",mode:"magnet",th:["#0d2a33", "#1e5e6e", "#e03131", "#2e6ee8", "#173a44"],btn:"#e03131,#2e6ee8,#0d2a33",desc:"극성을 바꿔 N극으론 코인을 끌어당기고 S극으론 가시를 밀어내며 달려.",meta:["자석 · 극성", "목표 16", "고유 방식"]},
  {id:"homerun",title:"홈런 타이밍",genre:"타이밍 · 야구",cat:"스포츠",mode:"timing",th:["#123a24", "#2e7a44", "#ffd94d", "#e03131", "#1a4a2e"],btn:"#ffd94d,#e03131,#123a24",desc:"게이지가 초록 구간에 올 때 눌러 홈런을 날려라. 노란 구간이면 퍼펙트.",meta:["타이밍 · 야구", "목표 8", "신규"]},
- {id:"freekick",title:"프리킥 타이밍",genre:"타이밍 · 축구",cat:"스포츠",mode:"timing",th:["#0d3a2a", "#1e7a4a", "#ffffff", "#ffd94d", "#175c3a"],btn:"#ffffff,#ffd94d,#0d3a2a",desc:"프리킥 게이지를 정확히 멈춰 골을 넣어라. 구간이 좁아 정밀함이 필요해.",meta:["타이밍 · 축구", "목표 8", "신규"]},
- {id:"dartchampion",title:"다트 챔피언",genre:"타이밍 · 다트",cat:"스포츠",mode:"timing",th:["#2a1a1a", "#6e3434", "#ffd94d", "#2eb8d8", "#382424"],btn:"#ffd94d,#2eb8d8,#2a1a1a",desc:"다트 게이지를 멈춰 정중앙을 노려라. 속도가 빨라 순발력 승부.",meta:["타이밍 · 다트", "목표 9", "신규"]},
+ {id:"freekick",title:"골키퍼 선방 챌린지",genre:"축구 · 반응",cat:"스포츠",mode:"keeper",th:["#0d3320", "#1e6e44", "#2fbf71", "#ffd94d", "#175c3a"],btn:"#2fbf71,#ffd94d,#0d3320",desc:"빨간 표시 칸을 눌러 몸을 날려 슛을 막아내. 공이 점점 빨라져.",meta:["축구 · 반응", "목표 10", "고유 방식"]},
+ {id:"dartchampion",title:"금고 다이얼 해킹",genre:"다이얼 · 타이밍",cat:"퍼즐",mode:"lock",th:["#1c1c26", "#33333f", "#ffd94d", "#e03131", "#26262f"],btn:"#ffd94d,#e03131,#1c1c26",desc:"돌아가는 다이얼의 목표 숫자가 빨간 화살표에 올 때 눌러 금고를 열어.",meta:["다이얼 · 타이밍", "목표 5", "고유 방식"]},
  {id:"curlingmaster",title:"컬링 마스터",genre:"컬링 · 조준",cat:"스포츠",mode:"curling",th:["#0d3a5e", "#7ec8f7", "#e03131", "#ffd94d", "#1a4a6e"],btn:"#e03131,#ffd94d,#0d3a5e",desc:"돌을 굴려 표적 가운데에 멈춰라. 힘 조절이 전부인 컬링 승부.",meta:["컬링 · 조준", "목표 5", "신규"]},
- {id:"icestone",title:"아이스 스톤",genre:"컬링 · 조준",cat:"스포츠",mode:"curling",th:["#1a4a6e", "#a5d3f5", "#2eb8d8", "#e03131", "#245a7e"],btn:"#2eb8d8,#e03131,#1a4a6e",desc:"얼음 위 돌 굴리기. 마찰이 적어 살살 굴려야 표적에 멈춰.",meta:["컬링 · 조준", "목표 5", "신규"]},
- {id:"treasureroll",title:"보물 굴리기",genre:"굴리기 · 조준",cat:"캐주얼",mode:"curling",th:["#2a2414", "#6e5a2a", "#ffd94d", "#f15bb5", "#382f1a"],btn:"#ffd94d,#f15bb5,#2a2414",desc:"보물 공을 굴려 황금 표적에 멈춰라. 장애물이 많아 각도 계산이 필요해.",meta:["굴리기 · 조준", "목표 5", "신규"]}
+ {id:"icestone",title:"포켓 볼 대결",genre:"당구 · 조준",cat:"스포츠",mode:"billiards",th:["#0d3320", "#1e6e44", "#ffd94d", "#e03131", "#175c3a"],btn:"#ffd94d,#e03131,#0d3320",desc:"흰 공을 당겼다 놓아 색 공을 구멍에 넣어. 흰 공이 빠지면 목숨이 줄어.",meta:["당구 · 조준", "목표 5", "고유 방식"]},
+ {id:"treasureroll",title:"보물 플링코",genre:"플링코 · 운",cat:"캐주얼",mode:"plinko",th:["#2a2414", "#5e4e22", "#ffd94d", "#f15bb5", "#382f1a"],btn:"#ffd94d,#f15bb5,#2a2414",desc:"공을 떨어뜨려 못에 튕기며 아래 점수 칸에 넣어. 공 8개로 400점을 넘겨봐.",meta:["플링코 · 운", "목표 400", "고유 방식"]}
 ];
 MORE_GAMES.forEach(function(g){ g.svg=MORE_THUMB(g); GAMES.push(g); });
 
@@ -1576,7 +1694,7 @@ var CATS = {tower:'타워',night:'액션',hardtower:'타워',treasure:'액션',p
  fruit:'액션',maze:'퍼즐',match:'퍼즐',dodge:'액션',golf:'스포츠',versus:'액션',
  lavatower:'타워',icetower:'타워',spacetower:'타워',neontower:'타워',jungletower:'타워',pyramtower:'타워',
  breakout:'액션',balloon:'캐주얼',simon:'퍼즐',catcher:'캐주얼',jumprope:'스포츠'};
-var REC = ['crystaltower','neonhighway','neonbeat','merge2048','midnightgp','gravityflip','tower','versus','catcher','night','balloon','lavatower','runner','spacetower','kart','treasure','neontower','prison','icetower','tycoon','hardtower'];
+var REC = ['tower','versus','deeptower','dronehunter','catapult','harbordefense','night','kart','neonbeat','merge2048','midnightgp','gravityflip','runner','treasure','prison','tycoon','spaceshipbalance','icestone','duskcliff','balloon','catcher'];
 var ORDER = ['tower','versus','night','lavatower','runner','spacetower','kart','treasure','neontower','prison','icetower','tycoon','jungletower','hardtower','pyramtower',
  'catcher','balloon','breakout','jumprope','simon','soccer','zombie','fishing','space','pizza','snake','basketball','fruit','memory','golf','plane','match','burger','archery','maze','bowling','rhythm','whack','mining','dodge'];
 GAMES.forEach(function(g,i){
@@ -1704,6 +1822,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (k === 'dress') { openDress(); return; }
     if (k === 'friends') { openFriends(); return; }
     if (k === 'versus') { play('versus', '친구랑 대결'); return; }
+    if (k === 'plaza') { play('plaza', '3D 블록 광장'); return; }
     curFilter = k === 'home' ? '추천' : k; curQuery = '';
     document.getElementById('searchInput').value = '';
     renderCards();
@@ -1761,6 +1880,9 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
     if (card) { var g2 = byId[card.getAttribute('data-game')]; if (g2) openDetail(g2); }
   });
 
+  document.getElementById('plazaBtn').addEventListener('click', function(){
+    play('plaza', '3D 블록 광장');
+  });
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || typeof d !== 'object') return;
@@ -1774,6 +1896,12 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
         togetherFriend = { name: String(d.name).replace(/\s+/g, '').slice(0, 10), game: 'versus' };
         updatePresence();
       }
+    } else if (d.type === 'bw-portal') {
+      if (d.coins) {
+        coinTotal += d.coins;
+        document.getElementById('coinTotal').textContent = coinTotal;
+      }
+      if (byId[d.game]) play(d.game, byId[d.game].title);
     } else if (d.type === 'bw-exit') {
       exitToHome(d.result || {});
     }
@@ -2740,7 +2868,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   });
   if ('serviceWorker' in navigator) {
     try {
-      navigator.serviceWorker.register('data:application/javascript;base64,Lyog67iU66GdIOyblOuTnCDsmKTtlITrnbzsnbgg7LqQ7IucICjruIzrnbzsmrDsoIDroZwg7KeB7KCRIOyXtOyXiOydhCDrlYwg64+Z7J6RKSAqLwp2YXIgQ0FDSEUgPSAnYmxvY2std29ybGQtdjcnOwp2YXIgRklMRVMgPSBbCiAgJy4uL2luZGV4Lmh0bWwnLAogICdjb21tb24uY3NzJywgJ2NvbW1vbi5qcycsICd0aHJlZS5taW4uanMnLCAnbG9vay5qcycsCiAgJ3Rvd2VyLmh0bWwnLCAnbmlnaHQuaHRtbCcsICdoYXJkdG93ZXIuaHRtbCcsICd0cmVhc3VyZS5odG1sJywKICAnbGF2YXRvd2VyLmh0bWwnLCAnaWNldG93ZXIuaHRtbCcsICdzcGFjZXRvd2VyLmh0bWwnLCAnbmVvbnRvd2VyLmh0bWwnLAogICdqdW5nbGV0b3dlci5odG1sJywgJ3B5cmFtdG93ZXIuaHRtbCcsCiAgJ3ByaXNvbi5odG1sJywgJ3J1bm5lci5odG1sJywgJ2thcnQuaHRtbCcsICd0eWNvb24uaHRtbCcsCiAgJ2Zpc2hpbmcuaHRtbCcsICdzb2NjZXIuaHRtbCcsICd6b21iaWUuaHRtbCcsICdtaW5pbmcuaHRtbCcsICdwaXp6YS5odG1sJywKICAncGxhbmUuaHRtbCcsICdzbmFrZS5odG1sJywgJ21lbW9yeS5odG1sJywgJ3doYWNrLmh0bWwnLCAnYXJjaGVyeS5odG1sJywKICAnYnVyZ2VyLmh0bWwnLCAnc3BhY2UuaHRtbCcsICdib3dsaW5nLmh0bWwnLCAnYmFza2V0YmFsbC5odG1sJywgJ3JoeXRobS5odG1sJywKICAnZnJ1aXQuaHRtbCcsICdtYXplLmh0bWwnLCAnbWF0Y2guaHRtbCcsICdkb2RnZS5odG1sJywgJ2dvbGYuaHRtbCcsCiAgJ3ZlcnN1cy5odG1sJywgJ2JyZWFrb3V0Lmh0bWwnLCAnYmFsbG9vbi5odG1sJywgJ3NpbW9uLmh0bWwnLCAnY2F0Y2hlci5odG1sJywgJ2p1bXByb3BlLmh0bWwnLCAnYXJjYWRlLmpzJywgJ2NyeXN0YWx0b3dlci5odG1sJywgJ2RlZXB0b3dlci5odG1sJywgJ2R1c2tjbGlmZi5odG1sJywgJ25lb25oaWdod2F5Lmh0bWwnLCAnZGVzZXJ0Y2FyYXZhbi5odG1sJywgJ2ljZWNhbnlvbi5odG1sJywgJ2NhbnlvbmdsaWRlci5odG1sJywgJ3N0b3JtZHJvbmUuaHRtbCcsICdkcmFnb252YWxsZXkuaHRtbCcsICdza3lsaW5lYnVpbGRlci5odG1sJywgJ2NyeXN0YWxzdGFjay5odG1sJywgJ2hhcmJvcnN0YWNrLmh0bWwnLCAnc2hvb3RpbmdyYW5nZS5odG1sJywgJ2Ryb25laHVudGVyLmh0bWwnLCAnc3RhcnNob290ZXIuaHRtbCcsICduZW9ucG9uZy5odG1sJywgJ2ljZXBvbmcuaHRtbCcsICdzcGFjZXBvbmcuaHRtbCcsICdjYW5ub25mb3J0Lmh0bWwnLCAnY2F0YXB1bHQuaHRtbCcsICdyb2NrZXRwYWQuaHRtbCcsICdjcnlzdGFsZ3VhcmQuaHRtbCcsICdoYXJib3JkZWZlbnNlLmh0bWwnLCAncm9ib3RpbnZhc2lvbi5odG1sJywgJ25lb25iZWF0Lmh0bWwnLCAnZGpzdGFnZS5odG1sJywgJ2RydW1iYXR0bGUuaHRtbCcsICdmaW5kb2RkLmh0bWwnLCAnY2Ftby5odG1sJywgJ2dlbWFwcHJhaXNlci5odG1sJywgJ2NvbG9ydHJpY2suaHRtbCcsICdtYXRocnVzaC5odG1sJywgJ2ZydWl0cXVpei5odG1sJywgJ3RlbXBsZW1hemUuaHRtbCcsICdsYXNlcm1hemUuaHRtbCcsICdpY2VtYXplLmh0bWwnLCAnbWVyZ2UyMDQ4Lmh0bWwnLCAnZ2VtbWVyZ2UuaHRtbCcsICdwbGFuZXRtZXJnZS5odG1sJywgJ3RyZWFzdXJlbWluZS5odG1sJywgJ2xpZ2h0c291dC5odG1sJywgJ2JvbWJkZWZ1c2UuaHRtbCcsICd0aWdodHJvcGUuaHRtbCcsICdzdXJmYmFsYW5jZS5odG1sJywgJ3NwYWNlc2hpcGJhbGFuY2UuaHRtbCcsICdtaWRuaWdodGdwLmh0bWwnLCAnZGVzZXJ0b2Zmcm9hZC5odG1sJywgJ2hhcmJvcnRydWNrLmh0bWwnLCAncm9vZnJ1bm5lci5odG1sJywgJ2p1bmdsZXJ1bi5odG1sJywgJ3RyYWlucnVuLmh0bWwnLCAnZ3Jhdml0eWZsaXAuaHRtbCcsICdjZWlsaW5ncnVubmVyLmh0bWwnLCAnZGltZW5zaW9uZmxpcC5odG1sJywgJ2hvbWVydW4uaHRtbCcsICdmcmVla2ljay5odG1sJywgJ2RhcnRjaGFtcGlvbi5odG1sJywgJ2N1cmxpbmdtYXN0ZXIuaHRtbCcsICdpY2VzdG9uZS5odG1sJywgJ3RyZWFzdXJlcm9sbC5odG1sJywgJ2ljb24tMTkyLnBuZycsICdpY29uLTUxMi5wbmcnLCAnbWFuaWZlc3Qud2VibWFuaWZlc3QnCl07CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignaW5zdGFsbCcsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoCiAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyByZXR1cm4gYy5hZGRBbGwoRklMRVMpOyB9KQogICAgICAudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7IH0pCiAgICAgIC5jYXRjaChmdW5jdGlvbiAoKSB7fSkKICApOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdhY3RpdmF0ZScsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoCiAgICBjYWNoZXMua2V5cygpLnRoZW4oZnVuY3Rpb24gKGtleXMpIHsKICAgICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrKSB7CiAgICAgICAgcmV0dXJuIGsgPT09IENBQ0hFID8gbnVsbCA6IGNhY2hlcy5kZWxldGUoayk7CiAgICAgIH0pKTsKICAgIH0pLnRoZW4oZnVuY3Rpb24gKCkgeyByZXR1cm4gc2VsZi5jbGllbnRzLmNsYWltKCk7IH0pCiAgKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignZmV0Y2gnLCBmdW5jdGlvbiAoZSkgewogIGlmIChlLnJlcXVlc3QubWV0aG9kICE9PSAnR0VUJykgcmV0dXJuOwogIGUucmVzcG9uZFdpdGgoCiAgICBjYWNoZXMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgICAgdmFyIG5ldCA9IGZldGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAocmVzKSB7CiAgICAgICAgaWYgKHJlcyAmJiByZXMub2spIHsKICAgICAgICAgIHZhciBjb3B5ID0gcmVzLmNsb25lKCk7CiAgICAgICAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChlLnJlcXVlc3QsIGNvcHkpOyB9KTsKICAgICAgICB9CiAgICAgICAgcmV0dXJuIHJlczsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gaGl0OyB9KTsKICAgICAgcmV0dXJuIGhpdCB8fCBuZXQ7CiAgICB9KQogICk7Cn0pOwo=').catch(function () {});
+      navigator.serviceWorker.register('data:application/javascript;base64,Lyog67iU66GdIOyblOuTnCDsmKTtlITrnbzsnbgg7LqQ7IucICjruIzrnbzsmrDsoIDroZwg7KeB7KCRIOyXtOyXiOydhCDrlYwg64+Z7J6RKSAqLwp2YXIgQ0FDSEUgPSAnYmxvY2std29ybGQtdjgnOwp2YXIgRklMRVMgPSBbCiAgJy4uL2luZGV4Lmh0bWwnLAogICdjb21tb24uY3NzJywgJ2NvbW1vbi5qcycsICd0aHJlZS5taW4uanMnLCAnbG9vay5qcycsCiAgJ3Rvd2VyLmh0bWwnLCAnbmlnaHQuaHRtbCcsICdoYXJkdG93ZXIuaHRtbCcsICd0cmVhc3VyZS5odG1sJywKICAnbGF2YXRvd2VyLmh0bWwnLCAnaWNldG93ZXIuaHRtbCcsICdzcGFjZXRvd2VyLmh0bWwnLCAnbmVvbnRvd2VyLmh0bWwnLAogICdqdW5nbGV0b3dlci5odG1sJywgJ3B5cmFtdG93ZXIuaHRtbCcsCiAgJ3ByaXNvbi5odG1sJywgJ3J1bm5lci5odG1sJywgJ2thcnQuaHRtbCcsICd0eWNvb24uaHRtbCcsCiAgJ2Zpc2hpbmcuaHRtbCcsICdzb2NjZXIuaHRtbCcsICd6b21iaWUuaHRtbCcsICdtaW5pbmcuaHRtbCcsICdwaXp6YS5odG1sJywKICAncGxhbmUuaHRtbCcsICdzbmFrZS5odG1sJywgJ21lbW9yeS5odG1sJywgJ3doYWNrLmh0bWwnLCAnYXJjaGVyeS5odG1sJywKICAnYnVyZ2VyLmh0bWwnLCAnc3BhY2UuaHRtbCcsICdib3dsaW5nLmh0bWwnLCAnYmFza2V0YmFsbC5odG1sJywgJ3JoeXRobS5odG1sJywKICAnZnJ1aXQuaHRtbCcsICdtYXplLmh0bWwnLCAnbWF0Y2guaHRtbCcsICdkb2RnZS5odG1sJywgJ2dvbGYuaHRtbCcsCiAgJ3ZlcnN1cy5odG1sJywgJ3BsYXphLmh0bWwnLCAnYnJlYWtvdXQuaHRtbCcsICdiYWxsb29uLmh0bWwnLCAnc2ltb24uaHRtbCcsICdjYXRjaGVyLmh0bWwnLCAnanVtcHJvcGUuaHRtbCcsICdhcmNhZGUuanMnLCAnY3J5c3RhbHRvd2VyLmh0bWwnLCAnZGVlcHRvd2VyLmh0bWwnLCAnZHVza2NsaWZmLmh0bWwnLCAnbmVvbmhpZ2h3YXkuaHRtbCcsICdkZXNlcnRjYXJhdmFuLmh0bWwnLCAnaWNlY2FueW9uLmh0bWwnLCAnY2FueW9uZ2xpZGVyLmh0bWwnLCAnc3Rvcm1kcm9uZS5odG1sJywgJ2RyYWdvbnZhbGxleS5odG1sJywgJ3NreWxpbmVidWlsZGVyLmh0bWwnLCAnY3J5c3RhbHN0YWNrLmh0bWwnLCAnaGFyYm9yc3RhY2suaHRtbCcsICdzaG9vdGluZ3JhbmdlLmh0bWwnLCAnZHJvbmVodW50ZXIuaHRtbCcsICdzdGFyc2hvb3Rlci5odG1sJywgJ25lb25wb25nLmh0bWwnLCAnaWNlcG9uZy5odG1sJywgJ3NwYWNlcG9uZy5odG1sJywgJ2Nhbm5vbmZvcnQuaHRtbCcsICdjYXRhcHVsdC5odG1sJywgJ3JvY2tldHBhZC5odG1sJywgJ2NyeXN0YWxndWFyZC5odG1sJywgJ2hhcmJvcmRlZmVuc2UuaHRtbCcsICdyb2JvdGludmFzaW9uLmh0bWwnLCAnbmVvbmJlYXQuaHRtbCcsICdkanN0YWdlLmh0bWwnLCAnZHJ1bWJhdHRsZS5odG1sJywgJ2ZpbmRvZGQuaHRtbCcsICdjYW1vLmh0bWwnLCAnZ2VtYXBwcmFpc2VyLmh0bWwnLCAnY29sb3J0cmljay5odG1sJywgJ21hdGhydXNoLmh0bWwnLCAnZnJ1aXRxdWl6Lmh0bWwnLCAndGVtcGxlbWF6ZS5odG1sJywgJ2xhc2VybWF6ZS5odG1sJywgJ2ljZW1hemUuaHRtbCcsICdtZXJnZTIwNDguaHRtbCcsICdnZW1tZXJnZS5odG1sJywgJ3BsYW5ldG1lcmdlLmh0bWwnLCAndHJlYXN1cmVtaW5lLmh0bWwnLCAnbGlnaHRzb3V0Lmh0bWwnLCAnYm9tYmRlZnVzZS5odG1sJywgJ3RpZ2h0cm9wZS5odG1sJywgJ3N1cmZiYWxhbmNlLmh0bWwnLCAnc3BhY2VzaGlwYmFsYW5jZS5odG1sJywgJ21pZG5pZ2h0Z3AuaHRtbCcsICdkZXNlcnRvZmZyb2FkLmh0bWwnLCAnaGFyYm9ydHJ1Y2suaHRtbCcsICdyb29mcnVubmVyLmh0bWwnLCAnanVuZ2xlcnVuLmh0bWwnLCAndHJhaW5ydW4uaHRtbCcsICdncmF2aXR5ZmxpcC5odG1sJywgJ2NlaWxpbmdydW5uZXIuaHRtbCcsICdkaW1lbnNpb25mbGlwLmh0bWwnLCAnaG9tZXJ1bi5odG1sJywgJ2ZyZWVraWNrLmh0bWwnLCAnZGFydGNoYW1waW9uLmh0bWwnLCAnY3VybGluZ21hc3Rlci5odG1sJywgJ2ljZXN0b25lLmh0bWwnLCAndHJlYXN1cmVyb2xsLmh0bWwnLCAnaWNvbi0xOTIucG5nJywgJ2ljb24tNTEyLnBuZycsICdtYW5pZmVzdC53ZWJtYW5pZmVzdCcKXTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbCgKICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IHJldHVybiBjLmFkZEFsbChGSUxFUyk7IH0pCiAgICAgIC50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkKICAgICAgLmNhdGNoKGZ1bmN0aW9uICgpIHt9KQogICk7Cn0pOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2FjdGl2YXRlJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbCgKICAgIGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgICByZXR1cm4gUHJvbWlzZS5hbGwoa2V5cy5tYXAoZnVuY3Rpb24gKGspIHsKICAgICAgICByZXR1cm4gayA9PT0gQ0FDSEUgPyBudWxsIDogY2FjaGVzLmRlbGV0ZShrKTsKICAgICAgfSkpOwogICAgfSkudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLmNsaWVudHMuY2xhaW0oKTsgfSkKICApOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsIGZ1bmN0aW9uIChlKSB7CiAgaWYgKGUucmVxdWVzdC5tZXRob2QgIT09ICdHRVQnKSByZXR1cm47CiAgZS5yZXNwb25kV2l0aCgKICAgIGNhY2hlcy5tYXRjaChlLnJlcXVlc3QpLnRoZW4oZnVuY3Rpb24gKGhpdCkgewogICAgICB2YXIgbmV0ID0gZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyZXMpIHsKICAgICAgICBpZiAocmVzICYmIHJlcy5vaykgewogICAgICAgICAgdmFyIGNvcHkgPSByZXMuY2xvbmUoKTsKICAgICAgICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KGUucmVxdWVzdCwgY29weSk7IH0pOwogICAgICAgIH0KICAgICAgICByZXR1cm4gcmVzOwogICAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7IHJldHVybiBoaXQ7IH0pOwogICAgICByZXR1cm4gaGl0IHx8IG5ldDsKICAgIH0pCiAgKTsKfSk7Cg==').catch(function () {});
     } catch (err) {}
   }
   function installStepsHtml() {
