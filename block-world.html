@@ -605,7 +605,7 @@
         <circle cx="59" cy="36" r="3.6" fill="#1a1a1a"/>
         <path d="M40 46 Q50 54 60 46" stroke="#1a1a1a" stroke-width="3.2" fill="none" stroke-linecap="round"/>
       </svg></span>
-      <span class="who"><b id="railName">블록 친구</b><small id="railSub">게임 40종</small></span></button>
+      <span class="who"><b id="railName">블록 친구</b><small id="railSub">게임 100종</small></span></button>
     <button class="railBtn on" data-rail="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>홈</span></button>
     <button class="railBtn" data-rail="추천"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg><span>추천 게임</span></button>
     <button class="railBtn" data-rail="전체"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>모든 게임</span></button>
@@ -1431,13 +1431,152 @@ var NEW_GAMES = [
 NEW_GAMES.forEach(function(g){ GAMES.push(g); });
 
 
+/* ===== 신규 60종 (총 100종) ===== */
+function MORE_THUMB(g){
+  var th=g.th, a=th[2], b=th[3];
+  var s=SKY('gm'+g.id,th[0],th[1]);
+  s+='<g fill="#fff"><circle cx="74" cy="48" r="2.8"/><circle cx="226" cy="34" r="2.2"/><circle cx="428" cy="52" r="2.5"/><circle cx="576" cy="38" r="2.8"/></g>';
+  s+='<circle cx="556" cy="66" r="30" fill="'+a+'" opacity=".9"/><circle cx="556" cy="66" r="46" fill="'+a+'" opacity=".22"/>';
+  s+='<g fill="rgba(0,0,0,.28)"><rect x="14" y="168" width="66" height="140"/><rect x="96" y="208" width="52" height="100"/><rect x="492" y="188" width="58" height="120"/><rect x="566" y="146" width="60" height="162"/></g>';
+  var m=g.mode;
+  if(m==='climb'||m==='stack'||m==='flip'){
+    s+='<rect x="292" y="52" width="56" height="256" fill="rgba(0,0,0,.3)"/>';
+    var cols=[a,b,'#ffd94d',a,b];
+    for(var i=0;i<5;i++){var y=272-i*52,x=320+(i%2?86:-86);
+      s+='<rect x="'+(x-58)+'" y="'+y+'" width="116" height="17" rx="6" fill="'+cols[i]+'"/>';
+      s+='<rect x="'+(x-52)+'" y="'+(y+3)+'" width="104" height="5" rx="2" fill="rgba(255,255,255,.45)"/>';}
+    s+=STAR(320,44,24)+SHD(234,286,44)+CHAR(234,214,b,a,1.05);
+  } else if(m==='lane'||m==='race'){
+    s+='<polygon points="196,328 444,328 372,120 268,120" fill="#26292f"/>';
+    s+='<path d="M320 328 L320 120M252 328 L296 120M388 328 L344 120" stroke="rgba(255,255,255,.65)" stroke-width="5" stroke-dasharray="24 18"/>';
+    s+='<path d="M196 328 L268 120M444 328 L372 120" stroke="'+a+'" stroke-width="7"/>';
+    s+='<g transform="translate(320,262)"><rect x="-42" y="-30" width="84" height="66" rx="14" fill="'+a+'"/><rect x="-30" y="-18" width="60" height="28" rx="8" fill="#a5d3f5"/><circle cx="-28" cy="40" r="11" fill="#22242a"/><circle cx="28" cy="40" r="11" fill="#22242a"/></g>';
+    s+=COIN(252,190,15)+COIN(392,158,12);
+  } else if(m==='fly'){
+    s+='<rect x="430" y="0" width="72" height="118" rx="9" fill="'+th[4]+'"/><rect x="430" y="238" width="72" height="90" rx="9" fill="'+th[4]+'"/>';
+    s+='<rect x="430" y="108" width="72" height="12" fill="'+a+'"/><rect x="430" y="238" width="72" height="12" fill="'+a+'"/>';
+    s+='<rect x="120" y="0" width="62" height="72" rx="9" fill="'+th[4]+'"/><rect x="120" y="196" width="62" height="132" rx="9" fill="'+th[4]+'"/>';
+    s+='<g transform="translate(300,178) rotate(-8)"><rect x="-52" y="-20" width="104" height="40" rx="19" fill="'+a+'"/><rect x="-14" y="-46" width="54" height="30" rx="12" fill="'+b+'"/><circle cx="28" cy="-4" r="9" fill="#fff"/><circle cx="31" cy="-4" r="4.5" fill="#1a1a1a"/></g>';
+    s+=STAR(300,96,17);
+  } else if(m==='aim'||m==='timing'||m==='curling'||m==='charge'){
+    for(var k=0;k<3;k++)s+='<circle cx="452" cy="158" r="'+(74-k*23)+'" fill="'+(k%2?'#ffffff':a)+'"/>';
+    s+='<rect x="444" y="226" width="16" height="72" fill="'+th[4]+'"/>';
+    s+='<path d="M196 236 Q320 96 438 150" stroke="rgba(255,255,255,.75)" stroke-width="5" stroke-dasharray="11 10" fill="none"/>';
+    s+='<circle cx="330" cy="140" r="15" fill="#fff"/><circle cx="330" cy="140" r="15" fill="none" stroke="'+b+'" stroke-width="4"/>';
+    s+=SHD(168,306,46)+CHAR(168,232,b,a,1.08);
+  } else if(m==='pong'){
+    s+='<circle cx="356" cy="140" r="27" fill="#fff"/><circle cx="346" cy="130" r="9" fill="'+b+'"/>';
+    s+='<path d="M356 140 L250 252" stroke="rgba(255,255,255,.55)" stroke-width="5" stroke-dasharray="10 9"/>';
+    s+='<rect x="150" y="262" width="210" height="26" rx="13" fill="'+a+'"/><rect x="158" y="267" width="194" height="8" rx="4" fill="rgba(255,255,255,.5)"/>';
+    s+='<rect x="404" y="52" width="150" height="22" rx="11" fill="'+b+'"/>';
+    s+=STAR(150,110,20)+COIN(520,240,17);
+  } else if(m==='defense'){
+    s+='<path d="M320 84 l30 38 l-30 52 l-30 -52Z" fill="'+a+'"/><path d="M320 84 l30 38 h-60Z" fill="rgba(255,255,255,.55)"/>';
+    s+='<rect x="238" y="238" width="164" height="66" rx="10" fill="'+th[4]+'"/><rect x="226" y="222" width="188" height="20" rx="8" fill="#343a40"/>';
+    [[130,150],[510,140],[196,86],[452,84]].forEach(function(p){
+      s+='<rect x="'+(p[0]-30)+'" y="'+(p[1]-24)+'" width="60" height="50" rx="10" fill="#343a40"/>';
+      s+='<circle cx="'+(p[0]-11)+'" cy="'+(p[1]-4)+'" r="5" fill="#e03131"/><circle cx="'+(p[0]+11)+'" cy="'+(p[1]-4)+'" r="5" fill="#e03131"/>';});
+    s+=SHD(320,312,52);
+  } else if(m==='rhythm'){
+    var rc=[a,b,'#f15bb5','#2fbf71'];
+    for(var i2=0;i2<4;i2++){var x=176+i2*96;
+      s+='<rect x="'+x+'" y="36" width="84" height="292" fill="rgba(255,255,255,'+(i2%2?'.06':'.12')+')"/>';
+      s+='<rect x="'+(x+8)+'" y="'+(70+((i2*67)%150))+'" width="68" height="36" rx="10" fill="'+rc[i2]+'"/>';
+      s+='<rect x="'+(x+6)+'" y="252" width="72" height="52" rx="11" fill="none" stroke="'+a+'" stroke-width="4"/>';}
+  } else if(m==='balance'){
+    s+='<polygon points="286,328 354,328 320,238" fill="#343a40"/>';
+    s+='<g transform="rotate(-7 320 232)"><rect x="96" y="222" width="448" height="20" rx="10" fill="'+th[4]+'"/><rect x="96" y="222" width="448" height="8" rx="4" fill="'+a+'"/></g>';
+    s+=CHAR(268,150,b,a,1.05)+STAR(448,168,21)+STAR(168,196,16);
+  } else if(m==='jumprun'){
+    s+='<rect x="404" y="218" width="66" height="86" rx="9" fill="#e03131"/><rect x="412" y="226" width="50" height="13" rx="5" fill="rgba(255,255,255,.45)"/>';
+    s+='<rect x="516" y="150" width="62" height="46" rx="9" fill="'+b+'"/><path d="M547 150 V104" stroke="rgba(255,255,255,.6)" stroke-width="5"/>';
+    s+=SHD(238,306,46)+CHAR(238,222,b,a,1.12)+COIN(330,196,16)+COIN(372,164,14);
+  } else {
+    var gc=[a,b,'#ffd94d','#f15bb5','#2fbf71','#3d7be9'];
+    for(var r2=0;r2<3;r2++)for(var c2=0;c2<4;c2++){
+      var gx=168+c2*82,gy=58+r2*82;
+      s+='<rect x="'+gx+'" y="'+gy+'" width="70" height="70" rx="13" fill="'+gc[(r2*4+c2)%6]+'" opacity="'+(m==='odd'&&r2===1&&c2===2?'1':'.88')+'"/>';
+      s+='<rect x="'+(gx+7)+'" y="'+(gy+6)+'" width="56" height="13" rx="6" fill="rgba(255,255,255,.4)"/>';
+      if(m==='odd'&&r2===1&&c2===2)s+=STAR(gx+35,gy+35,21,'#fff');
+      if(m==='merge')s+='<text x="'+(gx+35)+'" y="'+(gy+47)+'" font-size="30" font-weight="900" text-anchor="middle" fill="#fff">'+[2,4,8,16,32,64,128,256,2,4,8,16][r2*4+c2]+'</text>';
+    }
+    if(m==='maze')s+=STAR(552,262,22);
+  }
+  s+=GND(306,th[4],th[4])+VIG();
+  return s;
+}
+var MORE_GAMES=[
+ {id:"crystaltower",title:"크리스탈 스카이 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#1a2a6e", "#7a5af8", "#2eb8d8", "#f15bb5", "#241a4a"],btn:"#2eb8d8,#f15bb5,#1a2a6e",desc:"수정 발판을 밟고 하늘 끝까지. 황금 점프 패드를 밟으면 단숨에 솟아올라.",meta:["타워 · 점프", "목표 40", "신규"]},
+ {id:"deeptower",title:"심해 기둥 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#062a4a", "#0d6e8a", "#2ed8b8", "#ffd94d", "#04203a"],btn:"#2ed8b8,#ffd94d,#062a4a",desc:"깊은 바다 속 산호 기둥을 올라라. 물속이라 천천히 떨어지고, 해파리 발판이 움직여.",meta:["타워 · 점프", "목표 36", "신규"]},
+ {id:"duskcliff",title:"황혼 절벽 타워",genre:"타워 · 점프",cat:"타워",mode:"climb",th:["#3a1a4a", "#e86a3a", "#ffb03a", "#ff5a4e", "#2a1220"],btn:"#ffb03a,#ff5a4e,#3a1a4a",desc:"노을 진 절벽을 오르는 타워. 바람이 불어 몸이 밀리고 발판은 좁아.",meta:["타워 · 점프", "목표 44", "신규"]},
+ {id:"neonhighway",title:"네온 하이웨이",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#0a0a2a", "#2a1a5e", "#00e5ff", "#f15bb5", "#14142e"],btn:"#00e5ff,#f15bb5,#0a0a2a",desc:"네온 불빛 고속도로를 질주해라. 차선을 바꿔 장애물을 피하고 코인을 쓸어 담아.",meta:["러너 · 레인", "목표 1000", "신규"]},
+ {id:"desertcaravan",title:"사막 캐러밴 러시",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#7a3a12", "#f2b04a", "#e86a12", "#2eb8d8", "#8a5a2e"],btn:"#e86a12,#2eb8d8,#7a3a12",desc:"뜨거운 사막 길을 달리는 캐러밴. 바위를 피하고 황금 코인을 모아 오아시스까지.",meta:["러너 · 레인", "목표 900", "신규"]},
+ {id:"icecanyon",title:"얼음 협곡 질주",genre:"러너 · 레인",cat:"액션",mode:"lane",th:["#0d3a5e", "#7ec8f7", "#2eb8d8", "#ffffff", "#1a4a6e"],btn:"#2eb8d8,#ffffff,#0d3a5e",desc:"얼어붙은 협곡을 미끄러지듯 달려라. 속도가 빠르고 차선이 다섯 개야.",meta:["러너 · 레인", "목표 1100", "신규"]},
+ {id:"canyonglider",title:"협곡 글라이더",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#5e2a12", "#f2994a", "#ffb03a", "#2eb8d8", "#6e3a1e"],btn:"#ffb03a,#2eb8d8,#5e2a12",desc:"붉은 협곡 사이를 글라이더로 통과해라. 눌러서 떠오르고 놓으면 내려가.",meta:["비행 · 타이밍", "목표 12", "신규"]},
+ {id:"stormdrone",title:"폭풍 속 드론",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#141c2e", "#3a4a6e", "#ffd94d", "#2eb8d8", "#1c2436"],btn:"#ffd94d,#2eb8d8,#141c2e",desc:"폭풍우 속 드론을 조종해 관문을 통과해라. 틈이 좁고 속도가 빨라.",meta:["비행 · 타이밍", "목표 14", "신규"]},
+ {id:"dragonvalley",title:"용의 계곡 비행",genre:"비행 · 타이밍",cat:"액션",mode:"fly",th:["#1a3a2a", "#7ab84a", "#ff9d2e", "#e03131", "#1e4a2c"],btn:"#ff9d2e,#e03131,#1a3a2a",desc:"용이 사는 계곡을 날아라. 중력이 약해 붕붕 떠다니는 느낌이 달라.",meta:["비행 · 타이밍", "목표 12", "신규"]},
+ {id:"skylinebuilder",title:"스카이라인 빌더",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#1a2a4a", "#5a7ab8", "#ffb03a", "#2eb8d8", "#232529"],btn:"#ffb03a,#2eb8d8,#1a2a4a",desc:"블록을 떨어뜨려 빌딩을 쌓아라. 어긋난 만큼 좁아지니 중심을 맞춰봐.",meta:["쌓기 · 타이밍", "목표 10", "신규"]},
+ {id:"crystalstack",title:"크리스탈 탑 쌓기",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#241040", "#7a3ad6", "#f15bb5", "#2eb8d8", "#1c0f33"],btn:"#f15bb5,#2eb8d8,#241040",desc:"반짝이는 수정 블록으로 탑을 쌓아라. 점점 빨라지는 블록을 정확히 멈춰봐.",meta:["쌓기 · 타이밍", "목표 12", "신규"]},
+ {id:"harborstack",title:"항구 컨테이너 타워",genre:"쌓기 · 타이밍",cat:"캐주얼",mode:"stack",th:["#0d3a4a", "#2e8aa8", "#ff9d2e", "#2fbf71", "#173a44"],btn:"#ff9d2e,#2fbf71,#0d3a4a",desc:"항구 크레인으로 컨테이너를 쌓아라. 넓게 시작하지만 방심하면 금방 좁아져.",meta:["쌓기 · 타이밍", "목표 9", "신규"]},
+ {id:"shootingrange",title:"사격장 챌린지",genre:"조준 · 반응",cat:"스포츠",mode:"aim",th:["#1c2436", "#3a4a6e", "#e03131", "#ffd94d", "#232a3a"],btn:"#e03131,#ffd94d,#1c2436",desc:"움직이는 표적을 눌러 맞혀라. 작은 표적일수록 점수가 높고, 가짜 표적은 감점.",meta:["조준 · 반응", "목표 15", "신규"]},
+ {id:"dronehunter",title:"드론 헌터",genre:"조준 · 반응",cat:"액션",mode:"aim",th:["#0a1428", "#1e3a5e", "#00e5ff", "#ff5a4e", "#101c30"],btn:"#00e5ff,#ff5a4e,#0a1428",desc:"빠르게 날아다니는 드론 표적을 격추해라. 속도가 빨라 눈이 바빠.",meta:["조준 · 반응", "목표 16", "신규"]},
+ {id:"starshooter",title:"별똥별 저격",genre:"조준 · 반응",cat:"캐주얼",mode:"aim",th:["#101a33", "#2c3a6e", "#ffd94d", "#f15bb5", "#16203a"],btn:"#ffd94d,#f15bb5,#101a33",desc:"밤하늘 표적을 천천히 정확히. 표적이 크고 느린 대신 가짜가 많아.",meta:["조준 · 반응", "목표 14", "신규"]},
+ {id:"neonpong",title:"네온 퐁 아레나",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#0a0a2a", "#3a1a6e", "#00e5ff", "#f15bb5", "#14142e"],btn:"#00e5ff,#f15bb5,#0a0a2a",desc:"패들로 공을 받아치는 네온 아레나. 끝으로 맞힐수록 공이 꺾여.",meta:["아케이드 · 반사", "목표 20", "신규"]},
+ {id:"icepong",title:"아이스 하키 퐁",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#0d3a5e", "#a5d3f5", "#2eb8d8", "#e03131", "#1a4a6e"],btn:"#2eb8d8,#e03131,#0d3a5e",desc:"얼음 위에서 미끄러지는 퍽을 받아쳐라. 공이 빠르고 패들이 좁아.",meta:["아케이드 · 반사", "목표 22", "신규"]},
+ {id:"spacepong",title:"우주 탁구",genre:"아케이드 · 반사",cat:"스포츠",mode:"pong",th:["#141b33", "#4a3ad6", "#ffd94d", "#2eb8d8", "#1a2140"],btn:"#ffd94d,#2eb8d8,#141b33",desc:"무중력 우주에서 탁구 대결. 공이 느리게 시작해 점점 빨라져.",meta:["아케이드 · 반사", "목표 18", "신규"]},
+ {id:"cannonfort",title:"대포 요새",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#2a2a33", "#5a5a6e", "#ffb03a", "#e03131", "#34343e"],btn:"#ffb03a,#e03131,#2a2a33",desc:"대포를 당겼다 놓아 요새 표적을 맞혀라. 점선 궤적을 보고 각도를 잡아봐.",meta:["발사 · 각도", "목표 5", "신규"]},
+ {id:"catapult",title:"투석기 공성전",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#3a2a18", "#8a6a3a", "#ff9d2e", "#2fbf71", "#4a3620"],btn:"#ff9d2e,#2fbf71,#3a2a18",desc:"투석기로 성벽 표적을 무너뜨려라. 표적이 좌우로 움직여 타이밍도 중요해.",meta:["발사 · 각도", "목표 5", "신규"]},
+ {id:"rocketpad",title:"로켓 발사대",genre:"발사 · 각도",cat:"액션",mode:"charge",th:["#0d1a33", "#2a4a8a", "#ff5a4e", "#ffd94d", "#16263f"],btn:"#ff5a4e,#ffd94d,#0d1a33",desc:"로켓을 쏘아 궤도 표적에 맞혀라. 중력이 약해 멀리 날아가.",meta:["발사 · 각도", "목표 6", "신규"]},
+ {id:"crystalguard",title:"크리스탈 수호대",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#1a2a4a", "#3a5a9e", "#2eb8d8", "#ffd94d", "#232a3a"],btn:"#2eb8d8,#ffd94d,#1a2a4a",desc:"몬스터가 크리스탈을 노리고 몰려온다. 눌러서 물리치고 기지를 지켜라.",meta:["디펜스 · 탭", "목표 20", "신규"]},
+ {id:"harbordefense",title:"항구 방어전",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#0d3a4a", "#1e6e8a", "#ffb03a", "#2ed8b8", "#173a44"],btn:"#ffb03a,#2ed8b8,#0d3a4a",desc:"바다에서 몰려오는 로봇을 막아 항구를 지켜라. 물량이 많아 손이 바빠.",meta:["디펜스 · 탭", "목표 26", "신규"]},
+ {id:"robotinvasion",title:"로봇 침공 막기",genre:"디펜스 · 탭",cat:"액션",mode:"defense",th:["#1c1c26", "#4a2a3a", "#e03131", "#00e5ff", "#26262f"],btn:"#e03131,#00e5ff,#1c1c26",desc:"로봇 군단이 코어를 노린다. 빠르고 단단한 적을 전부 막아내봐.",meta:["디펜스 · 탭", "목표 24", "신규"]},
+ {id:"neonbeat",title:"네온 비트 4레인",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#140a2e", "#4a1a6e", "#f15bb5", "#00e5ff", "#1c0f38"],btn:"#f15bb5,#00e5ff,#140a2e",desc:"떨어지는 노트를 판정선에서 눌러라. 네 레인 네온 비트에 몸을 맡겨봐.",meta:["리듬 · 탭", "목표 30", "신규"]},
+ {id:"djstage",title:"DJ 스테이지",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#0a0a1e", "#2a1a4e", "#00e5a0", "#ffd94d", "#12122a"],btn:"#00e5a0,#ffd94d,#0a0a1e",desc:"DJ 부스에서 비트를 찍어라. 노트가 빠르게 떨어지는 하드 모드.",meta:["리듬 · 탭", "목표 36", "신규"]},
+ {id:"drumbattle",title:"드럼 배틀",genre:"리듬 · 탭",cat:"캐주얼",mode:"rhythm",th:["#2a1a12", "#6e3a1e", "#ffb03a", "#e03131", "#38241a"],btn:"#ffb03a,#e03131,#2a1a12",desc:"드럼 비트에 맞춰 노트를 쳐라. 느긋한 템포로 정확도를 노리는 모드.",meta:["리듬 · 탭", "목표 24", "신규"]},
+ {id:"findodd",title:"다른 하나 찾기",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#1c2a3a", "#3a5a7a", "#ffd94d", "#2eb8d8", "#24344a"],btn:"#ffd94d,#2eb8d8,#1c2a3a",desc:"똑같아 보이는 것들 사이에서 다른 하나를 찾아 눌러라. 빠를수록 고득점.",meta:["관찰 · 찾기", "목표 10", "신규"]},
+ {id:"camo",title:"위장 패턴 헌터",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#1e3a24", "#3a6e44", "#a4bd47", "#ffd94d", "#264a2e"],btn:"#a4bd47,#ffd94d,#1e3a24",desc:"위장 속에 숨은 다른 모양을 찾아라. 칸이 많아 눈이 더 바빠.",meta:["관찰 · 찾기", "목표 10", "신규"]},
+ {id:"gemappraiser",title:"보석 감정사",genre:"관찰 · 찾기",cat:"퍼즐",mode:"odd",th:["#2a1a3a", "#5a3a7a", "#f15bb5", "#2eb8d8", "#38244a"],btn:"#f15bb5,#2eb8d8,#2a1a3a",desc:"보석 더미에서 가짜를 골라내라. 감정사의 눈썰미를 시험해봐.",meta:["관찰 · 찾기", "목표 12", "신규"]},
+ {id:"colortrick",title:"색깔 속임수",genre:"두뇌 · 순발력",cat:"퍼즐",mode:"quiz",th:["#1c1c26", "#3a3a4e", "#ffd94d", "#2eb8d8", "#26262f"],btn:"#ffd94d,#2eb8d8,#1c1c26",desc:"글자 뜻에 속지 마라. 글자의 색깔을 골라야 하는 순발력 테스트.",meta:["두뇌 · 순발력", "목표 12", "신규"]},
+ {id:"mathrush",title:"번개 암산",genre:"두뇌 · 순발력",cat:"퍼즐",mode:"quiz",th:["#0d2a3a", "#1e5a7a", "#2ed8b8", "#ffd94d", "#173a4a"],btn:"#2ed8b8,#ffd94d,#0d2a3a",desc:"암산 문제를 번개처럼 풀어라. 곱셈까지 나오는 두뇌 스프린트.",meta:["두뇌 · 순발력", "목표 12", "신규"]},
+ {id:"fruitquiz",title:"과일 이름 퀴즈",genre:"퀴즈 · 순발력",cat:"캐주얼",mode:"quiz",th:["#2a3a1a", "#5a7a2e", "#ff9d2e", "#f15bb5", "#384a24"],btn:"#ff9d2e,#f15bb5,#2a3a1a",desc:"과일을 보고 이름을 맞혀라. 쉬워 보여도 시간 압박이 있어.",meta:["퀴즈 · 순발력", "목표 12", "신규"]},
+ {id:"templemaze",title:"고대 신전 미궁",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#2a2418", "#6e5a34", "#ffd94d", "#c98a4b", "#382f1e"],btn:"#ffd94d,#c98a4b,#2a2418",desc:"고대 신전 미궁에서 별을 찾아 탈출해라. 단계마다 미로가 커져.",meta:["미로 · 탈출", "목표 3", "신규"]},
+ {id:"lasermaze",title:"레이저 미로",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#140a24", "#3a1a5e", "#f15bb5", "#00e5ff", "#1e1236"],btn:"#f15bb5,#00e5ff,#140a24",desc:"레이저 벽 사이를 빠져나가라. 미끄러워서 멈추는 타이밍이 중요해.",meta:["미로 · 탈출", "목표 3", "신규"]},
+ {id:"icemaze",title:"얼음 미궁",genre:"미로 · 탈출",cat:"퍼즐",mode:"maze",th:["#0d3a5e", "#7ec8f7", "#ffffff", "#2eb8d8", "#1a4a6e"],btn:"#ffffff,#2eb8d8,#0d3a5e",desc:"얼음 미궁은 최고로 미끄럽다. 살살 밀어 별까지 미끄러져 가봐.",meta:["미로 · 탈출", "목표 3", "신규"]},
+ {id:"merge2048",title:"숫자 합치기 2048",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#2a2a33", "#4a4a5e", "#ffb03a", "#2eb8d8", "#34343e"],btn:"#ffb03a,#2eb8d8,#2a2a33",desc:"같은 숫자를 밀어 합쳐 256을 만들어라. 머리를 쓰는 정통 퍼즐.",meta:["퍼즐 · 합치기", "목표 256", "신규"]},
+ {id:"gemmerge",title:"보석 머지",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#241040", "#5a2a8a", "#f15bb5", "#2eb8d8", "#301856"],btn:"#f15bb5,#2eb8d8,#241040",desc:"같은 보석을 합쳐 더 귀한 보석으로. 다이아몬드까지 키워봐.",meta:["퍼즐 · 합치기", "목표 128", "신규"]},
+ {id:"planetmerge",title:"행성 합치기",genre:"퍼즐 · 합치기",cat:"퍼즐",mode:"merge",th:["#0d1a33", "#2a3a7a", "#ffd94d", "#2eb8d8", "#16263f"],btn:"#ffd94d,#2eb8d8,#0d1a33",desc:"작은 행성을 합쳐 거대한 행성으로. 넓은 5×5 보드에서 여유롭게.",meta:["퍼즐 · 합치기", "목표 256", "신규"]},
+ {id:"treasuremine",title:"보물 광산 지뢰찾기",genre:"퍼즐 · 운과 추리",cat:"퍼즐",mode:"grid",th:["#2a1f14", "#5e4626", "#ffd94d", "#c98a4b", "#382a1a"],btn:"#ffd94d,#c98a4b,#2a1f14",desc:"폭탄을 피해 보물 칸을 전부 열어라. 운과 감이 필요한 광산 탐험.",meta:["퍼즐 · 운과 추리", "도전 모드", "신규"]},
+ {id:"lightsout",title:"라이트 아웃",genre:"퍼즐 · 논리",cat:"퍼즐",mode:"grid",th:["#141c2e", "#2a3a5e", "#ffd94d", "#2eb8d8", "#1c263e"],btn:"#ffd94d,#2eb8d8,#141c2e",desc:"불을 전부 꺼라. 누른 칸과 주변 칸이 같이 바뀌는 논리 퍼즐.",meta:["퍼즐 · 논리", "도전 모드", "신규"]},
+ {id:"bombdefuse",title:"폭탄 해체반",genre:"퍼즐 · 운과 추리",cat:"퍼즐",mode:"grid",th:["#26181c", "#5e2a34", "#e03131", "#ffb03a", "#332026"],btn:"#e03131,#ffb03a,#26181c",desc:"폭탄이 가득한 구역을 해체해라. 칸이 많고 폭탄도 많아 긴장감 최고.",meta:["퍼즐 · 운과 추리", "도전 모드", "신규"]},
+ {id:"tightrope",title:"외줄타기 챌린지",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#1a2a4a", "#5a7ab8", "#ffd94d", "#f15bb5", "#232a3a"],btn:"#ffd94d,#f15bb5,#1a2a4a",desc:"외줄 위에서 균형을 잡고 별을 모아라. 바람이 불어 더 어려워.",meta:["균형 · 타이밍", "목표 8", "신규"]},
+ {id:"surfbalance",title:"서핑 밸런스",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#0d4a6e", "#2eb8d8", "#ffd94d", "#ff9d2e", "#175c7a"],btn:"#ffd94d,#ff9d2e,#0d4a6e",desc:"파도 위 보드에서 균형 잡기. 출렁이는 보드 위에서 별을 모아봐.",meta:["균형 · 타이밍", "목표 8", "신규"]},
+ {id:"spaceshipbalance",title:"우주선 균형 잡기",genre:"균형 · 타이밍",cat:"스포츠",mode:"balance",th:["#141b33", "#3a4a8a", "#00e5ff", "#ffd94d", "#1a2140"],btn:"#00e5ff,#ffd94d,#141b33",desc:"우주선 날개 위에서 균형 잡기. 민감하게 반응하니 살살 움직여.",meta:["균형 · 타이밍", "목표 9", "신규"]},
+ {id:"midnightgp",title:"미드나잇 그랑프리",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#0a0a1e", "#2a2a4e", "#ffd94d", "#e03131", "#12122a"],btn:"#ffd94d,#e03131,#0a0a1e",desc:"한밤의 고속도로 그랑프리. 앞차를 피해 달리며 추월 점수를 모아라.",meta:["레이싱 · 운전", "목표 1200", "신규"]},
+ {id:"desertoffroad",title:"사막 오프로드",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#7a4a1e", "#e8a84a", "#e86a12", "#2eb8d8", "#8a5e2a"],btn:"#e86a12,#2eb8d8,#7a4a1e",desc:"사막 오프로드를 달리는 랠리. 차가 적어 속도를 내기 좋아.",meta:["레이싱 · 운전", "목표 1400", "신규"]},
+ {id:"harbortruck",title:"항구 트럭 레이싱",genre:"레이싱 · 운전",cat:"스포츠",mode:"race",th:["#0d3a4a", "#2e7a9e", "#ffb03a", "#2fbf71", "#173a44"],btn:"#ffb03a,#2fbf71,#0d3a4a",desc:"항구 도로를 달리는 트럭 레이싱. 차가 많아 요리조리 피해야 해.",meta:["레이싱 · 운전", "목표 1000", "신규"]},
+ {id:"roofrunner",title:"지붕 위 러너",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#2a2a4a", "#7a5a9e", "#ffb03a", "#2eb8d8", "#34344e"],btn:"#ffb03a,#2eb8d8,#2a2a4a",desc:"지붕 위를 달리는 파쿠르 러너. 장애물은 점프, 높은 간판은 숙여서 피해.",meta:["러너 · 점프", "목표 800", "신규"]},
+ {id:"junglerun",title:"정글 탈출 러너",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#123a24", "#2e7a44", "#ffd94d", "#ff9d2e", "#1a4a2e"],btn:"#ffd94d,#ff9d2e,#123a24",desc:"정글을 탈출하는 러너. 이단 점프가 가능해 높은 장애물도 넘어가.",meta:["러너 · 점프", "목표 900", "신규"]},
+ {id:"trainrun",title:"기차 지붕 질주",genre:"러너 · 점프",cat:"액션",mode:"jumprun",th:["#1c2436", "#4a5a7a", "#e03131", "#ffd94d", "#262e44"],btn:"#e03131,#ffd94d,#1c2436",desc:"달리는 기차 지붕 위 질주. 속도가 빨라 반응 속도가 중요해.",meta:["러너 · 점프", "목표 1000", "신규"]},
+ {id:"gravityflip",title:"중력 반전 러너",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#1a1433", "#4a2a7a", "#00e5ff", "#f15bb5", "#241a44"],btn:"#00e5ff,#f15bb5,#1a1433",desc:"눌러서 중력을 뒤집어 천장과 바닥을 오가라. 가시를 피해 달려봐.",meta:["러너 · 중력", "목표 800", "신규"]},
+ {id:"ceilingrunner",title:"천장 러너",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#2a1a2e", "#6e3a5e", "#ffb03a", "#2eb8d8", "#38243c"],btn:"#ffb03a,#2eb8d8,#2a1a2e",desc:"천장과 바닥을 번갈아 달리는 러너. 속도가 빨라 판단이 중요해.",meta:["러너 · 중력", "목표 950", "신규"]},
+ {id:"dimensionflip",title:"차원 뒤집기",genre:"러너 · 중력",cat:"타워",mode:"flip",th:["#0d2a33", "#1e6e7a", "#2ed8b8", "#ffd94d", "#173a44"],btn:"#2ed8b8,#ffd94d,#0d2a33",desc:"차원을 뒤집으며 달리는 러너. 느긋한 속도로 정확히 피해봐.",meta:["러너 · 중력", "목표 700", "신규"]},
+ {id:"homerun",title:"홈런 타이밍",genre:"타이밍 · 야구",cat:"스포츠",mode:"timing",th:["#123a24", "#2e7a44", "#ffd94d", "#e03131", "#1a4a2e"],btn:"#ffd94d,#e03131,#123a24",desc:"게이지가 초록 구간에 올 때 눌러 홈런을 날려라. 노란 구간이면 퍼펙트.",meta:["타이밍 · 야구", "목표 8", "신규"]},
+ {id:"freekick",title:"프리킥 타이밍",genre:"타이밍 · 축구",cat:"스포츠",mode:"timing",th:["#0d3a2a", "#1e7a4a", "#ffffff", "#ffd94d", "#175c3a"],btn:"#ffffff,#ffd94d,#0d3a2a",desc:"프리킥 게이지를 정확히 멈춰 골을 넣어라. 구간이 좁아 정밀함이 필요해.",meta:["타이밍 · 축구", "목표 8", "신규"]},
+ {id:"dartchampion",title:"다트 챔피언",genre:"타이밍 · 다트",cat:"스포츠",mode:"timing",th:["#2a1a1a", "#6e3434", "#ffd94d", "#2eb8d8", "#382424"],btn:"#ffd94d,#2eb8d8,#2a1a1a",desc:"다트 게이지를 멈춰 정중앙을 노려라. 속도가 빨라 순발력 승부.",meta:["타이밍 · 다트", "목표 9", "신규"]},
+ {id:"curlingmaster",title:"컬링 마스터",genre:"컬링 · 조준",cat:"스포츠",mode:"curling",th:["#0d3a5e", "#7ec8f7", "#e03131", "#ffd94d", "#1a4a6e"],btn:"#e03131,#ffd94d,#0d3a5e",desc:"돌을 굴려 표적 가운데에 멈춰라. 힘 조절이 전부인 컬링 승부.",meta:["컬링 · 조준", "목표 5", "신규"]},
+ {id:"icestone",title:"아이스 스톤",genre:"컬링 · 조준",cat:"스포츠",mode:"curling",th:["#1a4a6e", "#a5d3f5", "#2eb8d8", "#e03131", "#245a7e"],btn:"#2eb8d8,#e03131,#1a4a6e",desc:"얼음 위 돌 굴리기. 마찰이 적어 살살 굴려야 표적에 멈춰.",meta:["컬링 · 조준", "목표 5", "신규"]},
+ {id:"treasureroll",title:"보물 굴리기",genre:"굴리기 · 조준",cat:"캐주얼",mode:"curling",th:["#2a2414", "#6e5a2a", "#ffd94d", "#f15bb5", "#382f1a"],btn:"#ffd94d,#f15bb5,#2a2414",desc:"보물 공을 굴려 황금 표적에 멈춰라. 장애물이 많아 각도 계산이 필요해.",meta:["굴리기 · 조준", "목표 5", "신규"]}
+];
+MORE_GAMES.forEach(function(g){ g.svg=MORE_THUMB(g); GAMES.push(g); });
+
+
 var CATS = {tower:'타워',night:'액션',hardtower:'타워',treasure:'액션',prison:'타워',runner:'액션',kart:'스포츠',tycoon:'캐주얼',
  fishing:'캐주얼',soccer:'스포츠',zombie:'액션',mining:'캐주얼',pizza:'캐주얼',plane:'액션',snake:'퍼즐',memory:'퍼즐',
  whack:'캐주얼',archery:'스포츠',burger:'캐주얼',space:'액션',bowling:'스포츠',basketball:'스포츠',rhythm:'캐주얼',
  fruit:'액션',maze:'퍼즐',match:'퍼즐',dodge:'액션',golf:'스포츠',versus:'액션',
  lavatower:'타워',icetower:'타워',spacetower:'타워',neontower:'타워',jungletower:'타워',pyramtower:'타워',
  breakout:'액션',balloon:'캐주얼',simon:'퍼즐',catcher:'캐주얼',jumprope:'스포츠'};
-var REC = ['tower','versus','catcher','night','balloon','lavatower','runner','spacetower','kart','treasure','neontower','prison','icetower','tycoon','hardtower'];
+var REC = ['crystaltower','neonhighway','neonbeat','merge2048','midnightgp','gravityflip','tower','versus','catcher','night','balloon','lavatower','runner','spacetower','kart','treasure','neontower','prison','icetower','tycoon','hardtower'];
 var ORDER = ['tower','versus','night','lavatower','runner','spacetower','kart','treasure','neontower','prison','icetower','tycoon','jungletower','hardtower','pyramtower',
  'catcher','balloon','breakout','jumprope','simon','soccer','zombie','fishing','space','pizza','snake','basketball','fruit','memory','golf','plane','match','burger','archery','maze','bowling','rhythm','whack','mining','dodge'];
 GAMES.forEach(function(g,i){
@@ -2601,7 +2740,7 @@ GAMES.sort(function(a,b){ return a._ord - b._ord; });
   });
   if ('serviceWorker' in navigator) {
     try {
-      navigator.serviceWorker.register('data:application/javascript;base64,Lyog67iU66GdIOyblOuTnCDsmKTtlITrnbzsnbgg7LqQ7IucICjruIzrnbzsmrDsoIDroZwg7KeB7KCRIOyXtOyXiOydhCDrlYwg64+Z7J6RKSAqLwp2YXIgQ0FDSEUgPSAnYmxvY2std29ybGQtdjYnOwp2YXIgRklMRVMgPSBbCiAgJy4uL2luZGV4Lmh0bWwnLAogICdjb21tb24uY3NzJywgJ2NvbW1vbi5qcycsICd0aHJlZS5taW4uanMnLCAnbG9vay5qcycsCiAgJ3Rvd2VyLmh0bWwnLCAnbmlnaHQuaHRtbCcsICdoYXJkdG93ZXIuaHRtbCcsICd0cmVhc3VyZS5odG1sJywKICAnbGF2YXRvd2VyLmh0bWwnLCAnaWNldG93ZXIuaHRtbCcsICdzcGFjZXRvd2VyLmh0bWwnLCAnbmVvbnRvd2VyLmh0bWwnLAogICdqdW5nbGV0b3dlci5odG1sJywgJ3B5cmFtdG93ZXIuaHRtbCcsCiAgJ3ByaXNvbi5odG1sJywgJ3J1bm5lci5odG1sJywgJ2thcnQuaHRtbCcsICd0eWNvb24uaHRtbCcsCiAgJ2Zpc2hpbmcuaHRtbCcsICdzb2NjZXIuaHRtbCcsICd6b21iaWUuaHRtbCcsICdtaW5pbmcuaHRtbCcsICdwaXp6YS5odG1sJywKICAncGxhbmUuaHRtbCcsICdzbmFrZS5odG1sJywgJ21lbW9yeS5odG1sJywgJ3doYWNrLmh0bWwnLCAnYXJjaGVyeS5odG1sJywKICAnYnVyZ2VyLmh0bWwnLCAnc3BhY2UuaHRtbCcsICdib3dsaW5nLmh0bWwnLCAnYmFza2V0YmFsbC5odG1sJywgJ3JoeXRobS5odG1sJywKICAnZnJ1aXQuaHRtbCcsICdtYXplLmh0bWwnLCAnbWF0Y2guaHRtbCcsICdkb2RnZS5odG1sJywgJ2dvbGYuaHRtbCcsCiAgJ3ZlcnN1cy5odG1sJywgJ2JyZWFrb3V0Lmh0bWwnLCAnYmFsbG9vbi5odG1sJywgJ3NpbW9uLmh0bWwnLCAnY2F0Y2hlci5odG1sJywgJ2p1bXByb3BlLmh0bWwnLCAnaWNvbi0xOTIucG5nJywgJ2ljb24tNTEyLnBuZycsICdtYW5pZmVzdC53ZWJtYW5pZmVzdCcKXTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbCgKICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IHJldHVybiBjLmFkZEFsbChGSUxFUyk7IH0pCiAgICAgIC50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkKICAgICAgLmNhdGNoKGZ1bmN0aW9uICgpIHt9KQogICk7Cn0pOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2FjdGl2YXRlJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbCgKICAgIGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgICByZXR1cm4gUHJvbWlzZS5hbGwoa2V5cy5tYXAoZnVuY3Rpb24gKGspIHsKICAgICAgICByZXR1cm4gayA9PT0gQ0FDSEUgPyBudWxsIDogY2FjaGVzLmRlbGV0ZShrKTsKICAgICAgfSkpOwogICAgfSkudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLmNsaWVudHMuY2xhaW0oKTsgfSkKICApOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsIGZ1bmN0aW9uIChlKSB7CiAgaWYgKGUucmVxdWVzdC5tZXRob2QgIT09ICdHRVQnKSByZXR1cm47CiAgZS5yZXNwb25kV2l0aCgKICAgIGNhY2hlcy5tYXRjaChlLnJlcXVlc3QpLnRoZW4oZnVuY3Rpb24gKGhpdCkgewogICAgICB2YXIgbmV0ID0gZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyZXMpIHsKICAgICAgICBpZiAocmVzICYmIHJlcy5vaykgewogICAgICAgICAgdmFyIGNvcHkgPSByZXMuY2xvbmUoKTsKICAgICAgICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KGUucmVxdWVzdCwgY29weSk7IH0pOwogICAgICAgIH0KICAgICAgICByZXR1cm4gcmVzOwogICAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7IHJldHVybiBoaXQ7IH0pOwogICAgICByZXR1cm4gaGl0IHx8IG5ldDsKICAgIH0pCiAgKTsKfSk7Cg==').catch(function () {});
+      navigator.serviceWorker.register('data:application/javascript;base64,Lyog67iU66GdIOyblOuTnCDsmKTtlITrnbzsnbgg7LqQ7IucICjruIzrnbzsmrDsoIDroZwg7KeB7KCRIOyXtOyXiOydhCDrlYwg64+Z7J6RKSAqLwp2YXIgQ0FDSEUgPSAnYmxvY2std29ybGQtdjcnOwp2YXIgRklMRVMgPSBbCiAgJy4uL2luZGV4Lmh0bWwnLAogICdjb21tb24uY3NzJywgJ2NvbW1vbi5qcycsICd0aHJlZS5taW4uanMnLCAnbG9vay5qcycsCiAgJ3Rvd2VyLmh0bWwnLCAnbmlnaHQuaHRtbCcsICdoYXJkdG93ZXIuaHRtbCcsICd0cmVhc3VyZS5odG1sJywKICAnbGF2YXRvd2VyLmh0bWwnLCAnaWNldG93ZXIuaHRtbCcsICdzcGFjZXRvd2VyLmh0bWwnLCAnbmVvbnRvd2VyLmh0bWwnLAogICdqdW5nbGV0b3dlci5odG1sJywgJ3B5cmFtdG93ZXIuaHRtbCcsCiAgJ3ByaXNvbi5odG1sJywgJ3J1bm5lci5odG1sJywgJ2thcnQuaHRtbCcsICd0eWNvb24uaHRtbCcsCiAgJ2Zpc2hpbmcuaHRtbCcsICdzb2NjZXIuaHRtbCcsICd6b21iaWUuaHRtbCcsICdtaW5pbmcuaHRtbCcsICdwaXp6YS5odG1sJywKICAncGxhbmUuaHRtbCcsICdzbmFrZS5odG1sJywgJ21lbW9yeS5odG1sJywgJ3doYWNrLmh0bWwnLCAnYXJjaGVyeS5odG1sJywKICAnYnVyZ2VyLmh0bWwnLCAnc3BhY2UuaHRtbCcsICdib3dsaW5nLmh0bWwnLCAnYmFza2V0YmFsbC5odG1sJywgJ3JoeXRobS5odG1sJywKICAnZnJ1aXQuaHRtbCcsICdtYXplLmh0bWwnLCAnbWF0Y2guaHRtbCcsICdkb2RnZS5odG1sJywgJ2dvbGYuaHRtbCcsCiAgJ3ZlcnN1cy5odG1sJywgJ2JyZWFrb3V0Lmh0bWwnLCAnYmFsbG9vbi5odG1sJywgJ3NpbW9uLmh0bWwnLCAnY2F0Y2hlci5odG1sJywgJ2p1bXByb3BlLmh0bWwnLCAnYXJjYWRlLmpzJywgJ2NyeXN0YWx0b3dlci5odG1sJywgJ2RlZXB0b3dlci5odG1sJywgJ2R1c2tjbGlmZi5odG1sJywgJ25lb25oaWdod2F5Lmh0bWwnLCAnZGVzZXJ0Y2FyYXZhbi5odG1sJywgJ2ljZWNhbnlvbi5odG1sJywgJ2NhbnlvbmdsaWRlci5odG1sJywgJ3N0b3JtZHJvbmUuaHRtbCcsICdkcmFnb252YWxsZXkuaHRtbCcsICdza3lsaW5lYnVpbGRlci5odG1sJywgJ2NyeXN0YWxzdGFjay5odG1sJywgJ2hhcmJvcnN0YWNrLmh0bWwnLCAnc2hvb3RpbmdyYW5nZS5odG1sJywgJ2Ryb25laHVudGVyLmh0bWwnLCAnc3RhcnNob290ZXIuaHRtbCcsICduZW9ucG9uZy5odG1sJywgJ2ljZXBvbmcuaHRtbCcsICdzcGFjZXBvbmcuaHRtbCcsICdjYW5ub25mb3J0Lmh0bWwnLCAnY2F0YXB1bHQuaHRtbCcsICdyb2NrZXRwYWQuaHRtbCcsICdjcnlzdGFsZ3VhcmQuaHRtbCcsICdoYXJib3JkZWZlbnNlLmh0bWwnLCAncm9ib3RpbnZhc2lvbi5odG1sJywgJ25lb25iZWF0Lmh0bWwnLCAnZGpzdGFnZS5odG1sJywgJ2RydW1iYXR0bGUuaHRtbCcsICdmaW5kb2RkLmh0bWwnLCAnY2Ftby5odG1sJywgJ2dlbWFwcHJhaXNlci5odG1sJywgJ2NvbG9ydHJpY2suaHRtbCcsICdtYXRocnVzaC5odG1sJywgJ2ZydWl0cXVpei5odG1sJywgJ3RlbXBsZW1hemUuaHRtbCcsICdsYXNlcm1hemUuaHRtbCcsICdpY2VtYXplLmh0bWwnLCAnbWVyZ2UyMDQ4Lmh0bWwnLCAnZ2VtbWVyZ2UuaHRtbCcsICdwbGFuZXRtZXJnZS5odG1sJywgJ3RyZWFzdXJlbWluZS5odG1sJywgJ2xpZ2h0c291dC5odG1sJywgJ2JvbWJkZWZ1c2UuaHRtbCcsICd0aWdodHJvcGUuaHRtbCcsICdzdXJmYmFsYW5jZS5odG1sJywgJ3NwYWNlc2hpcGJhbGFuY2UuaHRtbCcsICdtaWRuaWdodGdwLmh0bWwnLCAnZGVzZXJ0b2Zmcm9hZC5odG1sJywgJ2hhcmJvcnRydWNrLmh0bWwnLCAncm9vZnJ1bm5lci5odG1sJywgJ2p1bmdsZXJ1bi5odG1sJywgJ3RyYWlucnVuLmh0bWwnLCAnZ3Jhdml0eWZsaXAuaHRtbCcsICdjZWlsaW5ncnVubmVyLmh0bWwnLCAnZGltZW5zaW9uZmxpcC5odG1sJywgJ2hvbWVydW4uaHRtbCcsICdmcmVla2ljay5odG1sJywgJ2RhcnRjaGFtcGlvbi5odG1sJywgJ2N1cmxpbmdtYXN0ZXIuaHRtbCcsICdpY2VzdG9uZS5odG1sJywgJ3RyZWFzdXJlcm9sbC5odG1sJywgJ2ljb24tMTkyLnBuZycsICdpY29uLTUxMi5wbmcnLCAnbWFuaWZlc3Qud2VibWFuaWZlc3QnCl07CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignaW5zdGFsbCcsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoCiAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyByZXR1cm4gYy5hZGRBbGwoRklMRVMpOyB9KQogICAgICAudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7IH0pCiAgICAgIC5jYXRjaChmdW5jdGlvbiAoKSB7fSkKICApOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdhY3RpdmF0ZScsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoCiAgICBjYWNoZXMua2V5cygpLnRoZW4oZnVuY3Rpb24gKGtleXMpIHsKICAgICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrKSB7CiAgICAgICAgcmV0dXJuIGsgPT09IENBQ0hFID8gbnVsbCA6IGNhY2hlcy5kZWxldGUoayk7CiAgICAgIH0pKTsKICAgIH0pLnRoZW4oZnVuY3Rpb24gKCkgeyByZXR1cm4gc2VsZi5jbGllbnRzLmNsYWltKCk7IH0pCiAgKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignZmV0Y2gnLCBmdW5jdGlvbiAoZSkgewogIGlmIChlLnJlcXVlc3QubWV0aG9kICE9PSAnR0VUJykgcmV0dXJuOwogIGUucmVzcG9uZFdpdGgoCiAgICBjYWNoZXMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgICAgdmFyIG5ldCA9IGZldGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAocmVzKSB7CiAgICAgICAgaWYgKHJlcyAmJiByZXMub2spIHsKICAgICAgICAgIHZhciBjb3B5ID0gcmVzLmNsb25lKCk7CiAgICAgICAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChlLnJlcXVlc3QsIGNvcHkpOyB9KTsKICAgICAgICB9CiAgICAgICAgcmV0dXJuIHJlczsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gaGl0OyB9KTsKICAgICAgcmV0dXJuIGhpdCB8fCBuZXQ7CiAgICB9KQogICk7Cn0pOwo=').catch(function () {});
     } catch (err) {}
   }
   function installStepsHtml() {
