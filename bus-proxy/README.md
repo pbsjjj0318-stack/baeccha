@@ -85,6 +85,8 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 
 - 주소: `https://bus-proxy.pbsjjj0318.workers.dev/yeongyang/` — 로그인 없이 링크만 열면 된다.
 - 화면: 사진을 고르면 최대 1600px·JPG 품질 0.8로 줄여 미리보기 → 「이 사진 올리기」 → Worker 대기열(Durable Object `PushStore`)에 저장.
+  미리보기 아래 「↻ 돌리기」는 누를 때마다 시계 방향 90°씩 돌리고(4번이면 제자리), 돌린 가로·세로 그대로 캔버스에 다시 그려 올린다.
+  휴대폰 사진의 EXIF 방향은 브라우저(`createImageBitmap(..., {imageOrientation:"from-image"})`, 안 되면 `<img>` 자동 보정)가 맞춘 상태로 그린다.
   아래 「최근 올라간 사진」 칸은 그동안 처리된 사진 날짜·시각을 보여 준다.
 - **전체 사진 보기** (`/yeongyang/all`) — 드라이브 「식단 사진」 폴더의 사진 전체를 앱 안에서 날짜 최신순 2열 그리드로 보고,
   사진을 누르면 화면 가득 크게 본다(오버레이, 이전/다음). 첫 화면의 「🖼️ 전체 사진 보기」 버튼이 여기로 온다(드라이브로 나가지 않는다).

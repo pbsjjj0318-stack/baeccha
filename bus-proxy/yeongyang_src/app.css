@@ -114,6 +114,16 @@ body {
   border: 2px solid #9fd3b8;
 }
 .hint { margin: 12px 0 0; text-align: center; font-size: 17px; color: var(--ink-soft); }
+.btn-rotate {
+  background: #fff7e8;
+  color: #7a4a00;
+  font-size: 28px;
+  padding: 18px 12px;
+  margin-top: 14px;
+  border: 2px solid #f0c27a;
+  box-shadow: 0 4px 0 #e0b36a;
+}
+.btn-rotate[disabled] { opacity: 0.6; }
 .btn-back {
   background: #fff;
   color: var(--green-dark);

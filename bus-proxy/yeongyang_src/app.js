@@ -1,7 +1,7 @@
 /* 영양실 통합 관리 — 첫 화면(식단 사진 올리기)
  *
- * 하는 일: 사진 고르기 → 최대 1600px·JPG 품질 0.8 로 줄여 미리보기 → 「올리기」를 누르면
- * 같은 출처의 /yeongyang/api/photo/upload 로 보낸다. 실제 구글 드라이브 반영은
+ * 하는 일: 사진 고르기 → 최대 1600px·JPG 품질 0.8 로 줄여 미리보기 → 「↻ 돌리기」로 시계 방향 90°씩 돌리기
+ * → 「올리기」를 누르면 같은 출처의 /yeongyang/api/photo/upload 로 보낸다. 실제 구글 드라이브 반영은
  * scheduled action(🍱-영양실-식단-사진-업로드)이 10분 안에 맡는다.
  */
 (function () {
@@ -14,7 +14,7 @@
 
   function $(id) { return document.getElementById(id); }
 
-  var state = { blob: null, dataUrl: "", date: "", busy: false };
+  var state = { img: null, blob: null, dataUrl: "", date: "", busy: false, rotate: 0, rendering: false, width: 0, height: 0 };
 
   /* ── 날짜 (한국 시간 기준) ── */
   function kstToday() {
@@ -54,47 +54,74 @@
   }
   function updatePreviewNote() {
     var kb = state.blob ? Math.max(1, Math.round(state.blob.size / 1024)) : 0;
+    var dim = state.width && state.height ? " · " + state.width + "×" + state.height : "";
     $("previewNote").textContent =
-      shortDate($("dateInput").value) + " 사진으로 들어가요 (" + kb + "KB)";
+      shortDate($("dateInput").value) + " 사진으로 들어가요 (" + kb + "KB" + dim + ")";
   }
 
-  /* ── 사진 줄이기 (최대 1600px, JPEG) ── */
-  function compress(file) {
+  /* ── 사진 읽기 — 휴대폰 사진의 EXIF 방향도 맞춘 상태로 그려지게 한다 ── */
+  function loadImageElement(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var idx = 0;
-        function attempt() {
-          try {
-            var side = TRIES[idx][0], q = TRIES[idx][1];
-            var w = img.naturalWidth, h = img.naturalHeight;
-            if (!w || !h) throw new Error("empty");
-            var scale = Math.min(1, side / Math.max(w, h));
-            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-            var c = document.createElement("canvas");
-            c.width = cw; c.height = ch;
-            var ctx = c.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, cw, ch);
-            ctx.drawImage(img, 0, 0, cw, ch);
-            c.toBlob(function (blob) {
-              if (!blob) { URL.revokeObjectURL(url); reject(new Error("encode")); return; }
-              if (blob.size > MAX_BYTES && idx < TRIES.length - 1) { idx++; attempt(); return; }
-              var fr = new FileReader();
-              fr.onload = function () {
-                URL.revokeObjectURL(url);
-                resolve({ blob: blob, dataUrl: String(fr.result), width: cw, height: ch });
-              };
-              fr.onerror = function () { URL.revokeObjectURL(url); reject(new Error("read")); };
-              fr.readAsDataURL(blob);
-            }, "image/jpeg", q);
-          } catch (e) { URL.revokeObjectURL(url); reject(e); }
-        }
-        attempt();
+        URL.revokeObjectURL(url);
+        if (!img.naturalWidth || !img.naturalHeight) { reject(new Error("empty")); return; }
+        resolve({ src: img, width: img.naturalWidth, height: img.naturalHeight });
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("decode")); };
       img.src = url;
+    });
+  }
+  function loadImage(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+        if (!bmp.width || !bmp.height) throw new Error("empty");
+        return { src: bmp, width: bmp.width, height: bmp.height };
+      }).catch(function () {
+        return loadImageElement(file);
+      });
+    }
+    return loadImageElement(file);
+  }
+
+  /* ── 사진 줄이기 + 돌리기 (시계 방향 90°×rotate, 최대 1600px, JPEG) ── */
+  function renderImage(photo, rotate) {
+    return new Promise(function (resolve, reject) {
+      var idx = 0;
+      var w0 = photo.width, h0 = photo.height;
+      if (!w0 || !h0) { reject(new Error("empty")); return; }
+      var odd = (rotate % 2) === 1;
+      var sideW = odd ? h0 : w0, sideH = odd ? w0 : h0;   // 돌린 뒤 가로·세로
+      function attempt() {
+        try {
+          var side = TRIES[idx][0], q = TRIES[idx][1];
+          var scale = Math.min(1, side / Math.max(sideW, sideH));
+          var cw = Math.max(1, Math.round(sideW * scale)), ch = Math.max(1, Math.round(sideH * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          var ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.save();
+          ctx.translate(cw / 2, ch / 2);
+          ctx.rotate(rotate * Math.PI / 2);
+          var dw = w0 * scale, dh = h0 * scale;
+          ctx.drawImage(photo.src, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+          c.toBlob(function (blob) {
+            if (!blob) { reject(new Error("encode")); return; }
+            if (blob.size > MAX_BYTES && idx < TRIES.length - 1) { idx++; attempt(); return; }
+            var fr = new FileReader();
+            fr.onload = function () {
+              resolve({ blob: blob, dataUrl: String(fr.result), width: cw, height: ch });
+            };
+            fr.onerror = function () { reject(new Error("read")); };
+            fr.readAsDataURL(blob);
+          }, "image/jpeg", q);
+        } catch (e) { reject(e); }
+      }
+      attempt();
     });
   }
 
@@ -117,7 +144,8 @@
     $("uploadBtn").disabled = false;
   }
   function resetPicker() {
-    state.blob = null; state.dataUrl = "";
+    state.img = null; state.blob = null; state.dataUrl = "";
+    state.rotate = 0; state.width = 0; state.height = 0;
     $("previewImg").removeAttribute("src");
     $("previewArea").hidden = true;
     $("pickArea").hidden = false;
@@ -129,15 +157,42 @@
     e.target.value = "";
     if (!f) return;
     showResult(null);
+    state.rotate = 0;
     $("progress").hidden = false;
     $("progress").textContent = "사진을 준비하는 중이에요…";
-    compress(f).then(function (r) {
+    loadImage(f).then(function (photo) {
+      state.img = photo;
+      return renderImage(photo, 0);
+    }).then(function (r) {
       $("progress").hidden = true;
       state.blob = r.blob; state.dataUrl = r.dataUrl;
+      state.width = r.width; state.height = r.height;
       showPreview();
     }).catch(function () {
       $("progress").hidden = true;
+      state.img = null;
       showResult("error", "사진을 읽지 못했어요", "다른 사진을 골라 다시 해 주세요.");
+    });
+  });
+
+  /* ── 돌리기 — 누를 때마다 시계 방향 90° (4번이면 제자리) ── */
+  $("rotateBtn").addEventListener("click", function () {
+    if (state.rendering || state.busy || !state.img) return;
+    state.rendering = true;
+    $("rotateBtn").disabled = true;
+    showResult(null);
+    var next = (state.rotate + 1) % 4;
+    renderImage(state.img, next).then(function (r) {
+      state.rotate = next;
+      state.blob = r.blob; state.dataUrl = r.dataUrl;
+      state.width = r.width; state.height = r.height;
+      $("previewImg").src = state.dataUrl;
+      updatePreviewNote();
+    }).catch(function () {
+      showResult("error", "사진을 돌리지 못했어요", "다시 한 번 눌러 주세요.");
+    }).then(function () {
+      state.rendering = false;
+      $("rotateBtn").disabled = false;
     });
   });
 
