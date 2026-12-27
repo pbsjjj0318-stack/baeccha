@@ -3527,7 +3527,7 @@
         '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
         '<h2 class="locktitle">비밀번호 확인</h2>' +
         '<p class="locksub">연락처 파일을 풀려면 관리 비밀번호를 한 번 더 입력해 주세요</p>' +
-        '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
+        '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
         '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
     } else {
@@ -3557,9 +3557,16 @@
     var alarmBtn = $('#alarmToggle');
     if (alarmBtn) alarmBtn.addEventListener('click', alarmToggleClick);
     var alarmLeadInp = $('#alarmLeadInput');
-    if (alarmLeadInp) alarmLeadInp.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); alarmLeadSave(); try { alarmLeadInp.blur(); } catch (err) {} }
-    });
+    if (alarmLeadInp) {
+      alarmLeadInp.addEventListener('input', function () {
+        var d = String(alarmLeadInp.value || '').replace(/[^0-9]/g, '').slice(0, 2);
+        if (alarmLeadInp.value !== d) alarmLeadInp.value = d;
+      });
+      alarmLeadInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); alarmLeadSave(); try { alarmLeadInp.blur(); } catch (err) {} }
+      });
+      alarmLeadInp.addEventListener('change', function () { alarmLeadSave(); });
+    }
     $('#sheetWrap').addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.getAttribute && t.getAttribute('data-close')) closeSheet();
@@ -4113,7 +4120,7 @@
       storeSet(ALARM_LEAD_KEY, String(S.alarm.lead));
       storeSet(ALARM_KEY, 'on');
       S.alarm.state = 'on';
-      S.alarm.note = '켜졌어요. 저녁에 다음 날 출발 ' + S.alarm.lead + '분 전 알람을 폰 시계에 넣어 둘게요.';
+      S.alarm.note = '켜졌어요. 출발 ' + S.alarm.lead + '분 전에 울려요.';
       S.alarm.noteKind = 'ok';
     }).catch(function (e) {
       S.alarm.state = 'off';
@@ -4129,7 +4136,7 @@
     pushJson('/push/pref', alarmPrefBody(false)).then(function () {
       storeSet(ALARM_KEY, 'off');
       S.alarm.state = 'off';
-      S.alarm.note = '껐어요. 넣어 둔 알람도 끌게요.';
+      S.alarm.note = '껐어요.';
       S.alarm.noteKind = 'ok';
     }).catch(function (e) {
       alarmNote('끄지 못했어요: ' + alarmErrText(e), 'err');

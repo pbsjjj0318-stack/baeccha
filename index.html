@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=190">
+<link rel="stylesheet" href="app.css?v=191">
 </head>
 <body>
 
@@ -47,7 +47,7 @@
     <div class="alarmlead" id="alarmLeadRow" hidden>
       <label class="alarmlead-label" for="alarmLeadInput">출발 몇 분 전에 울릴까요</label>
       <span class="alarmlead-box">
-        <input id="alarmLeadInput" class="alarmlead-input" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="60" step="1" value="5" enterkeyhint="done" autocomplete="off" aria-label="출발 몇 분 전에 울릴지 (1~60분)">
+        <input id="alarmLeadInput" class="alarmlead-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="5" enterkeyhint="done" name="alarm-lead-min" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" aria-label="출발 몇 분 전에 울릴지 (1~60분)">
         <span class="alarmlead-unit">분 전</span>
       </span>
     </div>
@@ -122,7 +122,7 @@
       <div class="lockico" aria-hidden="true">🔒</div>
       <h2 class="locktitle">관리자 잠금</h2>
       <p class="locksub">비밀번호를 입력해 주세요</p>
-      <input id="adminPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">
+      <input id="adminPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">
       <button id="adminGo" class="lockbtn" type="button">확인</button>
       <p class="lockerr" id="adminErr" hidden>비밀번호가 맞지 않습니다.</p>
     </div>
@@ -343,6 +343,6 @@
   </div>
 </div>
 
-<script src="app.js?v=190"></script>
+<script src="app.js?v=191"></script>
 </body>
 </html>
