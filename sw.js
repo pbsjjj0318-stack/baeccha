@@ -1,6 +1,6 @@
 /* 대진여객 배차 — 오프라인에서도 열리도록 최소 캐시만 둡니다. (네트워크 우선) */
-var CACHE = 'dj-baeccha-v190';
-var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=190', 'app.js?v=190', 'manifest.json',
+var CACHE = 'dj-baeccha-v189';
+var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=189', 'app.js?v=189', 'manifest.json',
   'data/monthly-2026-12.json', 'data/monthly-2027-01.json',
   'data/vehicle-class.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
@@ -50,40 +50,4 @@ self.addEventListener('fetch', function (e) {
       });
     })
   );
-});
-
-/* ===== 출발 전 알림 (2026-12-27, v190) — bus-proxy 워커가 보낸 웹푸시를 폰 알림으로 띄운다 =====
-   페이로드 예: {"title":"🚌 09:56 출발 5분 전","body":"189-1 · 1864호 · 3회차","tag":"…","url":"./"} */
-self.addEventListener('push', function (e) {
-  var data = {};
-  try {
-    data = e.data ? e.data.json() : {};
-  } catch (err) {
-    try { data = { body: e.data ? e.data.text() : '' }; } catch (err2) { data = {}; }
-  }
-  if (!data || typeof data !== 'object') data = {};
-  var title = data.title || '🚌 출발 알림';
-  var tag = data.tag || 'dj-alarm';
-  var opts = {
-    body: data.body || '',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
-    tag: tag,
-    renotify: true,
-    vibrate: [200, 100, 200],
-    data: { url: data.url || './' }
-  };
-  e.waitUntil(self.registration.showNotification(title, opts));
-});
-
-self.addEventListener('notificationclick', function (e) {
-  e.notification.close();
-  var target = (e.notification.data && e.notification.data.url) || './';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) {
-      var c = list[i];
-      if (c.url && c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) return c.focus();
-    }
-    return self.clients.openWindow(target);
-  }));
 });
