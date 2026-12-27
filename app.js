@@ -4120,7 +4120,7 @@
       storeSet(ALARM_LEAD_KEY, String(S.alarm.lead));
       storeSet(ALARM_KEY, 'on');
       S.alarm.state = 'on';
-      S.alarm.note = '출발 시간 ' + S.alarm.lead + '분 전 알람이 울립니다.';
+      S.alarm.note = '';
       S.alarm.noteKind = 'ok';
     }).catch(function (e) {
       S.alarm.state = 'off';
@@ -4136,7 +4136,7 @@
     pushJson('/push/pref', alarmPrefBody(false)).then(function () {
       storeSet(ALARM_KEY, 'off');
       S.alarm.state = 'off';
-      S.alarm.note = '알람이 꺼졌어요.';
+      S.alarm.note = '';
       S.alarm.noteKind = 'ok';
     }).catch(function (e) {
       alarmNote('끄지 못했어요: ' + alarmErrText(e), 'err');
@@ -4162,7 +4162,7 @@
       var saved = (j && j.lead) || v;
       S.alarm.lead = saved;
       storeSet(ALARM_LEAD_KEY, String(saved));
-      S.alarm.note = '출발 시간 ' + saved + '분 전 알람이 울립니다.';
+      S.alarm.note = '';
       S.alarm.noteKind = 'ok';
     }).catch(function (e) {
       S.alarm.note = '바꾸지 못했어요: ' + alarmErrText(e);
