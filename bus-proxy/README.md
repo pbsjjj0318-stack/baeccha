@@ -77,6 +77,10 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
   폰 크롬으로 열어 `출발 전 알림` 을 켜고 `테스트 알림 보내기` 를 누르면 된다.
 - 원본은 워크스페이스 `work/baeccha-alarm-preview/` 에 두고, 고친 뒤 `tests/baeccha_build_preview_assets.py` 로
   `preview_assets.js` 를 다시 만든다.
+- 웹 푸시 진단 페이지 `https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/diag.html` (`work/baeccha-alarm-preview/diag.html`):
+  알림 권한·서비스워커·PushManager 상태 카드와 ① 권한/SW 준비, ② 즉시 로컬 알림, ③ 서버 푸시 시험 버튼, 진단 로그 복사.
+  `sw.js` 의 `push` 핸들러는 수신·성공·실패를 열려 있는 `/alarm-test/` 창에 `postMessage`(
+  `dj-push-received`·`dj-show-ok`·`dj-show-err`)로 알린다.
 
 ## 영양실 통합 관리 (`/yeongyang/`) — 2026-12-27 추가
 
