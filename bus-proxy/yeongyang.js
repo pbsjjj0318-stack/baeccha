@@ -20,6 +20,9 @@
 //      POST photo/done     {id, key, fileId?, replaced?}         → 대기에서 빼고 최근 목록에 남기기 (열쇠 필요)
 //      GET  photo/recent                                         → 최근 올라간 사진 목록 (화면 표시용, 열쇠 없음)
 //      POST photo/forget   {date, key}                           → 최근 목록에서 그 날짜 기록 빼기 (열쇠 필요)
+//      POST photo/delete   {id, name, date}                      → 사진 삭제 대기열에 넣기 (열쇠 없음 — 링크만 아는 사람)
+//      GET  photo/deletes?key=…                                  → 삭제 대기 중인 사진 목록 (열쇠 필요)
+//      POST photo/deletes/done     {id, key}                     → 처리한 삭제 항목을 대기열에서 빼기 (열쇠 필요)
 //   열쇠의 SHA-256 해시만 이 파일에 둔다(저장소가 공개라 값 자체는 워크스페이스 파일에만).
 //   실제 드라이브 업로드는 scheduled action 🍱-영양실-식단-사진-업로드 가 10분마다 대기열을 비운다.
 //
@@ -52,6 +55,8 @@ const KEY_SHA256 = "59c5bab5e55ccfc3b7e01ce28c6031d8efaba3db98ef39cbfef8f416b34f
 
 const PHOTO_MAX_BYTES = 1500000;   // 줄인 사진 한 장 최대(약 1.5MB). DO 저장 값 한도(2MB) 안쪽.
 const PHOTO_MAX_QUEUE = 12;
+const PHOTO_DEL_MAX_QUEUE = 200;    // 삭제 대기열 최대 개수
+const PHOTO_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;   // 구글 드라이브 파일 id 모양
 
 /* ── 도우미 ── */
 function pageHeaders(extra) {
@@ -201,7 +206,9 @@ function parseDriveFolder(html) {
   return items;
 }
 
-/* 전체 사진 목록 — 드라이브 공개 폴더를 그때그때 읽어 최신 목록을 돌려준다 (열쇠 없음) */
+/* 전체 사진 목록 — 드라이브 공개 폴더를 그때그때 읽어 최신 목록을 돌려준다 (열쇠 없음).
+ * 삭제 대기열에 들어 있는 id(곧 휴지통으로 갈 사진)는 목록에서 빼서 화면에 바로 사라지게 한다.
+ * 같은 날짜에 새 사진을 올려 fileId 가 달라지면 새 id 는 대기열에 없으니 그대로 보인다. */
 async function photoAll(request, env, url, callStore) {
   let html = "";
   try {
@@ -220,7 +227,12 @@ async function photoAll(request, env, url, callStore) {
   if (html.indexOf("flip-entries") < 0) {
     return apiJson({ ok: false, error: "사진 목록을 읽지 못했어요. 잠시 뒤에 다시 해 주세요." }, 502);
   }
-  const items = parseDriveFolder(html);
+  let items = parseDriveFolder(html);
+  const dq = await callStore(env, "yy_photo_del_list", {});
+  const delIds = new Set((dq.data.items || []).map((x) => x && x.id).filter(Boolean));
+  if (delIds.size) {
+    items = items.filter((x) => !delIds.has(x.id));
+  }
   return apiJson({ ok: true, count: items.length, items }, 200);
 }
 
@@ -240,6 +252,43 @@ async function photoForget(request, env, url, callStore) {
   return apiJson({ ok: true, removed: r.data.removed || 0 }, 200);
 }
 
+/* 사진 삭제 요청 — 전체 사진 보기 화면의 「🗑 이 사진 삭제」 버튼이 부른다 (열쇠 없음).
+ * 여기서는 대기열에 넣기만 하고, 실제 드라이브 휴지통 이동은 정기 작업(일꾼 스크립트)이 안전 확인 후 한다. */
+async function photoDelete(request, env, url, callStore) {
+  if (Number(request.headers.get("Content-Length") || 0) > 20000) {
+    return apiJson({ ok: false, error: "요청이 너무 커요." }, 413);
+  }
+  let body = null;
+  try { body = await request.json(); } catch (e) { body = null; }
+  if (!body || typeof body !== "object") return apiJson({ ok: false, error: "요청 내용이 비어 있어요." }, 400);
+  const id = String(body.id || "").trim();
+  const name = String(body.name || "").trim();
+  const date = String(body.date || "").trim();
+  if (!PHOTO_ID_RE.test(id)) return apiJson({ ok: false, error: "사진 번호가 올바르지 않아요." }, 400);
+  if (!/^\d{6}$/.test(date) || !validYymmdd(date)) return apiJson({ ok: false, error: "날짜가 올바르지 않아요." }, 400);
+  if (!/^\d{6}\.jpg$/.test(name) || name !== date + ".jpg") return apiJson({ ok: false, error: "사진 이름이 올바르지 않아요." }, 400);
+  const r = await callStore(env, "yy_photo_del_enqueue", { id, name, date });
+  if (r.status !== 200) return apiJson({ ok: false, error: r.data.error || "잠시 문제가 생겼어요." }, r.status);
+  return apiJson({ ok: true, id, queued: true, already: !!r.data.already, pending: r.data.pending || 0 }, 200);
+}
+
+async function photoDeletes(request, env, url, callStore) {
+  if (!(await keyOk(url, request))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
+  const r = await callStore(env, "yy_photo_del_list", {});
+  return apiJson({ ok: true, items: r.data.items || [], now: r.data.now || Date.now() }, 200);
+}
+
+async function photoDeleteDone(request, env, url, callStore) {
+  let body = null;
+  try { body = await request.json(); } catch (e) { body = null; }
+  if (!body || typeof body !== "object") return apiJson({ ok: false, error: "요청 내용이 비어 있어요." }, 400);
+  if (!(await keyOk(url, request, body.key))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
+  const id = String(body.id || "").trim();
+  if (!PHOTO_ID_RE.test(id)) return apiJson({ ok: false, error: "사진 번호가 없어요." }, 400);
+  const r = await callStore(env, "yy_photo_del_done", { id });
+  return apiJson({ ok: true, removed: !!r.data.removed, remaining: r.data.remaining || 0 }, 200);
+}
+
 /* API 표 — "메서드 경로": 처리기. 새 기능은 여기에 한 줄씩 추가한다. */
 export const API_ROUTES = {
   "POST photo/upload": photoUpload,
@@ -249,6 +298,9 @@ export const API_ROUTES = {
   "GET photo/recent": photoRecent,
   "GET photo/all": photoAll,
   "POST photo/forget": photoForget,
+  "POST photo/delete": photoDelete,
+  "GET photo/deletes": photoDeletes,
+  "POST photo/deletes/done": photoDeleteDone,
 };
 
 /* ── /yeongyang/* 진입점 ── */
@@ -291,6 +343,7 @@ export async function handleYeongyang(request, env, url, callStore) {
 const IDX_KEY = "yy_photo_index";
 const ITEM_PREFIX = "yy_photo:";
 const HIST_KEY = "yy_photo_history";
+const DEL_KEY = "yy_photo_deletes";
 
 export async function yeongyangStoreAction(action, body, st, jsonRes) {
   if (typeof action !== "string" || action.slice(0, 3) !== "yy_") return null;
@@ -357,6 +410,34 @@ export async function yeongyangStoreAction(action, body, st, jsonRes) {
     const rest = hist.filter((x) => x.date !== String(body.date || ""));
     await st.put(HIST_KEY, rest);
     return jsonRes({ ok: true, removed: hist.length - rest.length });
+  }
+
+  /* ── 사진 삭제 대기열 — 전체 사진 보기에서 지운 사진. 정기 작업이 확인 후 휴지통으로 옮긴다 ── */
+  if (action === "yy_photo_del_enqueue") {
+    const id = String(body.id || "");
+    const list = ((await st.get(DEL_KEY)) || []).slice();
+    if (list.some((x) => x.id === id)) {
+      return jsonRes({ ok: true, id, already: true, pending: list.length });
+    }
+    if (list.length >= PHOTO_DEL_MAX_QUEUE) {
+      return jsonRes({ error: "삭제할 사진이 너무 많이 쌓여 있어요. 잠시 뒤에 다시 해 주세요." }, 429);
+    }
+    list.push({ id, name: String(body.name || ""), date: String(body.date || ""), requestedAt: Date.now() });
+    await st.put(DEL_KEY, list);
+    return jsonRes({ ok: true, id, already: false, pending: list.length });
+  }
+
+  if (action === "yy_photo_del_list") {
+    const list = ((await st.get(DEL_KEY)) || []).slice().sort((a, b) => (a.requestedAt || 0) - (b.requestedAt || 0));
+    return jsonRes({ ok: true, items: list, now: Date.now() });
+  }
+
+  if (action === "yy_photo_del_done") {
+    const id = String(body.id || "");
+    const list = (await st.get(DEL_KEY)) || [];
+    const rest = list.filter((x) => x.id !== id);
+    if (rest.length !== list.length) await st.put(DEL_KEY, rest);
+    return jsonRes({ ok: true, removed: rest.length !== list.length, remaining: rest.length });
   }
 
   return jsonRes({ error: "unknown action" }, 404);

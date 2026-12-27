@@ -27,7 +27,7 @@
 
   <footer class="foot">
     구글 드라이브 <b>「식단 사진」</b> 폴더에 있는 사진을 최신 날짜부터 보여 줘요.<br>
-    사진을 누르면 크게 볼 수 있어요.
+    사진을 누르면 크게 볼 수 있고, 크게 본 화면에서 사진을 지울 수도 있어요.
   </footer>
 
 </main>
@@ -47,7 +47,26 @@
     <button id="viewerPrev" class="btn viewer-btn" type="button">◀ 이전</button>
     <button id="viewerNext" class="btn viewer-btn" type="button">다음 ▶</button>
   </div>
+  <div class="viewer-foot">
+    <button id="viewerDelete" class="btn viewer-del" type="button">🗑 이 사진 삭제</button>
+  </div>
 </div>
+
+<div id="delModal" class="del-modal" hidden role="dialog" aria-modal="true" aria-labelledby="delTitle" aria-describedby="delDesc">
+  <div class="del-sheet">
+    <div class="del-icon" aria-hidden="true">🗑</div>
+    <h2 id="delTitle" class="del-title">이 사진을 지울까요?</h2>
+    <p id="delDesc" class="del-desc">지우면 드라이브 휴지통으로 옮겨져요.</p>
+    <p id="delFile" class="del-file"></p>
+    <p id="delErr" class="del-err" role="alert" hidden></p>
+    <div class="del-actions">
+      <button id="delCancel" class="btn del-cancel" type="button">취소</button>
+      <button id="delOk" class="btn del-ok" type="button">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="/yeongyang/all.js"></script>
 </body>

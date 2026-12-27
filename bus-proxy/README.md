@@ -99,6 +99,10 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 - **전체 사진 보기** (`/yeongyang/all`) — 드라이브 「식단 사진」 폴더의 사진 전체를 앱 안에서 날짜 최신순 2열 그리드로 보고,
   사진을 누르면 화면 가득 크게 본다(오버레이, 이전/다음). 첫 화면의 「🖼️ 전체 사진 보기」 버튼이 여기로 온다(드라이브로 나가지 않는다).
   목록은 worker 가 공개 폴더의 `embeddedfolderview` HTML(로그인 없음)을 읽어 파싱하고, 그림은 `lh3.googleusercontent.com/d/<id>=w400`(크게 보기 `=w1600`)을 쓴다.
+- **사진 삭제** — 크게 보기 아래 「🗑 이 사진 삭제」 → 앱 안 확인 모달(「12월 27일 (일) 사진을 지울까요? / 지우면 드라이브 휴지통으로 옮겨져요.」, 큰 「취소」·빨간 「삭제」) →
+  `POST /yeongyang/api/photo/delete` 로 삭제 대기열에 넣는다. 성공하면 목록에서 바로 빼고 다음 사진으로 넘어가며 안내 띠를 띄운다.
+  실제 드라이브 이동은 scheduled action 이 드라이브에서 파일을 읽기 전용으로 확인(「식단 사진」 폴더 안·`YYMMDD.jpg`)한 뒤 휴지통(`gog drive delete --force`, `--permanent` 금지)으로만 옮긴다.
+  대기열에 있는 id 는 `photo/all` 목록에서 빠지고, 같은 날짜에 새 사진을 올려 fileId 가 달라지면 새 사진은 그대로 보인다.
 - 실제 구글 드라이브 「식단 사진」 폴더 업로드는 scheduled action `🍱-영양실-식단-사진-업로드` 가 10분마다 대기열을 보고 맡는다.
   파일 이름은 `YYMMDD.jpg`. 같은 이름이 이미 있으면 새 파일을 올린 뒤 옛 파일을 휴지통으로 옮긴다.
 - 코드 구조
@@ -118,6 +122,9 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 | `GET /yeongyang/api/photo/recent` | 최근 처리된 사진 목록 (열쇠 없음) |
 | `GET /yeongyang/api/photo/all` | 드라이브 「식단 사진」 폴더의 사진 전체 목록 `{id, name, date}` 최신순 (열쇠 없음) |
 | `POST /yeongyang/api/photo/forget` | `{date, key}` 최근 목록에서 그 날짜 기록 빼기 (열쇠 필요) |
+| `POST /yeongyang/api/photo/delete` | `{id, name, date}` 사진 삭제 대기열에 넣기 (열쇠 없음 — 형식 검증 후) |
+| `GET /yeongyang/api/photo/deletes?key=…` | 삭제 대기 중인 사진 목록 (열쇠 필요) |
+| `POST /yeongyang/api/photo/deletes/done` | `{id, key}` 처리한 삭제 항목을 대기열에서 빼기 (열쇠 필요) |
 
 ## 배포
 
