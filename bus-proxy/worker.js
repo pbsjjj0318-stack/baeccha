@@ -11,7 +11,7 @@
 // - 앱(https://pbsjjj0318-stack.github.io)에서만 CORS 를 허용한다.
 // - /alarm-test/ = 알림 UI 미리보기(라이브 Pages 에는 올리지 않는다). v190 앱 파일을 여기서만 내보낸다.
 
-import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW } from "./preview_assets.js";
+import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW, PREVIEW_INTENT } from "./preview_assets.js";
 
 const PREVIEW_PREFIX = "/alarm-test/";
 
@@ -465,6 +465,7 @@ async function handlePreview(request, url) {
   const rel = decodeURIComponent(url.pathname.slice(PREVIEW_PREFIX.length) || "index.html");
   const txt = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
   if (rel === "" || rel === "index.html") return new Response(PREVIEW_INDEX, { headers: txt });
+  if (rel === "intent.html") return new Response(PREVIEW_INTENT, { headers: txt });
   if (rel === "app.js") return new Response(PREVIEW_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } });
   if (rel === "app.css") return new Response(PREVIEW_CSS, { headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" } });
   if (rel === "sw.js") return new Response(PREVIEW_SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
