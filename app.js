@@ -23,6 +23,11 @@
   var LIVE_PROXY_DEFAULT = 'https://bus-proxy.pbsjjj0318.workers.dev';   // 인증키 없는 공개 중계 서버(CORS는 이 앱 도메인만 허용). 저장값이 없으면 이 주소를 쓴다
   var LIVE_PROXY_OFF = 'off';                    // 🔌 설정에서 '연결 해제'를 누른 상태를 이 기기에 기억하는 표시
   var LIVE_ROUTES = ['189-1', '115-1', '129-1', '189', '187'];
+  var ALARM_KEY = 'dj_alarm_v1';                 // 출발 전 알림 스위치 기억 ('on' | 'off')
+  var ALARM_LEAD_KEY = 'dj_alarm_lead_v1';       // 출발 몇 분 전에 알릴지 (1~60, 기본 5)
+  var ALARM_DEVICE_KEY = 'dj_device_v1';         // 이 기기 식별자 (알림 구독용)
+  var PUSH_API = LIVE_PROXY_DEFAULT;             // 알림 구독·테스트도 bus-proxy 워커로 보낸다
+  var ALARM_LEAD_DEFAULT = 5, ALARM_LEAD_MIN = 1, ALARM_LEAD_MAX = 60;
 
   var S = {
     person: null,
@@ -41,6 +46,7 @@
     live: { route: '189-1', auto: false, loading: false, lastAt: '', err: '', info: '', cars: [],
       map: null, layer: null, mapLoading: false, mapFailed: false, mapRetry: false, timer: null, lastFetchMs: 0, _leafletP: null },
     open: null,
+    alarm: { state: 'off', busy: false, pending: '', testing: false, saving: false, note: '', noteKind: '', lead: ALARM_LEAD_DEFAULT, sub: null },
     setupMe: false,     // 이름 시트가 '내 이름 고르기' 모드인지
     popupDate: null,    // 전체 조회 달력에서 날짜를 눌러 연 '내 배차' 팝업의 날짜
     popupKey: null,     // 팝업 본문을 다시 그릴 필요가 있는지 비교하는 값
@@ -3547,6 +3553,13 @@
   /* ---------------- 이벤트 ---------------- */
   function wire() {
     $('#personBtn').addEventListener('click', function () { openSheet(); });
+    /* 출발 전 알람 스위치·몇 분 전 저장 */
+    var alarmBtn = $('#alarmToggle');
+    if (alarmBtn) alarmBtn.addEventListener('click', alarmToggleClick);
+    var alarmLeadInp = $('#alarmLeadInput');
+    if (alarmLeadInp) alarmLeadInp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); alarmLeadSave(); try { alarmLeadInp.blur(); } catch (err) {} }
+    });
     $('#sheetWrap').addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.getAttribute && t.getAttribute('data-close')) closeSheet();
@@ -4009,6 +4022,167 @@
 
   }
 
+  /* ---------------- 출발 전 알람 (2026-12-27, v190) ----------------
+     내 배차 맨 위 오른쪽 스위치로 켜고 끈다. 켜 두면 콩이가 저녁에 다음 날 '내 회차'
+     출발 N분 전 알람을 폰 시계에 넣고, 끄면 넣어 둔 알람을 끈다.
+     스위치 상태·몇 분 전은 bus-proxy 워커(/push/pref)에 이름별로 보관하고 이 폰에도 기억한다. */
+  function alarmHttpOk() {
+    return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  }
+  function alarmSupported() { return alarmHttpOk(); }
+  function alarmDeviceId() {
+    var id = storeGet(ALARM_DEVICE_KEY);
+    if (!id) {
+      id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      storeSet(ALARM_DEVICE_KEY, id);
+    }
+    return id;
+  }
+  function alarmLeadFromStore() {
+    var v = parseInt(storeGet(ALARM_LEAD_KEY), 10);
+    if (!isFinite(v) || v < ALARM_LEAD_MIN || v > ALARM_LEAD_MAX) return ALARM_LEAD_DEFAULT;
+    return v;
+  }
+  function pushJson(path, body) {
+    return fetch(PUSH_API + path, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      cache: 'no-store'
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error((j && j.error) || ('서버 ' + r.status));
+        return j;
+      });
+    });
+  }
+  function alarmErrText(e) {
+    var m = e && e.message ? e.message : String(e);
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return '인터넷 연결이 안 되는 것 같아요. 연결을 확인하고 다시 눌러 주세요.';
+    return m;
+  }
+  function alarmNote(txt, kind) {
+    S.alarm.note = txt || '';
+    S.alarm.noteKind = kind || '';
+    renderAlarm();
+  }
+  function alarmPrefBody(enabled) {
+    return {
+      person: myName() || defaultPerson() || FALLBACK_PERSON,
+      enabled: !!enabled,
+      lead: S.alarm.lead,
+      device: alarmDeviceId()
+    };
+  }
+  function alarmLeadShow() {
+    var row = $('#alarmLeadRow');
+    var inp = $('#alarmLeadInput');
+    if (row) row.hidden = !alarmSupported() || S.alarm.state !== 'on';
+    if (inp && document.activeElement !== inp) inp.value = String(S.alarm.lead);
+  }
+  function renderAlarm() {
+    var card = $('#alarmCard'), btn = $('#alarmToggle'), sub = $('#alarmSub'), note = $('#alarmNote');
+    if (!card || !btn) return;
+    var a = S.alarm;
+    var on = a.state === 'on';
+    card.classList.toggle('on', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.disabled = !!a.busy;
+    if (a.state === 'unsupported') sub.textContent = '이 화면에서는 켤 수 없어요';
+    else if (a.busy) sub.textContent = a.pending === 'off' ? '끄는 중…' : '켜는 중…';
+    else if (a.saving) sub.textContent = '바꾸는 중…';
+    else if (on) sub.textContent = '켜짐 · 출발 ' + a.lead + '분 전';
+    else sub.textContent = '꺼짐';
+    if (note) {
+      note.hidden = !a.note;
+      note.textContent = a.note || '';
+      note.className = 'alarmnote' + (a.noteKind ? ' ' + a.noteKind : '');
+    }
+    alarmLeadShow();
+  }
+  function alarmToggleClick() {
+    if (S.alarm.busy) return;
+    if (S.alarm.state === 'on') alarmOff();
+    else alarmOn();
+  }
+  function alarmOn() {
+    if (S.alarm.busy) return;
+    S.alarm.busy = true; S.alarm.pending = 'on'; S.alarm.note = ''; renderAlarm();
+    pushJson('/push/pref', alarmPrefBody(true)).then(function (j) {
+      if (j && j.lead) S.alarm.lead = j.lead;
+      storeSet(ALARM_LEAD_KEY, String(S.alarm.lead));
+      storeSet(ALARM_KEY, 'on');
+      S.alarm.state = 'on';
+      S.alarm.note = '켜졌어요. 저녁에 다음 날 출발 ' + S.alarm.lead + '분 전 알람을 폰 시계에 넣어 둘게요.';
+      S.alarm.noteKind = 'ok';
+    }).catch(function (e) {
+      S.alarm.state = 'off';
+      alarmNote('켜지 못했어요: ' + alarmErrText(e), 'err');
+    }).then(function () {
+      S.alarm.busy = false;
+      renderAlarm();
+    });
+  }
+  function alarmOff() {
+    if (S.alarm.busy) return;
+    S.alarm.busy = true; S.alarm.pending = 'off'; S.alarm.note = ''; renderAlarm();
+    pushJson('/push/pref', alarmPrefBody(false)).then(function () {
+      storeSet(ALARM_KEY, 'off');
+      S.alarm.state = 'off';
+      S.alarm.note = '껐어요. 넣어 둔 알람도 끌게요.';
+      S.alarm.noteKind = 'ok';
+    }).catch(function (e) {
+      alarmNote('끄지 못했어요: ' + alarmErrText(e), 'err');
+    }).then(function () {
+      S.alarm.busy = false;
+      renderAlarm();
+    });
+  }
+  function alarmLeadSave() {
+    var inp = $('#alarmLeadInput');
+    var raw = inp ? String(inp.value == null ? '' : inp.value).trim() : '';
+    var v = parseInt(raw, 10);
+    if (!/^\d+$/.test(raw) || !isFinite(v)) { alarmNote('숫자로 적어 주세요. (출발 1~60분 전)', 'err'); return; }
+    if (v < ALARM_LEAD_MIN || v > ALARM_LEAD_MAX) {
+      alarmNote('출발 ' + ALARM_LEAD_MIN + '분 전부터 ' + ALARM_LEAD_MAX + '분 전 사이로 적어 주세요.', 'err');
+      return;
+    }
+    S.alarm.lead = v;
+    storeSet(ALARM_LEAD_KEY, String(v));
+    if (S.alarm.state !== 'on') { renderAlarm(); return; }
+    S.alarm.saving = true; S.alarm.note = ''; renderAlarm();
+    pushJson('/push/pref', alarmPrefBody(true)).then(function (j) {
+      var saved = (j && j.lead) || v;
+      S.alarm.lead = saved;
+      storeSet(ALARM_LEAD_KEY, String(saved));
+      S.alarm.note = '출발 ' + saved + '분 전에 울리게 바꿨어요.';
+      S.alarm.noteKind = 'ok';
+    }).catch(function (e) {
+      S.alarm.note = '바꾸지 못했어요: ' + alarmErrText(e);
+      S.alarm.noteKind = 'err';
+    }).then(function () {
+      S.alarm.saving = false;
+      renderAlarm();
+    });
+  }
+  function loadAlarm() {
+    S.alarm.lead = alarmLeadFromStore();
+    if (!alarmSupported()) { S.alarm.state = 'unsupported'; renderAlarm(); return; }
+    S.alarm.state = storeGet(ALARM_KEY) === 'on' ? 'on' : 'off';
+    renderAlarm();
+    pushJson('/push/pref').then(function (j) {
+      var name = myName() || defaultPerson() || FALLBACK_PERSON;
+      var p = j && j.prefs ? j.prefs[name] : null;
+      if (p) {
+        S.alarm.state = p.enabled ? 'on' : 'off';
+        if (p.lead && p.lead >= ALARM_LEAD_MIN && p.lead <= ALARM_LEAD_MAX) S.alarm.lead = p.lead;
+        storeSet(ALARM_LEAD_KEY, String(S.alarm.lead));
+        storeSet(ALARM_KEY, S.alarm.state);
+      }
+      renderAlarm();
+    }).catch(function () {});
+  }
+
   /* ---------------- 소프트 키보드 (2026-12-19) ---------------- */
   /* Android Chrome: viewport meta 의 interactive-widget=resizes-content 로 키보드가 올라오면 layout viewport 가
      줄어들어 결과 목록을 끝까지 스크롤할 수 있다. 그 옵션을 따르지 않아 visualViewport 만 줄어드는 기기에서도
@@ -4076,6 +4250,7 @@
     wire();
     wireKeyboard();
     ensureStart();
+    loadAlarm();
     lastLoad = Date.now();
     /* 앱을 새로 열면 늘 '내 배차'부터 보여 준다 (지난 탭을 기억해 두지 않는다) */
     S.tab = 'mine';
@@ -4178,11 +4353,20 @@
       clear: liveClearProxy,
       enter: enterLive,
       proxyUrl: liveProxyUrl
+    },
+    alarm: {
+      state: function () { return S.alarm; },
+      on: alarmOn,
+      off: alarmOff,
+      test: alarmTestSend,
+      saveLead: alarmLeadSave,
+      render: renderAlarm,
+      supported: alarmSupported
     }
   };
 
   /* 서비스 워커 (홈 화면 앱처럼 동작) */
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });

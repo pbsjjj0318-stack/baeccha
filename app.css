@@ -905,3 +905,40 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .livecfgmsg.err{color:#b91c1c}
 .livecfgmsg.ok{color:#0f766e}
 .livecfgmsg.info{color:#1d4ed8}
+
+/* ===== 출발 전 알람 (2026-12-27, v190) — 내 배차 맨 위 스위치 ===== */
+.alarmcard{
+  background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);
+  padding:12px 13px 11px;margin:0 0 12px;box-shadow:0 1px 2px rgba(16,24,40,.04);
+  transition:background .18s,border-color .18s;
+}
+.alarmcard.on{
+  background:linear-gradient(180deg,#eaf3ff 0%,#dbe9ff 100%);
+  border-color:#7fa7ef;border-left:7px solid var(--blue);padding-left:9px;
+  box-shadow:0 4px 16px rgba(29,78,216,.18),0 0 0 2px rgba(29,78,216,.07);
+}
+.alarmrow{display:flex;align-items:center;gap:11px}
+.alarmico{font-size:23px;line-height:1;flex:0 0 auto;filter:grayscale(1);opacity:.5;transition:filter .15s,opacity .15s}
+.alarmcard.on .alarmico{filter:none;opacity:1}
+.alarmtext{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.alarmtext b{font-size:17px;font-weight:900;letter-spacing:-.3px}
+.alarmtext small{font-size:13.5px;font-weight:700;color:#8791a3}
+.alarmcard.on .alarmtext small{color:#1d4ed8;font-weight:800}
+.alarmswbtn{flex:0 0 auto;background:none;border:0;padding:4px 0;margin:0 -2px 0 0;line-height:0;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.alarmswbtn:disabled{opacity:.6}
+.alarmsw{position:relative;display:block;width:52px;height:30px;border-radius:999px;background:#cfd8e6;transition:background .15s}
+.alarmsw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.32);transition:transform .15s}
+.alarmcard.on .alarmsw{background:var(--blue)}
+.alarmcard.on .alarmsw i{transform:translateX(22px)}
+.alarmlead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px dashed #d8e2f5}
+.alarmlead[hidden]{display:none}
+.alarmlead-label{font-size:13.5px;font-weight:800;color:#41506a}
+.alarmlead-box{display:inline-flex;align-items:center;gap:5px}
+.alarmlead-input{width:62px;border:1.5px solid #cfd8e6;background:#f7f9fc;border-radius:11px;padding:8px 4px;font-size:17px;font-weight:900;text-align:center;font-family:inherit;color:var(--txt);font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.alarmlead-input::-webkit-outer-spin-button,.alarmlead-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.alarmcard.on .alarmlead-input{border-color:#9fbdf2;background:#fff}
+.alarmlead-input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+.alarmlead-unit{font-size:14px;font-weight:800;color:#41506a;white-space:nowrap}
+.alarmnote{margin:9px 2px 0;font-size:13px;font-weight:700;color:#64748b;line-height:1.55;word-break:keep-all}
+.alarmnote.ok{color:#0f766e}
+.alarmnote.err{color:#b91c1c}

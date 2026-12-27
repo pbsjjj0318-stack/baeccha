@@ -343,6 +343,18 @@ export class PushStore {
       await st.put("subs", kept);
       return jsonRes({ ok: true, count: kept.length });
     }
+    if (action === "setPref") {
+      /* 출발 전 알람 스위치 상태 (이름별) — 앱 카드 스위치가 저장하고, 콩이가 저녁에 읽어 폰 시계 알람을 넣는다 */
+      const prefs = (await st.get("prefs")) || {};
+      const person = String(body.person || DEFAULT_PERSON).slice(0, 40) || DEFAULT_PERSON;
+      prefs[person] = { enabled: !!body.enabled, lead: normLead(body.lead), device: String(body.device || "").slice(0, 60), at: Date.now() };
+      await st.put("prefs", prefs);
+      return jsonRes({ ok: true, person, enabled: prefs[person].enabled, lead: prefs[person].lead });
+    }
+    if (action === "getPrefs") {
+      const prefs = (await st.get("prefs")) || {};
+      return jsonRes({ prefs });
+    }
     if (action === "removeSub") {
       const subs = (await st.get("subs")) || [];
       const rest = subs.filter((x) => x.endpoint !== body.endpoint);
@@ -535,6 +547,18 @@ async function handlePush(request, env, url) {
       if (request.method !== "GET") return jsonOut({ error: "GET only" }, 405, headers);
       const r = await callStore(env, "vapid");
       return jsonOut({ key: r.data.key }, 200, headers);
+    }
+    if (path === "/push/pref") {
+      if (request.method === "GET") {
+        const r = await callStore(env, "getPrefs");
+        return jsonOut({ prefs: r.data.prefs || {} }, 200, headers);
+      }
+      let pb = null;
+      try { pb = await request.json(); } catch (e) { pb = null; }
+      if (!pb || typeof pb !== "object") return jsonOut({ error: "JSON 본문이 필요합니다." }, 400, headers);
+      const person = String(pb.person || DEFAULT_PERSON).trim().slice(0, 40) || DEFAULT_PERSON;
+      const r = await callStore(env, "setPref", { person, enabled: !!pb.enabled, lead: pb.lead, device: pb.device });
+      return jsonOut({ ok: true, person, enabled: !!pb.enabled, lead: r.data.lead }, 200, headers);
     }
     if (request.method !== "POST") return jsonOut({ error: "POST only" }, 405, headers);
 

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=189">
+<link rel="stylesheet" href="app.css?v=190">
 </head>
 <body>
 
@@ -31,6 +31,29 @@
     </button>
     <span class="personhint">이름을 눌러 다른 기사님 배차도 볼 수 있어요</span>
   </div>
+
+  <!-- 🔔 출발 전 알람 — 오른쪽 스위치로 켜고 끄기. 켜 두면 콩이가 저녁에 다음 날 출발 N분 전 알람을 폰 시계에 넣는다 -->
+  <section class="alarmcard" id="alarmCard" aria-label="출발 전 알람">
+    <div class="alarmrow">
+      <span class="alarmico" aria-hidden="true">🔔</span>
+      <span class="alarmtext">
+        <b>출발 전 알람</b>
+        <small id="alarmSub">꺼짐</small>
+      </span>
+      <button id="alarmToggle" class="alarmswbtn" type="button" role="switch" aria-checked="false" aria-label="출발 전 알람 켜기·끄기">
+        <span class="alarmsw" aria-hidden="true"><i></i></span>
+      </button>
+    </div>
+    <div class="alarmlead" id="alarmLeadRow" hidden>
+      <label class="alarmlead-label" for="alarmLeadInput">출발 몇 분 전에 울릴까요</label>
+      <span class="alarmlead-box">
+        <input id="alarmLeadInput" class="alarmlead-input" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="60" step="1" value="5" enterkeyhint="done" autocomplete="off" aria-label="출발 몇 분 전에 울릴지 (1~60분)">
+        <span class="alarmlead-unit">분 전</span>
+      </span>
+    </div>
+    <p class="alarmnote" id="alarmNote" hidden></p>
+  </section>
+
   <div id="mine"></div>
   <p class="footnote" id="mineFoot"></p>
 </main>
@@ -320,6 +343,6 @@
   </div>
 </div>
 
-<script src="app.js?v=189"></script>
+<script src="app.js?v=190"></script>
 </body>
 </html>
