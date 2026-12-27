@@ -192,7 +192,7 @@ export async function handleYeongyang(request, env, url, callStore) {
   const rel = rest.replace(/^\/+/, "");
 
   if (rel === "api" || rel.startsWith("api/")) {
-    const route = rel.slice(3);   // "api/" 뒤
+    const route = rel.slice(4);   // "api/" 뒤
     const handler = API_ROUTES[request.method + " " + route];
     if (!handler) return apiJson({ ok: false, error: "알 수 없는 경로예요." }, 404);
     try {
