@@ -261,6 +261,13 @@ body {
   font-weight: 900;
   letter-spacing: -0.5px;
 }
+.viewer-meta { min-width: 0; }
+.viewer-count {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
 .viewer-close {
   flex: 0 0 auto;
   border: 0;

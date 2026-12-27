@@ -93,7 +93,8 @@
     viewing = i;
     var it = items[i];
     var label = dateLabel(it.date, it.name);
-    $("viewerTitle").textContent = label + " · " + (i + 1) + " / " + items.length;
+    $("viewerTitle").textContent = label;
+    $("viewerCount").textContent = (i + 1) + " / " + items.length + "장";
     var img = $("viewerImg");
     img.alt = label + " 식단 사진";
     img.src = IMG + it.id + "=w1600";
