@@ -78,6 +78,32 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 - 원본은 워크스페이스 `work/baeccha-alarm-preview/` 에 두고, 고친 뒤 `tests/baeccha_build_preview_assets.py` 로
   `preview_assets.js` 를 다시 만든다.
 
+## 영양실 통합 관리 (`/yeongyang/`) — 2026-12-27 추가
+
+아는마음한방병원 영양실 업무용 첫 화면. **식단 사진 올리기**로 시작했고, 앞으로 다른 영양실 관리 기능을
+이 아래에 계속 붙인다.
+
+- 주소: `https://bus-proxy.pbsjjj0318.workers.dev/yeongyang/` — 로그인 없이 링크만 열면 된다.
+- 화면: 사진을 고르면 최대 1600px·JPG 품질 0.8로 줄여 미리보기 → 「이 사진 올리기」 → Worker 대기열(Durable Object `PushStore`)에 저장.
+  아래 「최근 올라간 사진」 칸은 그동안 처리된 사진 날짜·시각을 보여 준다.
+- 실제 구글 드라이브 「식단 사진」 폴더 업로드는 scheduled action `🍱-영양실-식단-사진-업로드` 가 10분마다 대기열을 보고 맡는다.
+  파일 이름은 `YYMMDD.jpg`. 같은 이름이 이미 있으면 새 파일을 올린 뒤 옛 파일을 휴지통으로 옮긴다.
+- 코드 구조
+  - `yeongyang.js` — 주소 라우팅(`PAGES`), API 표(`API_ROUTES`), DO 저장 동작(`yeongyangStoreAction`, action 이름 `yy_`).
+  - `yeongyang_src/` — 화면 소스(`index.html`·`app.css`·`app.js`). 고친 뒤 `python3 tools/build_yeongyang_assets.py` 로
+    `yeongyang_assets.js` 를 다시 만들어 커밋한다.
+  - 새 화면은 소스 파일을 추가하고 `yeongyang.js` 의 `PAGES` 에 한 줄, 새 API는 `API_ROUTES` 에 한 줄,
+    저장이 필요하면 `yeongyangStoreAction` 에 `yy_` 동작을 추가한다.
+- API (열쇠가 필요한 것은 `key=` 쿼리 또는 `X-YY-Key` 헤더, 열쇠 원본은 워크스페이스 `work/yeongyang/worker-key.txt`, 코드에는 SHA-256 해시만)
+
+| 경로 | 하는 일 |
+|---|---|
+| `POST /yeongyang/api/photo/upload` | `{date:"261228", data:<jpeg base64>}` 대기열에 넣기 (열쇠 없음) |
+| `GET /yeongyang/api/photo/list?key=…` | 대기 사진 목록 |
+| `GET /yeongyang/api/photo/item?id=…&key=…` | 대기 사진 한 장 (base64 포함) |
+| `POST /yeongyang/api/photo/done` | `{id, key, fileId?, replaced?, discarded?}` 대기에서 빼기 |
+| `GET /yeongyang/api/photo/recent` | 최근 처리된 사진 목록 (열쇠 없음) |
+
 ## 배포
 
 Cloudflare Workers → **From Git repository** 로 이 저장소를 연결하면 `wrangler.toml` 설정으로 그대로 배포된다.

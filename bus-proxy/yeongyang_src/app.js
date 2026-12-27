@@ -1,0 +1,229 @@
+/* 영양실 통합 관리 — 첫 화면(식단 사진 올리기)
+ *
+ * 하는 일: 사진 고르기 → 최대 1600px·JPG 품질 0.8 로 줄여 미리보기 → 「올리기」를 누르면
+ * 같은 출처의 /yeongyang/api/photo/upload 로 보낸다. 실제 구글 드라이브 반영은
+ * scheduled action(🍱-영양실-식단-사진-업로드)이 10분 안에 맡는다.
+ */
+(function () {
+  "use strict";
+
+  var API = "/yeongyang/api/photo";
+  var MAX_BYTES = 1400000;                       // 서버 한도(1.5MB)보다 조금 작게
+  var TRIES = [[1600, 0.8], [1600, 0.7], [1600, 0.6], [1280, 0.7], [1280, 0.6]];
+  var WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+
+  function $(id) { return document.getElementById(id); }
+
+  var state = { blob: null, dataUrl: "", date: "", busy: false };
+
+  /* ── 날짜 (한국 시간 기준) ── */
+  function kstToday() {
+    var parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    var o = {};
+    for (var i = 0; i < parts.length; i++) o[parts[i].type] = parts[i].value;
+    return o.year + "-" + o.month + "-" + o.day;
+  }
+  function ymdToYymmdd(ymd) {
+    return ymd.slice(2, 4) + ymd.slice(5, 7) + ymd.slice(8, 10);
+  }
+  function yymmddLabel(code) {
+    if (!/^\d{6}$/.test(code)) return code;
+    return (+code.slice(2, 4)) + "월 " + (+code.slice(4, 6)) + "일";
+  }
+  function describeDate(ymd) {
+    var p = ymd.split("-");
+    var y = +p[0], m = +p[1], d = +p[2];
+    if (!y || !m || !d) return ymd;
+    var wd = WEEK[new Date(y, m - 1, d).getDay()];
+    return y + "년 " + m + "월 " + d + "일 (" + wd + ")";
+  }
+  function refreshDate() {
+    var input = $("dateInput");
+    if (!input.value) input.value = kstToday();
+    var ymd = input.value;
+    state.date = ymdToYymmdd(ymd);
+    $("todayText").textContent = describeDate(ymd);
+    $("todaySub").textContent = (ymd === kstToday() ? "오늘 사진이에요" : "고른 날짜 사진이에요");
+    if (!$("previewArea").hidden) updatePreviewNote();
+  }
+  function updatePreviewNote() {
+    var kb = state.blob ? Math.max(1, Math.round(state.blob.size / 1024)) : 0;
+    $("previewNote").textContent =
+      describeDate($("dateInput").value) + " 사진으로 들어가요 (" + kb + "KB)";
+  }
+
+  /* ── 사진 줄이기 (최대 1600px, JPEG) ── */
+  function compress(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var idx = 0;
+        function attempt() {
+          try {
+            var side = TRIES[idx][0], q = TRIES[idx][1];
+            var w = img.naturalWidth, h = img.naturalHeight;
+            if (!w || !h) throw new Error("empty");
+            var scale = Math.min(1, side / Math.max(w, h));
+            var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+            var c = document.createElement("canvas");
+            c.width = cw; c.height = ch;
+            var ctx = c.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            c.toBlob(function (blob) {
+              if (!blob) { URL.revokeObjectURL(url); reject(new Error("encode")); return; }
+              if (blob.size > MAX_BYTES && idx < TRIES.length - 1) { idx++; attempt(); return; }
+              var fr = new FileReader();
+              fr.onload = function () {
+                URL.revokeObjectURL(url);
+                resolve({ blob: blob, dataUrl: String(fr.result), width: cw, height: ch });
+              };
+              fr.onerror = function () { URL.revokeObjectURL(url); reject(new Error("read")); };
+              fr.readAsDataURL(blob);
+            }, "image/jpeg", q);
+          } catch (e) { URL.revokeObjectURL(url); reject(e); }
+        }
+        attempt();
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("decode")); };
+      img.src = url;
+    });
+  }
+
+  /* ── 화면 상태 ── */
+  function showResult(kind, big, small) {
+    var el = $("result");
+    if (!kind) { el.hidden = true; el.innerHTML = ""; return; }
+    el.className = "result " + kind;
+    el.innerHTML = "";
+    var b = document.createElement("span"); b.className = "big"; b.textContent = big;
+    el.appendChild(b);
+    if (small) { var s = document.createElement("span"); s.className = "small"; s.textContent = small; el.appendChild(s); }
+    el.hidden = false;
+  }
+  function showPreview() {
+    $("previewImg").src = state.dataUrl;
+    updatePreviewNote();
+    $("pickArea").hidden = true;
+    $("previewArea").hidden = false;
+    $("uploadBtn").disabled = false;
+  }
+  function resetPicker() {
+    state.blob = null; state.dataUrl = "";
+    $("previewImg").removeAttribute("src");
+    $("previewArea").hidden = true;
+    $("pickArea").hidden = false;
+  }
+
+  /* ── 사진 고르기 ── */
+  $("fileInput").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    showResult(null);
+    $("progress").hidden = false;
+    $("progress").textContent = "사진을 준비하는 중이에요…";
+    compress(f).then(function (r) {
+      $("progress").hidden = true;
+      state.blob = r.blob; state.dataUrl = r.dataUrl;
+      showPreview();
+    }).catch(function () {
+      $("progress").hidden = true;
+      showResult("error", "사진을 읽지 못했어요", "다른 사진을 골라 다시 해 주세요.");
+    });
+  });
+
+  $("repickBtn").addEventListener("click", function () {
+    showResult(null);
+    resetPicker();
+  });
+
+  /* ── 올리기 ── */
+  function friendlyError(status, j) {
+    if (status === 413) return "사진이 너무 커요. 다시 찍거나 다른 사진으로 해 주세요.";
+    if (j && j.error) return j.error;
+    if (status === 0) return "인터넷 연결이 끊긴 것 같아요. 와이파이나 데이터를 확인하고 다시 눌러 주세요.";
+    return "잠시 문제가 생겼어요. 조금 뒤에 다시 한 번 눌러 주세요.";
+  }
+
+  $("uploadBtn").addEventListener("click", function () {
+    if (state.busy || !state.blob) return;
+    state.busy = true;
+    $("uploadBtn").disabled = true;
+    showResult(null);
+    $("progress").textContent = "올리는 중이에요… 잠깐만 기다려 주세요.";
+    $("progress").hidden = false;
+
+    var base64 = state.dataUrl.split(",")[1] || "";
+    fetch(API + "/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: state.date, data: base64 })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        return { ok: res.ok, status: res.status, j: j || {} };
+      });
+    }).then(function (r) {
+      state.busy = false;
+      $("progress").hidden = true;
+      if (r.ok && r.j.ok) {
+        resetPicker();
+        showResult("success", "✅ 잘 올렸어요!",
+          "잠시 뒤 「식단 사진」 폴더에 " + yymmddLabel(r.j.date || state.date) + " 사진으로 들어가요.");
+        loadRecent();
+      } else {
+        $("uploadBtn").disabled = false;
+        showResult("error", "올리지 못했어요", friendlyError(r.status, r.j));
+      }
+    }).catch(function () {
+      state.busy = false;
+      $("progress").hidden = true;
+      $("uploadBtn").disabled = false;
+      showResult("error", "올리지 못했어요", friendlyError(0, null));
+    });
+  });
+
+  /* ── 최근 올라간 사진 ── */
+  function kstTime(ms) {
+    try {
+      return new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit", hour12: true
+      }).format(new Date(ms));
+    } catch (e) { return ""; }
+  }
+  function loadRecent() {
+    fetch(API + "/recent", { headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var list = $("recentList");
+        list.innerHTML = "";
+        var items = (j && j.recent) || [];
+        if (!items.length) {
+          var li0 = document.createElement("li"); li0.className = "empty"; li0.textContent = "아직 없어요.";
+          list.appendChild(li0); return;
+        }
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          var li = document.createElement("li");
+          var w = document.createElement("span"); w.className = "when";
+          w.textContent = "🍱 " + yymmddLabel(it.date) + " 사진";
+          var t = document.createElement("span"); t.className = "time";
+          t.textContent = kstTime(it.doneAt);
+          li.appendChild(w); li.appendChild(t); list.appendChild(li);
+        }
+      })
+      .catch(function () { /* 최근 목록 실패는 조용히 넘어간다 */ });
+  }
+
+  /* ── 시작 ── */
+  refreshDate();
+  $("dateInput").addEventListener("change", function () {
+    refreshDate();
+    if (state.blob) updatePreviewNote();
+  });
+  loadRecent();
+})();

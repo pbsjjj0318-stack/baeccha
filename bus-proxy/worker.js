@@ -12,6 +12,8 @@
 // - /alarm-test/ = 알림 UI 미리보기(라이브 Pages 에는 올리지 않는다). v190 앱 파일을 여기서만 내보낸다.
 
 import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW, PREVIEW_INTENT } from "./preview_assets.js";
+// 영양실 통합 관리(2026-12-27) — /yeongyang/ 화면과 API. 자세한 것은 yeongyang.js 맨 위 주석.
+import { YEONGYANG_PREFIX, handleYeongyang, yeongyangStoreAction } from "./yeongyang.js";
 
 const PREVIEW_PREFIX = "/alarm-test/";
 
@@ -380,6 +382,9 @@ export class PushStore {
       await st.put("subs", subs);
       return jsonRes({ ok: true, sub: subs[i] });
     }
+    /* 영양실 통합 관리(yeongyang.js) 저장 동작 — action 이름이 "yy_" 로 시작하면 여기서 처리 */
+    const yy = await yeongyangStoreAction(action, body, st, jsonRes);
+    if (yy) return yy;
     return jsonRes({ error: "unknown action" }, 404);
   }
 }
@@ -629,6 +634,11 @@ async function handlePush(request, env, url) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    /* 영양실 통합 관리 — /yeongyang/ 아래 화면·API 전부 */
+    if (url.pathname === YEONGYANG_PREFIX || url.pathname.startsWith(YEONGYANG_PREFIX + "/")) {
+      return handleYeongyang(request, env, url, callStore);
+    }
 
     if (url.pathname === "/alarm-test" || url.pathname.startsWith(PREVIEW_PREFIX)) {
       if (url.pathname === "/alarm-test") return Response.redirect(url.origin + PREVIEW_PREFIX, 302);

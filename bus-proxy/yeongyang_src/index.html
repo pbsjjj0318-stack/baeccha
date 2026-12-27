@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a4d">
+<meta name="format-detection" content="telephone=no">
+<title>영양실 식단 사진 올리기</title>
+<link rel="stylesheet" href="/yeongyang/app.css">
+</head>
+<body>
+<main class="wrap">
+
+  <header class="head">
+    <div class="brand">🍱 영양실</div>
+    <h1>식단 사진 올리기</h1>
+  </header>
+
+  <section class="card" aria-labelledby="todayText">
+    <div class="today">
+      <div class="today-label">오늘 날짜</div>
+      <strong id="todayText" class="today-text">—</strong>
+      <div id="todaySub" class="today-sub"></div>
+    </div>
+
+    <details id="dateBox" class="datebox">
+      <summary>다른 날짜 사진이면 눌러서 바꾸기</summary>
+      <label class="date-row" for="dateInput">날짜 고르기</label>
+      <input id="dateInput" class="date-input" type="date">
+    </details>
+
+    <div id="pickArea">
+      <label id="pickBtn" class="btn btn-main" for="fileInput">📷 사진 고르기</label>
+      <input id="fileInput" type="file" accept="image/*" hidden>
+      <p class="hint">사진첩에서 고르거나 카메라로 찍을 수 있어요.</p>
+    </div>
+
+    <div id="previewArea" hidden>
+      <img id="previewImg" class="preview-img" alt="고른 사진 미리보기">
+      <p id="previewNote" class="preview-note"></p>
+      <button id="uploadBtn" class="btn btn-go" type="button">⬆️ 이 사진 올리기</button>
+      <button id="repickBtn" class="btn btn-sub" type="button">다시 고르기</button>
+    </div>
+
+    <div id="progress" class="note" hidden>올리는 중이에요… 잠깐만 기다려 주세요.</div>
+
+    <div id="result" class="result" hidden role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card recent" aria-labelledby="recentTitle">
+    <h2 id="recentTitle">최근 올라간 사진</h2>
+    <ul id="recentList" class="recent-list"><li class="empty">아직 없어요.</li></ul>
+  </section>
+
+  <footer class="foot">
+    사진은 구글 드라이브 <b>「식단 사진」</b> 폴더에 그 날짜 이름(예: 261227.jpg)으로 들어가요.
+  </footer>
+
+</main>
+<script src="/yeongyang/app.js"></script>
+</body>
+</html>
