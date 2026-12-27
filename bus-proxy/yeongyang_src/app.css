@@ -425,8 +425,8 @@ body.viewer-open { overflow: hidden; }
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
 }
 .del-icon { font-size: 44px; line-height: 1; }
-.del-title { margin: 10px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.3; }
-.del-desc { margin: 10px 0 0; font-size: 20px; font-weight: 700; color: var(--ink-soft); line-height: 1.45; }
+.del-title { margin: 10px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.del-desc { margin: 10px 0 0; font-size: 20px; font-weight: 700; color: var(--ink-soft); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
 .del-file { margin: 12px 0 0; font-size: 18px; font-weight: 700; color: var(--ink-soft); }
 .del-err {
   margin: 12px 0 0;
@@ -438,6 +438,8 @@ body.viewer-open { overflow: hidden; }
   font-size: 19px;
   font-weight: 800;
   line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .del-err[hidden] { display: none; }
 .del-actions { display: flex; gap: 10px; margin-top: 20px; }
@@ -449,9 +451,9 @@ body.viewer-open { overflow: hidden; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translateX(-50%) translateY(8px);
-  z-index: 300;
+  top: calc(98px + env(safe-area-inset-top));
+  transform: translateX(-50%) translateY(-8px);
+  z-index: 150;   /* 크게 보기(100) 위, 확인 모달(200) 아래 — 모달이 열리면 가려진다 */
   width: calc(100% - 32px);
   max-width: 420px;
   padding: 16px 18px;
@@ -462,9 +464,11 @@ body.viewer-open { overflow: hidden; }
   font-weight: 800;
   text-align: center;
   line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   opacity: 0;
   transition: opacity 0.2s ease, transform 0.2s ease;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .toast[hidden] { display: none; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
