@@ -43,7 +43,18 @@
       <button id="repickBtn" class="btn btn-sub" type="button">다시 고르기</button>
     </div>
 
-    <div id="progress" class="note" hidden>올리는 중이에요… 잠깐만 기다려 주세요.</div>
+    <div id="progressBox" class="prog" hidden role="status" aria-live="polite">
+      <div class="prog-head">
+        <span id="progLabel" class="prog-label">사진 준비 중…</span>
+        <span id="progPct" class="prog-pct">0%</span>
+      </div>
+      <div id="progTrack" class="prog-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="올리기 진행">
+        <div id="progFill" class="prog-fill"></div>
+      </div>
+      <p id="progMsg" class="prog-msg" hidden></p>
+    </div>
+
+    <div id="progress" class="note" hidden>사진을 준비하는 중이에요…</div>
 
     <div id="result" class="result" hidden role="status" aria-live="polite"></div>
   </section>

@@ -14,7 +14,7 @@
 
   function $(id) { return document.getElementById(id); }
 
-  var state = { img: null, blob: null, dataUrl: "", date: "", busy: false, rotate: 0, rendering: false, width: 0, height: 0 };
+  var state = { img: null, blob: null, dataUrl: "", date: "", busy: false, rotate: 0, rendering: false, width: 0, height: 0, uploadToken: 0, phase: "", lastPct: 0 };
 
   /* ── 날짜 (한국 시간 기준) ── */
   function kstToday() {
@@ -142,6 +142,8 @@
     $("pickArea").hidden = true;
     $("previewArea").hidden = false;
     $("uploadBtn").disabled = false;
+    $("rotateBtn").disabled = false;
+    $("repickBtn").disabled = false;
   }
   function resetPicker() {
     state.img = null; state.blob = null; state.dataUrl = "";
@@ -149,6 +151,49 @@
     $("previewImg").removeAttribute("src");
     $("previewArea").hidden = true;
     $("pickArea").hidden = false;
+    $("uploadBtn").disabled = false;
+    $("rotateBtn").disabled = false;
+    $("repickBtn").disabled = false;
+  }
+
+  /* ── 업로드 진행 상태바 ── */
+  var fakeTimer = null;
+  function stopFake() {
+    if (fakeTimer) { clearInterval(fakeTimer); fakeTimer = null; }
+  }
+  function showProgress(pct, label, mode, msg) {
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    state.lastPct = pct;
+    var box = $("progressBox");
+    box.hidden = false;
+    box.classList.toggle("done", mode === "done");
+    box.classList.toggle("error", mode === "error");
+    $("progLabel").textContent = label;
+    $("progPct").textContent = mode === "error" ? "✕" : pct + "%";
+    $("progFill").style.width = pct + "%";
+    $("progTrack").setAttribute("aria-valuenow", String(pct));
+    $("progTrack").setAttribute("aria-valuetext", label + " " + pct + "%");
+    if (msg) {
+      $("progMsg").textContent = msg;
+      $("progMsg").hidden = false;
+    } else {
+      $("progMsg").textContent = "";
+      $("progMsg").hidden = true;
+    }
+  }
+  function hideProgress() {
+    stopFake();
+    state.lastPct = 0;
+    var box = $("progressBox");
+    box.hidden = true;
+    box.classList.remove("done", "error");
+    $("progFill").style.width = "0%";
+    $("progLabel").textContent = "사진 준비 중…";
+    $("progPct").textContent = "0%";
+    $("progMsg").textContent = "";
+    $("progMsg").hidden = true;
+    $("progTrack").setAttribute("aria-valuenow", "0");
+    $("progTrack").removeAttribute("aria-valuetext");
   }
 
   /* ── 사진 고르기 ── */
@@ -157,6 +202,7 @@
     e.target.value = "";
     if (!f) return;
     showResult(null);
+    hideProgress();
     state.rotate = 0;
     $("progress").hidden = false;
     $("progress").textContent = "사진을 준비하는 중이에요…";
@@ -181,6 +227,7 @@
     state.rendering = true;
     $("rotateBtn").disabled = true;
     showResult(null);
+    hideProgress();
     var next = (state.rotate + 1) % 4;
     renderImage(state.img, next).then(function (r) {
       state.rotate = next;
@@ -197,53 +244,117 @@
   });
 
   $("repickBtn").addEventListener("click", function () {
+    if (state.busy) return;
+    hideProgress();
     showResult(null);
     resetPicker();
   });
 
-  /* ── 올리기 ── */
+  /* ── 올리기 — 진행 상태바 + XMLHttpRequest 실제 전송률 ── */
   function friendlyError(status, j) {
-    if (status === 413) return "사진이 너무 커요. 다시 찍거나 다른 사진으로 해 주세요.";
     if (j && j.error) return j.error;
+    if (status === 413) return "사진이 너무 커요. 다시 찍거나 다른 사진으로 해 주세요.";
     if (status === 0) return "인터넷 연결이 끊긴 것 같아요. 와이파이나 데이터를 확인하고 다시 눌러 주세요.";
     return "잠시 문제가 생겼어요. 조금 뒤에 다시 한 번 눌러 주세요.";
   }
 
-  $("uploadBtn").addEventListener("click", function () {
-    if (state.busy || !state.blob) return;
-    state.busy = true;
-    $("uploadBtn").disabled = true;
-    showResult(null);
-    $("progress").textContent = "올리는 중이에요… 잠깐만 기다려 주세요.";
-    $("progress").hidden = false;
+  function failUpload(token, message) {
+    if (token !== state.uploadToken) return;
+    stopFake();
+    state.busy = false;
+    state.phase = "error";
+    showProgress(state.lastPct, "올리지 못했어요", "error", message);
+    $("uploadBtn").disabled = false;
+    $("rotateBtn").disabled = false;
+    $("repickBtn").disabled = false;
+    showResult("error", "올리지 못했어요", message);
+  }
 
+  $("uploadBtn").addEventListener("click", function () {
+    if (state.busy || state.rendering || !state.blob) return;
+    state.busy = true;
+    state.phase = "prep";
+    var token = ++state.uploadToken;
+    var uploadDate = state.date;
     var base64 = state.dataUrl.split(",")[1] || "";
-    fetch(API + "/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: state.date, data: base64 })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (j) {
-        return { ok: res.ok, status: res.status, j: j || {} };
+    var payload = JSON.stringify({ date: uploadDate, data: base64 });
+
+    $("uploadBtn").disabled = true;
+    $("rotateBtn").disabled = true;
+    $("repickBtn").disabled = true;
+    showResult(null);
+    $("progress").hidden = true;
+
+    /* 1) 사진 준비(변환) — 약 10% */
+    showProgress(10, "사진 준비 중…", "run");
+    var box = $("progressBox");
+    if (box.scrollIntoView) {
+      try { box.scrollIntoView({ block: "center" }); } catch (e) { /* 무시 */ }
+    }
+
+    setTimeout(function () {
+      if (token !== state.uploadToken || state.phase !== "prep") return;
+
+      /* 2) 전송 — xhr.upload progress 로 실제 진행률을 15%→95% 구간에 매핑 */
+      state.phase = "send";
+      showProgress(15, "올리는 중…", "run");
+
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", API + "/upload", true);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.timeout = 60000;
+
+      xhr.upload.addEventListener("progress", function (e) {
+        if (token !== state.uploadToken || state.phase !== "send") return;
+        if (e.lengthComputable && e.total > 0) {
+          stopFake();
+          var ratio = Math.max(0, Math.min(1, e.loaded / e.total));
+          var pct = Math.max(15, Math.min(95, Math.round(15 + ratio * 80)));
+          if (pct >= state.lastPct) showProgress(pct, "올리는 중…", "run");
+        } else if (!fakeTimer) {
+          /* 길이를 모를 때 — 시간이 지나는 만큼 자연스럽게 올린다 (최대 80%) */
+          fakeTimer = setInterval(function () {
+            if (token !== state.uploadToken || state.phase !== "send") { stopFake(); return; }
+            var cur = state.lastPct;
+            var step = cur < 35 ? 5 : (cur < 60 ? 3 : (cur < 75 ? 2 : 1));
+            showProgress(Math.min(80, cur + step), "올리는 중…", "run");
+          }, 400);
+        }
       });
-    }).then(function (r) {
-      state.busy = false;
-      $("progress").hidden = true;
-      if (r.ok && r.j.ok) {
-        resetPicker();
-        showResult("success", "✅ 잘 올렸어요!",
-          "잠시 뒤 「식단 사진」 폴더에 " + yymmddLabel(r.j.date || state.date) + " 사진으로 들어가요.");
-        loadRecent();
-      } else {
-        $("uploadBtn").disabled = false;
-        showResult("error", "올리지 못했어요", friendlyError(r.status, r.j));
-      }
-    }).catch(function () {
-      state.busy = false;
-      $("progress").hidden = true;
-      $("uploadBtn").disabled = false;
-      showResult("error", "올리지 못했어요", friendlyError(0, null));
-    });
+      xhr.upload.addEventListener("load", function () {
+        if (token !== state.uploadToken || state.phase !== "send") return;
+        stopFake();
+        /* 3) 서버 응답 대기 — 98% */
+        state.phase = "wait";
+        showProgress(98, "저장 마무리 중…", "run");
+      });
+      xhr.addEventListener("load", function () {
+        if (token !== state.uploadToken) return;
+        stopFake();
+        var j = {};
+        try { j = JSON.parse(xhr.responseText) || {}; } catch (e) { j = {}; }
+        if (xhr.status >= 200 && xhr.status < 300 && j.ok) {
+          /* 4) 성공 — 완료! 100% (초록 막대) + 기존 성공 안내 */
+          state.phase = "done";
+          state.busy = false;
+          showProgress(100, "완료!", "done");
+          resetPicker();
+          showResult("success", "✅ 잘 올렸어요!",
+            "잠시 뒤 「식단 사진」 폴더에 " + yymmddLabel(j.date || uploadDate) + " 사진으로 들어가요.");
+          loadRecent();
+        } else {
+          failUpload(token, friendlyError(xhr.status, j));
+        }
+      });
+      xhr.addEventListener("error", function () { failUpload(token, friendlyError(0, null)); });
+      xhr.addEventListener("timeout", function () {
+        failUpload(token, "시간이 너무 오래 걸려요. 인터넷이 느린 것 같아요. 다시 한 번 눌러 주세요.");
+      });
+      xhr.addEventListener("abort", function () { stopFake(); });
+
+      try { xhr.send(payload); }
+      catch (e) { failUpload(token, friendlyError(0, null)); }
+    }, 250);
   });
 
   /* ── 최근 올라간 사진 ── */
