@@ -618,14 +618,28 @@ export default {
           const all = await callStore(env, "getAll");
           const subs = all.data.subs || [];
           const cron = all.data.cron || null;
-          return jsonOut({
+          const out = {
             ok: true,
             subscribed: !!ep && subs.some((s) => s.endpoint === ep),
             count: subs.length,
             cronAt: cron ? cron.at : 0,
             cronCount: cron ? cron.count : 0,
             now: Date.now(),
-          }, 200, headers);
+          };
+          if (url.searchParams.get("diag") === "1") {
+            /* 진단용 — 구독 주소·키는 빼고 사람·시각만 (2026-12-27 알림 미도착 조사) */
+            out.subs = subs.map((x) => ({
+              person: x.person || "",
+              lead: x.lead || 0,
+              device: x.device ? String(x.device).slice(0, 6) : "",
+              host: (() => { try { return new URL(x.endpoint).hostname; } catch (e) { return ""; } })(),
+              createdAt: x.createdAt || 0,
+              updatedAt: x.updatedAt || 0,
+              lastTestAt: x.lastTestAt || 0,
+            }));
+            out.sentKeys = Object.keys(all.data.sent || {}).length;
+          }
+          return jsonOut(out, 200, headers);
         } catch (e) {
           return jsonOut({ error: String((e && e.message) || e) }, 500, headers);
         }
