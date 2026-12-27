@@ -13,7 +13,7 @@
 
 import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW, PREVIEW_INTENT, PREVIEW_DIAG } from "./preview_assets.js";
 // 영양실 통합 관리(2026-12-27) — /yeongyang/ 화면과 API. 자세한 것은 yeongyang.js 맨 위 주석.
-import { YEONGYANG_PREFIX, handleYeongyang, yeongyangStoreAction } from "./yeongyang.js";
+import { YEONGYANG_PREFIX, handleYeongyang, yeongyangStoreAction, keyOk } from "./yeongyang.js";
 
 const PREVIEW_PREFIX = "/alarm-test/";
 
@@ -370,6 +370,14 @@ export class PushStore {
       await st.put("subs", rest);
       return jsonRes({ ok: true, count: rest.length });
     }
+    if (action === "clearSubs") {
+      /* 관리자 정리(/push/admin/clear) — person 이 있으면 그 이름 구독만, 없으면 전부 지운다. prefs 는 건드리지 않는다. */
+      const person = String(body.person || "").trim();
+      const subs = (await st.get("subs")) || [];
+      const rest = person ? subs.filter((x) => (x.person || DEFAULT_PERSON) !== person) : [];
+      await st.put("subs", rest);
+      return jsonRes({ ok: true, removed: subs.length - rest.length, count: rest.length });
+    }
     if (action === "testAllow") {
       const subs = (await st.get("subs")) || [];
       const i = subs.findIndex((x) => x.endpoint === body.endpoint);
@@ -589,6 +597,15 @@ async function handlePush(request, env, url) {
         sub: { endpoint: ep, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, person, device, lead },
       });
       return jsonOut({ ok: true, count: r.data.count || 1, person, lead }, 200, headers);
+    }
+
+    if (path === "/push/admin/clear") {
+      /* 관리자용 구독 정리 — 열쇠(work/yeongyang/worker-key.txt, 코드에는 SHA-256 해시만)로 보호.
+         {key 또는 ?key= 또는 X-YY-Key 헤더, person?} — person 을 주면 그 이름 구독만, 없으면 전부 지운다. */
+      if (!(await keyOk(url, request, body.key))) return jsonOut({ error: "열쇠가 맞지 않아요." }, 401, headers);
+      const person = String(body.person || "").trim().slice(0, 40);
+      const r = await callStore(env, "clearSubs", { person });
+      return jsonOut({ ok: true, removed: r.data.removed || 0, count: r.data.count || 0, person }, 200, headers);
     }
 
     if (path === "/push/unsubscribe") {

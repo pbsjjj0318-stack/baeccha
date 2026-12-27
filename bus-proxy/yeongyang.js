@@ -101,7 +101,8 @@ function sameString(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function keyOk(url, request, extraKey) {
+/* 열쇠 검증 — 영양실 API 와 worker.js 의 /push/admin/* 에서 함께 쓴다 */
+export async function keyOk(url, request, extraKey) {
   const k = String((extraKey != null ? extraKey : "") || url.searchParams.get("key") || request.headers.get("X-YY-Key") || "").trim();
   if (!k) return false;
   return sameString(await sha256Hex(k), KEY_SHA256);
