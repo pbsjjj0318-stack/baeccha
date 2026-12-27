@@ -84,8 +84,8 @@ function sameString(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function keyOk(url, request) {
-  const k = String(url.searchParams.get("key") || request.headers.get("X-YY-Key") || "").trim();
+async function keyOk(url, request, extraKey) {
+  const k = String((extraKey != null ? extraKey : "") || url.searchParams.get("key") || request.headers.get("X-YY-Key") || "").trim();
   if (!k) return false;
   return sameString(await sha256Hex(k), KEY_SHA256);
 }
@@ -155,10 +155,11 @@ async function photoItem(request, env, url, callStore) {
 }
 
 async function photoDone(request, env, url, callStore) {
-  if (!(await keyOk(url, request))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
   let body = null;
   try { body = await request.json(); } catch (e) { body = null; }
   if (!body || typeof body !== "object") return apiJson({ ok: false, error: "요청 내용이 비어 있어요." }, 400);
+  /* 열쇠는 쿼리·헤더 또는 본문(key) 중 하나로 — POST 본문에 넣는 쪽을 우선한다 */
+  if (!(await keyOk(url, request, body.key))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
   const id = String(body.id || "");
   if (!id) return apiJson({ ok: false, error: "사진 번호가 없어요." }, 400);
   const r = await callStore(env, "yy_photo_done", {
@@ -177,9 +178,9 @@ async function photoRecent(request, env, url, callStore) {
 
 /* 「최근 올라간 사진」 기록 지우기 — 시험 업로드나 잘못 올린 것의 기록을 뺄 때 (열쇠 필요) */
 async function photoForget(request, env, url, callStore) {
-  if (!(await keyOk(url, request))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
   let body = null;
   try { body = await request.json(); } catch (e) { body = null; }
+  if (!(await keyOk(url, request, body && body.key))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
   const date = String((body && body.date) || "").trim();
   if (!validYymmdd(date)) return apiJson({ ok: false, error: "날짜가 올바르지 않아요." }, 400);
   const r = await callStore(env, "yy_photo_forget", { date });
