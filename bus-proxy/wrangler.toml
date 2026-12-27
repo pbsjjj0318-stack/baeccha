@@ -4,3 +4,16 @@ compatibility_date = "2026-12-01"
 
 # BUS_API_KEY(공공데이터포털 인증키)는 여기 적지 않고
 # Cloudflare Workers > Settings > Variables and Secrets 에서 Secret 으로 등록한다.
+
+# 출발 5분 전 알림(2026-12-27) — 매 1분 scheduled() 를 부른다.
+[triggers]
+crons = ["* * * * *"]
+
+# 알림 구독·VAPID 키·보낸 기록 저장소 (Durable Object, 무료 한도 SQLite 저장)
+[[durable_objects.bindings]]
+name = "PUSH_STORE"
+class_name = "PushStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushStore"]

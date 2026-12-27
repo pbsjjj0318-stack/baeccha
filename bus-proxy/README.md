@@ -1,8 +1,9 @@
 # bus-proxy
 
-부산광역시 버스정보시스템(BusanBIMS) 무료 중계 서버 — Cloudflare Workers용.
+부산광역시 버스정보시스템(BusanBIMS) 무료 중계 서버 + **배차 출발 전 알림(웹푸시)** — Cloudflare Workers용.
 
 대진여객 배차 앱의 **실시간 버스 위치** 화면이 공공데이터포털 API를 직접 부르면 브라우저에서 막히거나 인증키가 노출되므로, 이 Worker가 대신 호출해서 JSON으로 돌려준다.
+같은 Worker가 배차 앱의 **출발 전 알림**(내 회차 출발 N분 전 푸시)도 맡는다(2026-12-27 추가).
 
 ## 설정 (인증키는 코드에 없음)
 
@@ -15,13 +16,17 @@ Cloudflare 대시보드에서 이 Worker를 연 뒤:
 
 인증키는 `worker.js` 어디에도 적혀 있지 않고, 실행할 때 `env.BUS_API_KEY`로만 읽는다.
 
+알림 기능은 **대시보드에서 따로 해 줄 것이 없다.** VAPID 키(푸시 서명 키)는 처음 필요할 때 Durable Object(PushStore) 안에서
+새로 만들어 보관하므로 저장소에도, 대시보드에도 적지 않는다. 구독 정보·보낸 기록도 같은 DO 에만 있다.
+매 1분 실행(Cron Trigger)과 DO 바인딩은 `wrangler.toml` 에 적혀 있어 `npx wrangler deploy` 로 함께 배포된다.
+
 ## 허용 노선
 
 `189-1`, `115-1`, `129-1`, `189`, `187`
 
 그 밖의 노선을 요청하면 400 오류를 돌려준다.
 
-## 호출 방법
+## 호출 방법 — 실시간 버스 위치
 
 ```
 GET https://<워커주소>/?lineno=189
@@ -36,9 +41,33 @@ GET https://<워커주소>/?lineno=189
 - CORS는 `https://pbsjjj0318-stack.github.io` 에서만 허용한다.
 - `GET` / `OPTIONS` 만 받는다.
 
+## 출발 전 알림 API
+
+앱의 `🚌 내 배차` 맨 위 스위치가 아래 경로를 부른다.
+
+| 경로 | 하는 일 |
+|---|---|
+| `GET /push/public-key` | VAPID 공개키(Base64URL, 65바이트 uncompressed P-256). 구독할 때 `applicationServerKey` 로 쓴다 |
+| `POST /push/subscribe` | `{subscription, person, device, lead}` 구독 저장(같은 endpoint 면 덮어쓰기, 최대 10대). `lead` = 출발 몇 분 전(1~60, 기본 5) |
+| `POST /push/unsubscribe` | `{endpoint}` 구독 삭제 (앱에서 알림을 끌 때) |
+| `POST /push/test` | `{endpoint}` 지금 바로 테스트 알림 한 건 발송 (같은 기기 3초에 한 번) |
+| `GET /push/status?endpoint=…` | 그 endpoint 가 등록돼 있는지 (`{subscribed, count}`) |
+
+- 구독 endpoint 는 FCM(`fcm.googleapis.com`)·Mozilla·Apple·WNS 같은 실제 푸시 서비스 주소만 받는다.
+- 푸시 페이로드는 RFC 8291(`aes128gcm`)로 암호화하고 RFC 8292(VAPID, ES256)로 서명한다.
+- 알림 문구 예: 제목 `🚌 09:56 출발 5분 전`, 본문 `189-1 · 1864호 · 3회차`.
+- 대상은 구독에 적힌 이름(`person`, 앱의 '내 이름')의 그 날 회차 중 오전·오후 경계(`BOUNDARY`)까지 앱의 `내 배차`와
+  같은 규칙으로 고른 회차뿐이다. 배차 데이터는 `https://pbsjjj0318-stack.github.io/baeccha/data/YYYY-MM-DD.json`.
+- `scheduled()`(매 1분, `* * * * *`)가 구독마다 `lead` 분 뒤 시각을 KST 로 계산해 출발 시각과 같은지만 본다.
+  같은 회차는 한 번만 보내고(보낸 기록은 DO 에 사흘 보관), 데이터가 없는 날은 조용히 넘어간다.
+  푸시 서비스가 404/410 을 주면 그 구독은 지운다.
+
 ## 배포
 
 Cloudflare Workers → **From Git repository** 로 이 저장소를 연결하면 `wrangler.toml` 설정으로 그대로 배포된다.
 
 - Build command: (비움)
 - Deploy command: `npx wrangler deploy`
+
+`wrangler.toml` 의 `[triggers] crons = ["* * * * *"]` 와 `[[durable_objects.bindings]]`(PushStore)·
+`[[migrations]] new_sqlite_classes` 가 함께 적용된다.
