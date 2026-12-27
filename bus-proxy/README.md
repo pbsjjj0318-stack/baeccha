@@ -62,6 +62,22 @@ GET https://<워커주소>/?lineno=189
   같은 회차는 한 번만 보내고(보낸 기록은 DO 에 사흘 보관), 데이터가 없는 날은 조용히 넘어간다.
   푸시 서비스가 404/410 을 주면 그 구독은 지운다.
 
+## 알림 UI 미리보기 (`/alarm-test/`)
+
+라이브 배차 앱(GitHub Pages)에 올리기 전에 알림 화면을 폰에서 시험하는 주소:
+
+```
+https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
+```
+
+- v190 앱 파일(`index.html`·`app.css`·`app.js`·`sw.js`)을 `preview_assets.js` 로 묶어 이 경로에서만 내보낸다.
+  라이브 Pages(`pbsjjj0318-stack.github.io/baeccha/`)는 건드리지 않는다.
+- 데이터·아이콘(`/alarm-test/data/...` 등)은 Pages 에서 그대로 가져온다.
+- 이 주소는 Worker 와 같은 origin 이라 `bus-proxy` 의 `/push/*` 를 그대로 부른다.
+  폰 크롬으로 열어 `출발 전 알림` 을 켜고 `테스트 알림 보내기` 를 누르면 된다.
+- 원본은 워크스페이스 `work/baeccha-alarm-preview/` 에 두고, 고친 뒤 `tests/baeccha_build_preview_assets.py` 로
+  `preview_assets.js` 를 다시 만든다.
+
 ## 배포
 
 Cloudflare Workers → **From Git repository** 로 이 저장소를 연결하면 `wrangler.toml` 설정으로 그대로 배포된다.

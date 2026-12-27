@@ -9,6 +9,11 @@
 // - 알림 대상은 구독할 때 적어 둔 이름(앱의 '내 이름', 기본 박병수)의 그 날 회차 중
 //   출발 5분 전 시각이 지금 분과 같은 것만. 배차 데이터는 GitHub Pages 의 data/YYYY-MM-DD.json.
 // - 앱(https://pbsjjj0318-stack.github.io)에서만 CORS 를 허용한다.
+// - /alarm-test/ = 알림 UI 미리보기(라이브 Pages 에는 올리지 않는다). v190 앱 파일을 여기서만 내보낸다.
+
+import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW } from "./preview_assets.js";
+
+const PREVIEW_PREFIX = "/alarm-test/";
 
 const ALLOWED_ORIGINS = new Set([
   "https://pbsjjj0318-stack.github.io",
@@ -396,12 +401,14 @@ async function runPushCheck(env, whenMs) {
   out.subs = subs.length;
   if (!subs.length) { out.note = "no-subs"; return out; }
 
-  /* 구독마다 알림 시각(lead)이 달라 목표 시각이 다르다 — 날짜별로 묶어 배차 데이터는 한 번씩만 받는다 */
+  /* 구독마다 알림 시각(lead)이 달라 목표 시각이 다르다 — 날짜별로 묶어 배차 데이터는 한 번씩만 받는다
+     cron 은 분 경계에서 몇 초 어긋나서(예: :45) 실행될 수 있어 가장 가까운 분으로 반올림한 뒤 lead 분을 더한다. */
+  const baseMs = Math.round(whenMs / 60000) * 60000;
   const plan = [];
   const dates = [];
   for (const sub of subs) {
     const lead = normLead(sub.lead);
-    const t = kstParts(whenMs + lead * 60000);
+    const t = kstParts(baseMs + lead * 60000);
     plan.push({ sub, lead, date: t.date, hhmm: t.hhmm });
     if (dates.indexOf(t.date) < 0) dates.push(t.date);
   }
@@ -449,6 +456,29 @@ async function runPushCheck(env, whenMs) {
   if (gone.length) await callStore(env, "removeSubs", { endpoints: gone });
   if (gone.length) out.gone = gone.length;
   return out;
+}
+
+/* ── /alarm-test/ 미리보기 — 라이브 Pages 를 건드리지 않고 폰에서 알림을 시험하는 주소 ──
+   앱 파일(index.html·app.css·app.js·sw.js)만 여기서 내보내고, 데이터·아이콘은 Pages 에서 그대로 가져온다. */
+async function handlePreview(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
+  const rel = decodeURIComponent(url.pathname.slice(PREVIEW_PREFIX.length) || "index.html");
+  const txt = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
+  if (rel === "" || rel === "index.html") return new Response(PREVIEW_INDEX, { headers: txt });
+  if (rel === "app.js") return new Response(PREVIEW_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } });
+  if (rel === "app.css") return new Response(PREVIEW_CSS, { headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" } });
+  if (rel === "sw.js") return new Response(PREVIEW_SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
+  const pass = /^(data|icons|assets)\//.test(rel) || rel === "manifest.json" || rel === "install.html";
+  if (!pass || rel.indexOf("..") >= 0) return new Response("not found", { status: 404 });
+  try {
+    const r = await fetch(DATA_BASE + rel, { cf: { cacheEverything: true, cacheTtl: 300 } });
+    if (!r.ok) return new Response("not found", { status: r.status });
+    const h = new Headers(r.headers);
+    h.set("Cache-Control", "no-cache");
+    return new Response(r.body, { status: 200, headers: h });
+  } catch (e) {
+    return new Response("upstream error", { status: 502 });
+  }
 }
 
 /* ── CORS / 응답 도우미 ── */
@@ -574,6 +604,11 @@ async function handlePush(request, env, url) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/alarm-test" || url.pathname.startsWith(PREVIEW_PREFIX)) {
+      if (url.pathname === "/alarm-test") return Response.redirect(url.origin + PREVIEW_PREFIX, 302);
+      return handlePreview(request, url);
+    }
 
     if (url.pathname === "/push" || url.pathname.startsWith("/push/")) {
       if (request.method === "GET" && url.pathname.replace(/\/+$/, "") === "/push/status") {
