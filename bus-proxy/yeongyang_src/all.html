@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a4d">
+<meta name="format-detection" content="telephone=no">
+<title>영양실 식단 사진 전체</title>
+<link rel="stylesheet" href="/yeongyang/app.css">
+</head>
+<body>
+<main class="wrap">
+
+  <header class="head">
+    <div class="brand">🍱 영양실</div>
+    <h1>식단 사진 전체</h1>
+  </header>
+
+  <a class="btn btn-back" href="/yeongyang/">← 올리기로 돌아가기</a>
+
+  <section class="card all-card" aria-labelledby="allInfo">
+    <div id="allInfo" class="all-info" role="status" aria-live="polite">사진을 불러오는 중이에요…</div>
+    <div id="allGrid" class="photo-grid"></div>
+    <p id="allEmpty" class="all-empty" hidden>아직 사진이 없어요.</p>
+    <button id="retryBtn" class="btn btn-sub" type="button" hidden>다시 불러오기</button>
+  </section>
+
+  <footer class="foot">
+    구글 드라이브 <b>「식단 사진」</b> 폴더에 있는 사진을 최신 날짜부터 보여 줘요.<br>
+    사진을 누르면 크게 볼 수 있어요.
+  </footer>
+
+</main>
+
+<div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="사진 크게 보기">
+  <div class="viewer-bar">
+    <div id="viewerTitle" class="viewer-title"></div>
+    <button id="viewerClose" class="viewer-close" type="button">✕ 닫기</button>
+  </div>
+  <div id="viewerStage" class="viewer-stage">
+    <img id="viewerImg" class="viewer-img" alt="">
+  </div>
+  <div class="viewer-nav">
+    <button id="viewerPrev" class="btn viewer-btn" type="button">◀ 이전</button>
+    <button id="viewerNext" class="btn viewer-btn" type="button">다음 ▶</button>
+  </div>
+</div>
+
+<script src="/yeongyang/all.js"></script>
+</body>
+</html>

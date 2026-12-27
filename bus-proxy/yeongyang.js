@@ -8,11 +8,13 @@
 //   소스: bus-proxy/yeongyang_src/  →  tools/build_yeongyang_assets.py  →  yeongyang_assets.js
 //   주소 → 파일: 아래 PAGES 표.  새 화면을 붙이려면 소스 파일을 넣고 PAGES 에 한 줄 추가한다.
 //      /yeongyang/                  → index.html (식단 사진 올리기)
-//      /yeongyang/app.css, app.js   → index.html 이 쓰는 스타일·스크립트
+//      /yeongyang/all              → all.html (식단 사진 전체 보기 — 드라이브 「식단 사진」 폴더 전체)
+//      /yeongyang/app.css, app.js, all.js → 화면들이 쓰는 스타일·스크립트
 //
 // API (같은 출처 상대경로 /yeongyang/api/...)
 //   아래 API_ROUTES 표에 "메서드 경로": 함수 를 추가한다. 경로는 /yeongyang/api/ 뒤부터.
 //      POST photo/upload   {date:"261228", data:<jpeg base64>}   → 대기열에 넣기 (열쇠 없음 — 링크만 아는 사람)
+//      GET  photo/all                                            → 드라이브 「식단 사진」 폴더 전체 목록 (열쇠 없음)
 //      GET  photo/list?key=…                                     → 대기 사진 목록 (열쇠 필요)
 //      GET  photo/item?id=…&key=…                                → 대기 사진 한 장(base64 포함, 열쇠 필요)
 //      POST photo/done     {id, key, fileId?, replaced?}         → 대기에서 빼고 최근 목록에 남기기 (열쇠 필요)
@@ -33,9 +35,17 @@ export const YEONGYANG_PREFIX = "/yeongyang";
 export const PAGES = {
   "": "index.html",
   "index.html": "index.html",
+  "all": "all.html",
+  "all.html": "all.html",
   "app.css": "app.css",
   "app.js": "app.js",
+  "all.js": "all.js",
 };
+
+/* 구글 드라이브 「식단 사진」 폴더 — 링크를 아는 사람이면 누구나 보는 공개 폴더.
+ * 전체 사진 보기 화면은 여기 embeddedfolderview HTML(로그인 필요 없음)을 worker 가 대신 받아 파싱한다. */
+const DRIVE_FOLDER_ID = "1Rx48ezIbSzZ0tv1Mvn2Q-7mPsxNXM_fo";
+const DRIVE_LIST_URL = "https://drive.google.com/embeddedfolderview?id=" + DRIVE_FOLDER_ID + "&list";
 
 /* 열쇠(관리·자동화용) — SHA-256 해시만 둔다. 원래 값: work/yeongyang/worker-key.txt */
 const KEY_SHA256 = "59c5bab5e55ccfc3b7e01ce28c6031d8efaba3db98ef39cbfef8f416b34f07c3";
@@ -171,6 +181,49 @@ async function photoDone(request, env, url, callStore) {
   return apiJson({ ok: true, removed: !!r.data.removed, remaining: r.data.remaining || 0 }, 200);
 }
 
+/* 드라이브 폴더 HTML(embeddedfolderview)에서 사진 파일 {id, name, date} 목록을 뽑는다.
+ * 날짜(YYMMDD) 큰 순서 → 같은 날짜면 이름 큰 순서. 사진(확장자)만 넣고 하위 폴더·다른 파일은 뺀다. */
+function parseDriveFolder(html) {
+  const items = [];
+  const seen = {};
+  const re = /<div class="flip-entry" id="entry-([A-Za-z0-9_-]+)"[\s\S]*?flip-entry-title">([^<]*)<\/div>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const id = m[1];
+    if (seen[id]) continue;
+    const name = m[2].replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+    if (!/\.(jpe?g|png|webp)$/i.test(name)) continue;
+    const dm = name.match(/^(\d{6})\./);
+    seen[id] = 1;
+    items.push({ id, name, date: dm ? dm[1] : "" });
+  }
+  items.sort((a, b) => a.date === b.date ? b.name.localeCompare(a.name) : (a.date < b.date ? 1 : -1));
+  return items;
+}
+
+/* 전체 사진 목록 — 드라이브 공개 폴더를 그때그때 읽어 최신 목록을 돌려준다 (열쇠 없음) */
+async function photoAll(request, env, url, callStore) {
+  let html = "";
+  try {
+    const res = await fetch(DRIVE_LIST_URL, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36",
+        "Accept": "text/html",
+      },
+      redirect: "follow",
+    });
+    if (!res.ok) return apiJson({ ok: false, error: "사진 목록을 불러오지 못했어요. 잠시 뒤에 다시 해 주세요." }, 502);
+    html = await res.text();
+  } catch (e) {
+    return apiJson({ ok: false, error: "사진 목록을 불러오지 못했어요. 잠시 뒤에 다시 해 주세요." }, 502);
+  }
+  if (html.indexOf("flip-entries") < 0) {
+    return apiJson({ ok: false, error: "사진 목록을 읽지 못했어요. 잠시 뒤에 다시 해 주세요." }, 502);
+  }
+  const items = parseDriveFolder(html);
+  return apiJson({ ok: true, count: items.length, items }, 200);
+}
+
 async function photoRecent(request, env, url, callStore) {
   const r = await callStore(env, "yy_photo_recent", {});
   return apiJson({ ok: true, recent: r.data.recent || [] }, 200);
@@ -194,6 +247,7 @@ export const API_ROUTES = {
   "GET photo/item": photoItem,
   "POST photo/done": photoDone,
   "GET photo/recent": photoRecent,
+  "GET photo/all": photoAll,
   "POST photo/forget": photoForget,
 };
 
@@ -203,7 +257,8 @@ export async function handleYeongyang(request, env, url, callStore) {
   if (rest === "") {
     return Response.redirect(url.origin + YEONGYANG_PREFIX + "/" + url.search, 302);
   }
-  const rel = rest.replace(/^\/+/, "");
+  let rel = rest.replace(/^\/+/, "");
+  if (rel.length > 1 && rel.charAt(rel.length - 1) === "/") rel = rel.slice(0, -1);
 
   if (rel === "api" || rel.startsWith("api/")) {
     const route = rel.slice(4);   // "api/" 뒤

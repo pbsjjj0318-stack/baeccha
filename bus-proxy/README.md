@@ -86,11 +86,14 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 - 주소: `https://bus-proxy.pbsjjj0318.workers.dev/yeongyang/` — 로그인 없이 링크만 열면 된다.
 - 화면: 사진을 고르면 최대 1600px·JPG 품질 0.8로 줄여 미리보기 → 「이 사진 올리기」 → Worker 대기열(Durable Object `PushStore`)에 저장.
   아래 「최근 올라간 사진」 칸은 그동안 처리된 사진 날짜·시각을 보여 준다.
+- **전체 사진 보기** (`/yeongyang/all`) — 드라이브 「식단 사진」 폴더의 사진 전체를 앱 안에서 날짜 최신순 2열 그리드로 보고,
+  사진을 누르면 화면 가득 크게 본다(오버레이, 이전/다음). 첫 화면의 「🖼️ 전체 사진 보기」 버튼이 여기로 온다(드라이브로 나가지 않는다).
+  목록은 worker 가 공개 폴더의 `embeddedfolderview` HTML(로그인 없음)을 읽어 파싱하고, 그림은 `lh3.googleusercontent.com/d/<id>=w400`(크게 보기 `=w1600`)을 쓴다.
 - 실제 구글 드라이브 「식단 사진」 폴더 업로드는 scheduled action `🍱-영양실-식단-사진-업로드` 가 10분마다 대기열을 보고 맡는다.
   파일 이름은 `YYMMDD.jpg`. 같은 이름이 이미 있으면 새 파일을 올린 뒤 옛 파일을 휴지통으로 옮긴다.
 - 코드 구조
   - `yeongyang.js` — 주소 라우팅(`PAGES`), API 표(`API_ROUTES`), DO 저장 동작(`yeongyangStoreAction`, action 이름 `yy_`).
-  - `yeongyang_src/` — 화면 소스(`index.html`·`app.css`·`app.js`). 고친 뒤 `python3 tools/build_yeongyang_assets.py` 로
+  - `yeongyang_src/` — 화면 소스(`index.html`·`all.html`·`app.css`·`app.js`·`all.js`). 고친 뒤 `python3 tools/build_yeongyang_assets.py` 로
     `yeongyang_assets.js` 를 다시 만들어 커밋한다.
   - 새 화면은 소스 파일을 추가하고 `yeongyang.js` 의 `PAGES` 에 한 줄, 새 API는 `API_ROUTES` 에 한 줄,
     저장이 필요하면 `yeongyangStoreAction` 에 `yy_` 동작을 추가한다.
@@ -103,6 +106,7 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 | `GET /yeongyang/api/photo/item?id=…&key=…` | 대기 사진 한 장 (base64 포함) |
 | `POST /yeongyang/api/photo/done` | `{id, key, fileId?, replaced?, discarded?}` 대기에서 빼기 |
 | `GET /yeongyang/api/photo/recent` | 최근 처리된 사진 목록 (열쇠 없음) |
+| `GET /yeongyang/api/photo/all` | 드라이브 「식단 사진」 폴더의 사진 전체 목록 `{id, name, date}` 최신순 (열쇠 없음) |
 | `POST /yeongyang/api/photo/forget` | `{date, key}` 최근 목록에서 그 날짜 기록 빼기 (열쇠 필요) |
 
 ## 배포
