@@ -905,19 +905,3 @@ body.vehsearching .vehfield{position:sticky;top:0;z-index:25;margin:0 -16px 10px
 .livecfgmsg.err{color:#b91c1c}
 .livecfgmsg.ok{color:#0f766e}
 .livecfgmsg.info{color:#1d4ed8}
-
-/* ===== 출발 전 알람 안내 카드 (2026-12-27, v190) — 폰 기본 시계 알람 ===== */
-.alarmcard{
-  background:linear-gradient(180deg,#eaf3ff 0%,#dbe9ff 100%);
-  border:1.5px solid #7fa7ef;border-left:7px solid var(--blue);border-radius:var(--r);
-  padding:12px 13px 11px 9px;margin:0 0 12px;
-  box-shadow:0 4px 16px rgba(29,78,216,.18),0 0 0 2px rgba(29,78,216,.07);
-}
-.alarmhead{display:flex;align-items:center;gap:11px;padding:3px 2px}
-.alarmico{font-size:23px;line-height:1;flex:0 0 auto}
-.alarmtext{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
-.alarmtext b{font-size:17px;font-weight:900;letter-spacing:-.3px}
-.alarmtext small{font-size:13.5px;font-weight:800;color:#1d4ed8}
-.alarmtimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px dashed #b9cdf3;font-size:15px;font-weight:900;color:var(--txt)}
-.alarmtime{display:inline-block;background:#fff;border:1.5px solid #9fbdf2;border-radius:10px;padding:3px 8px;font-weight:900;font-size:15.5px;color:#1d4ed8;font-variant-numeric:tabular-nums}
-.alarmnote{margin:9px 2px 0;font-size:13px;font-weight:700;color:#64748b;line-height:1.55;word-break:keep-all}
