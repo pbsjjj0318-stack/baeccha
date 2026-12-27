@@ -51,7 +51,7 @@ GET https://<워커주소>/?lineno=189
 | `POST /push/subscribe` | `{subscription, person, device, lead}` 구독 저장(같은 endpoint 면 덮어쓰기, 최대 10대). `lead` = 출발 몇 분 전(1~60, 기본 5) |
 | `POST /push/unsubscribe` | `{endpoint}` 구독 삭제 (앱에서 알림을 끌 때) |
 | `POST /push/test` | `{endpoint}` 지금 바로 테스트 알림 한 건 발송 (같은 기기 3초에 한 번) |
-| `GET /push/status?endpoint=…` | 그 endpoint 가 등록돼 있는지 (`{subscribed, count}`) |
+| `GET /push/status?endpoint=…` | 그 endpoint 가 등록돼 있는지 (`{subscribed, count}`). 마지막 cron 실행 시각 `cronAt`·횟수 `cronCount` 도 돌려줘 매분 확인이 도는지 볼 수 있다 |
 
 - 구독 endpoint 는 FCM(`fcm.googleapis.com`)·Mozilla·Apple·WNS 같은 실제 푸시 서비스 주소만 받는다.
 - 푸시 페이로드는 RFC 8291(`aes128gcm`)로 암호화하고 RFC 8292(VAPID, ES256)로 서명한다.

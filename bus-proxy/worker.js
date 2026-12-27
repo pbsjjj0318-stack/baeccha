@@ -303,7 +303,14 @@ export class PushStore {
       const vapid = await this._vapid();
       const subs = (await st.get("subs")) || [];
       const sent = (await st.get("sent")) || {};
-      return jsonRes({ vapid, subs, sent });
+      const cron = (await st.get("cron")) || null;
+      return jsonRes({ vapid, subs, sent, cron });
+    }
+    if (action === "markCron") {
+      /* cron 이 정말 돌고 있는지 /push/status 로 확인할 수 있게 매번 찍어 둔다 */
+      const old = (await st.get("cron")) || { count: 0 };
+      await st.put("cron", { at: body.at || Date.now(), count: (old.count || 0) + 1 });
+      return jsonRes({ ok: true });
     }
     if (action === "saveSent") {
       await st.put("sent", body.sent || {});
@@ -381,6 +388,7 @@ function tripKey(date, tr) {
 
 async function runPushCheck(env, whenMs) {
   const out = { sent: 0, subs: 0, note: "" };
+  await callStore(env, "markCron", { at: whenMs });
 
   const all = await callStore(env, "getAll");
   const vapid = all.data.vapid;
@@ -574,7 +582,15 @@ export default {
           const ep = url.searchParams.get("endpoint") || "";
           const all = await callStore(env, "getAll");
           const subs = all.data.subs || [];
-          return jsonOut({ ok: true, subscribed: !!ep && subs.some((s) => s.endpoint === ep), count: subs.length }, 200, headers);
+          const cron = all.data.cron || null;
+          return jsonOut({
+            ok: true,
+            subscribed: !!ep && subs.some((s) => s.endpoint === ep),
+            count: subs.length,
+            cronAt: cron ? cron.at : 0,
+            cronCount: cron ? cron.count : 0,
+            now: Date.now(),
+          }, 200, headers);
         } catch (e) {
           return jsonOut({ error: String((e && e.message) || e) }, 500, headers);
         }
