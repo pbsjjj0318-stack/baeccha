@@ -17,6 +17,7 @@
 //      GET  photo/item?id=…&key=…                                → 대기 사진 한 장(base64 포함, 열쇠 필요)
 //      POST photo/done     {id, key, fileId?, replaced?}         → 대기에서 빼고 최근 목록에 남기기 (열쇠 필요)
 //      GET  photo/recent                                         → 최근 올라간 사진 목록 (화면 표시용, 열쇠 없음)
+//      POST photo/forget   {date, key}                           → 최근 목록에서 그 날짜 기록 빼기 (열쇠 필요)
 //   열쇠의 SHA-256 해시만 이 파일에 둔다(저장소가 공개라 값 자체는 워크스페이스 파일에만).
 //   실제 드라이브 업로드는 scheduled action 🍱-영양실-식단-사진-업로드 가 10분마다 대기열을 비운다.
 //
@@ -174,6 +175,17 @@ async function photoRecent(request, env, url, callStore) {
   return apiJson({ ok: true, recent: r.data.recent || [] }, 200);
 }
 
+/* 「최근 올라간 사진」 기록 지우기 — 시험 업로드나 잘못 올린 것의 기록을 뺄 때 (열쇠 필요) */
+async function photoForget(request, env, url, callStore) {
+  if (!(await keyOk(url, request))) return apiJson({ ok: false, error: "열쇠가 맞지 않아요." }, 401);
+  let body = null;
+  try { body = await request.json(); } catch (e) { body = null; }
+  const date = String((body && body.date) || "").trim();
+  if (!validYymmdd(date)) return apiJson({ ok: false, error: "날짜가 올바르지 않아요." }, 400);
+  const r = await callStore(env, "yy_photo_forget", { date });
+  return apiJson({ ok: true, removed: r.data.removed || 0 }, 200);
+}
+
 /* API 표 — "메서드 경로": 처리기. 새 기능은 여기에 한 줄씩 추가한다. */
 export const API_ROUTES = {
   "POST photo/upload": photoUpload,
@@ -181,6 +193,7 @@ export const API_ROUTES = {
   "GET photo/item": photoItem,
   "POST photo/done": photoDone,
   "GET photo/recent": photoRecent,
+  "POST photo/forget": photoForget,
 };
 
 /* ── /yeongyang/* 진입점 ── */
@@ -281,6 +294,13 @@ export async function yeongyangStoreAction(action, body, st, jsonRes) {
   if (action === "yy_photo_recent") {
     const hist = (await st.get(HIST_KEY)) || [];
     return jsonRes({ ok: true, recent: hist.slice(0, 12), now: Date.now() });
+  }
+
+  if (action === "yy_photo_forget") {
+    const hist = (await st.get(HIST_KEY)) || [];
+    const rest = hist.filter((x) => x.date !== String(body.date || ""));
+    await st.put(HIST_KEY, rest);
+    return jsonRes({ ok: true, removed: hist.length - rest.length });
   }
 
   return jsonRes({ error: "unknown action" }, 404);

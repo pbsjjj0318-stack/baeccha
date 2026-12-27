@@ -103,6 +103,7 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 | `GET /yeongyang/api/photo/item?id=…&key=…` | 대기 사진 한 장 (base64 포함) |
 | `POST /yeongyang/api/photo/done` | `{id, key, fileId?, replaced?, discarded?}` 대기에서 빼기 |
 | `GET /yeongyang/api/photo/recent` | 최근 처리된 사진 목록 (열쇠 없음) |
+| `POST /yeongyang/api/photo/forget` | `{date, key}` 최근 목록에서 그 날짜 기록 빼기 (열쇠 필요) |
 
 ## 배포
 
