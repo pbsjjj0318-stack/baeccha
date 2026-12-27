@@ -2002,6 +2002,14 @@
       document.body.classList.remove('vehsearching');
       fitVehList();
     }
+    /* 비밀번호 칸(#adminPw)은 관리자 잠금 화면일 때만 type=password 로 둔다.
+       다른 화면에 있을 때 password 칸이 DOM에 있으면 크롬이 사용자 이름·비밀번호 자동완성 창을 띄운다. */
+    var apw = $('#adminPw');
+    if (apw) {
+      var lockOn = (tab === 'admin') && !adminAuthed();
+      if (lockOn) { apw.type = 'password'; apw.setAttribute('autocomplete', 'new-password'); }
+      else { apw.type = 'text'; apw.setAttribute('autocomplete', 'off'); apw.value = ''; }
+    }
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
