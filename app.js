@@ -690,6 +690,65 @@
       '<span class="cspacer"></span>' + pills + '</div>' + body + '</div>';
   }
 
+  /* ---------------- 출발 전 알람 안내 카드 (2026-12-27, v190) ----------------
+     웹 푸시가 폰에서 뜨지 않아 폰 기본 시계 알람으로 간다. 카드는 안내만 한다. */
+  var ALARM_LEAD_MIN = 5;
+  function hhmmToMin(s) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+  function minToHhmm(n) {
+    var h = Math.floor(n / 60), mm = n % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+  function kstNowMin() {
+    try {
+      var s = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      var v = hhmmToMin(s);
+      if (v !== null) return v;
+    } catch (e) {}
+    var d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+  function nextAlarmTimes() {
+    var today = kstToday(), now = kstNowMin();
+    for (var i = 0; i < 8; i++) {
+      var ds = addDays(today, i);
+      var info = resolveDay(ds, S.person);
+      if (info.kind !== 'ok') continue;
+      var times = [];
+      info.items.forEach(function (it) {
+        it.trips.forEach(function (t) {
+          var m = hhmmToMin(t.depart);
+          if (m === null) return;
+          var alarm = m - ALARM_LEAD_MIN;
+          if (alarm < 0) return;
+          if (ds === today && alarm <= now) return;
+          if (times.indexOf(alarm) < 0) times.push(alarm);
+        });
+      });
+      times.sort(function (a, b) { return a - b; });
+      if (times.length) return { ds: ds, times: times };
+    }
+    return null;
+  }
+  function alarmCardHtml() {
+    var pick = nextAlarmTimes();
+    var body = '';
+    if (pick) {
+      body = '<div class="alarmtimes"><b>' + dLabel(pick.ds) + '</b>' +
+        pick.times.map(function (m) { return '<span class="alarmtime">' + minToHhmm(m) + '</span>'; }).join('') +
+        '</div>';
+    }
+    return '<section class="alarmcard" aria-label="출발 전 알람">' +
+      '<div class="alarmhead"><span class="alarmico" aria-hidden="true">🔔</span>' +
+      '<span class="alarmtext"><b>출발 전 알람</b>' +
+      '<small>폰 기본 시계 알람 · 출발 ' + ALARM_LEAD_MIN + '분 전</small></span></div>' +
+      body +
+      '<p class="alarmnote">웹 알림 대신 폰 시계 알람으로 울려요. 배차표가 바뀌면 이 시각도 바뀝니다.</p>' +
+      '</section>';
+  }
+
   function renderMine() {
     var wrap = $('#mine');
     var notice = noticeBannerHtml();
@@ -707,7 +766,7 @@
       $('#mineFoot').innerHTML = '';
       return;
     }
-    var html = notice;
+    var html = notice + alarmCardHtml();
     html += '<h2 class="grouphead"><span>' +
       (todayDate === today ? '오늘 내 배차' : '가장 가까운 날 내 배차') +
       '</span><span class="grange">' + esc(S.person) + ' 님</span></h2>';
