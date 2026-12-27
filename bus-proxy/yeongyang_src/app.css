@@ -40,7 +40,7 @@ body {
 
 .today { text-align: center; padding: 4px 0 12px; }
 .today-label { font-size: 19px; color: var(--ink-soft); font-weight: 700; }
-.today-text { display: block; font-size: 40px; font-weight: 900; letter-spacing: -1px; color: var(--ink); line-height: 1.25; }
+.today-text { display: block; font-size: 44px; font-weight: 900; letter-spacing: -1px; color: var(--ink); line-height: 1.25; }
 .today-sub { margin-top: 2px; font-size: 19px; color: var(--ink-soft); }
 
 .datebox { margin: 0 0 16px; border-top: 1px dashed var(--line); padding-top: 10px; }
@@ -106,7 +106,7 @@ body {
   margin-top: 12px;
   border: 2px solid var(--line);
 }
-.hint { margin: 12px 0 0; text-align: center; font-size: 18px; color: var(--ink-soft); }
+.hint { margin: 12px 0 0; text-align: center; font-size: 17px; color: var(--ink-soft); }
 
 .preview-img {
   display: block;

@@ -32,26 +32,30 @@
     if (!/^\d{6}$/.test(code)) return code;
     return (+code.slice(2, 4)) + "월 " + (+code.slice(4, 6)) + "일";
   }
-  function describeDate(ymd) {
+  function dateParts(ymd) {
     var p = ymd.split("-");
-    var y = +p[0], m = +p[1], d = +p[2];
-    if (!y || !m || !d) return ymd;
-    var wd = WEEK[new Date(y, m - 1, d).getDay()];
-    return y + "년 " + m + "월 " + d + "일 (" + wd + ")";
+    return { y: +p[0] || 0, m: +p[1] || 0, d: +p[2] || 0 };
+  }
+  function shortDate(ymd) {
+    var q = dateParts(ymd);
+    if (!q.y || !q.m || !q.d) return ymd;
+    var wd = WEEK[new Date(q.y, q.m - 1, q.d).getDay()];
+    return q.m + "월 " + q.d + "일 (" + wd + ")";
   }
   function refreshDate() {
     var input = $("dateInput");
     if (!input.value) input.value = kstToday();
     var ymd = input.value;
     state.date = ymdToYymmdd(ymd);
-    $("todayText").textContent = describeDate(ymd);
-    $("todaySub").textContent = (ymd === kstToday() ? "오늘 사진이에요" : "고른 날짜 사진이에요");
+    $("todayText").textContent = shortDate(ymd);
+    $("todaySub").textContent = dateParts(ymd).y + "년 · " +
+      (ymd === kstToday() ? "오늘 사진이에요" : "고른 날짜 사진이에요");
     if (!$("previewArea").hidden) updatePreviewNote();
   }
   function updatePreviewNote() {
     var kb = state.blob ? Math.max(1, Math.round(state.blob.size / 1024)) : 0;
     $("previewNote").textContent =
-      describeDate($("dateInput").value) + " 사진으로 들어가요 (" + kb + "KB)";
+      shortDate($("dateInput").value) + " 사진으로 들어가요 (" + kb + "KB)";
   }
 
   /* ── 사진 줄이기 (최대 1600px, JPEG) ── */
