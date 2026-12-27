@@ -297,7 +297,7 @@
 
       /* 2) 전송 — xhr.upload progress 로 실제 진행률을 15%→95% 구간에 매핑 */
       state.phase = "send";
-      showProgress(15, "올리는 중…", "run");
+      showProgress(15, "전송 중…", "run");
 
       var xhr = new XMLHttpRequest();
       xhr.open("POST", API + "/upload", true);
@@ -310,14 +310,14 @@
           stopFake();
           var ratio = Math.max(0, Math.min(1, e.loaded / e.total));
           var pct = Math.max(15, Math.min(95, Math.round(15 + ratio * 80)));
-          if (pct >= state.lastPct) showProgress(pct, "올리는 중…", "run");
+          if (pct >= state.lastPct) showProgress(pct, "전송 중…", "run");
         } else if (!fakeTimer) {
           /* 길이를 모를 때 — 시간이 지나는 만큼 자연스럽게 올린다 (최대 80%) */
           fakeTimer = setInterval(function () {
             if (token !== state.uploadToken || state.phase !== "send") { stopFake(); return; }
             var cur = state.lastPct;
             var step = cur < 35 ? 5 : (cur < 60 ? 3 : (cur < 75 ? 2 : 1));
-            showProgress(Math.min(80, cur + step), "올리는 중…", "run");
+            showProgress(Math.min(80, cur + step), "전송 중…", "run");
           }, 400);
         }
       });
@@ -326,7 +326,7 @@
         stopFake();
         /* 3) 서버 응답 대기 — 98% */
         state.phase = "wait";
-        showProgress(98, "저장 마무리 중…", "run");
+        showProgress(98, "접수 마무리 중…", "run");
       });
       xhr.addEventListener("load", function () {
         if (token !== state.uploadToken) return;
@@ -334,13 +334,13 @@
         var j = {};
         try { j = JSON.parse(xhr.responseText) || {}; } catch (e) { j = {}; }
         if (xhr.status >= 200 && xhr.status < 300 && j.ok) {
-          /* 4) 성공 — 완료! 100% (초록 막대) + 기존 성공 안내 */
+          /* 4) 접수 성공 — 접수 완료! 100% (초록 막대) + 실제 동작(대기열 접수 → 최대 10분 뒤 드라이브)에 맞춘 안내 */
           state.phase = "done";
           state.busy = false;
-          showProgress(100, "완료!", "done");
+          showProgress(100, "접수 완료!", "done");
           resetPicker();
-          showResult("success", "✅ 잘 올렸어요!",
-            "잠시 뒤 「식단 사진」 폴더에 " + yymmddLabel(j.date || uploadDate) + " 사진으로 들어가요.");
+          showResult("success", "✅ 잘 접수했어요!",
+            "전체 사진 보기에서 바로 확인할 수 있어요. 구글 드라이브에는 최대 10분 안에 자동으로 들어가요.");
           loadRecent();
         } else {
           failUpload(token, friendlyError(xhr.status, j));

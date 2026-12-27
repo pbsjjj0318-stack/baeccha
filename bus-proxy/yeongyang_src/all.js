@@ -7,6 +7,10 @@
  * 사진 삭제(2026-12-27): 크게 보기 아래 「🗑 이 사진 삭제」 → 앱 안 확인 모달에서 「삭제」를 누르면
  * POST /yeongyang/api/photo/delete {id, name, date} 로 삭제 대기열에 넣는다(실제 휴지통 이동은 정기 작업이 함).
  * 성공하면 목록에서 바로 빼고 다음 사진으로 넘어가며 안내 띠를 잠깐 보여 준다.
+ *
+ * 반영 중(2026-12-27): worker 가 업로드 대기열의 사진을 pending:true 로 함께 돌려 주면
+ * 썸네일은 it.thumbUrl(pending-thumb)을 쓰고 사진 우상단에 호박색 「반영 중」 배지를 단다.
+ * 크게 보기에서는 제목 아래 「드라이브 반영 중 · 최대 10분」을 보여 주고, 삭제 버튼은 끈다(반영이 끝난 뒤 지울 수 있어요).
  */
 (function () {
   "use strict";
@@ -38,7 +42,7 @@
   }
 
   function canDelete(it) {
-    return !!it && /^[A-Za-z0-9_-]{1,128}$/.test(it.id || "") &&
+    return !!it && it.pending !== true && /^[A-Za-z0-9_-]{1,128}$/.test(it.id || "") &&
       /^\d{6}$/.test(it.date || "") && typeof it.name === "string" && it.name === it.date + ".jpg";
   }
 
@@ -96,19 +100,27 @@
     for (var i = 0; i < items.length; i++) {
       (function (idx) {
         var it = items[idx];
+        var isPending = it.pending === true;   // 아직 드라이브에 안 들어간 대기 중 사진
         var label = dateLabel(it.date, it.name);
         var b = document.createElement("button");
         b.type = "button";
-        b.className = "photo-cell";
-        b.setAttribute("aria-label", label + " 식단 사진 크게 보기");
+        b.className = isPending ? "photo-cell pending" : "photo-cell";
+        b.setAttribute("aria-label", label + " 식단 사진 크게 보기" + (isPending ? " (드라이브 반영 중)" : ""));
 
         var img = document.createElement("img");
         img.className = "photo-thumb";
         img.alt = label + " 식단 사진";
         img.loading = idx < 6 ? "eager" : "lazy";
         img.decoding = "async";
-        img.src = IMG + it.id + "=w400";
+        img.src = isPending ? (it.thumbUrl || "") : IMG + it.id + "=w400";
         img.addEventListener("error", function () { b.className = "photo-cell broken"; });
+
+        if (isPending) {
+          var badge = document.createElement("span");
+          badge.className = "photo-badge";
+          badge.textContent = "반영 중";
+          b.appendChild(badge);
+        }
 
         var cap = document.createElement("span");
         cap.className = "photo-date";
@@ -127,15 +139,19 @@
     if (i < 0 || i >= items.length) return;
     viewing = i;
     var it = items[i];
+    var isPending = it.pending === true;
     var label = dateLabel(it.date, it.name);
     $("viewerTitle").textContent = label;
     $("viewerCount").textContent = (i + 1) + " / " + items.length + "장";
+    $("viewerPending").hidden = !isPending;
     var img = $("viewerImg");
     img.alt = label + " 식단 사진";
-    img.src = IMG + it.id + "=w1600";
+    img.src = isPending ? (it.thumbUrl || "") : IMG + it.id + "=w1600";
     $("viewerPrev").disabled = i <= 0;
     $("viewerNext").disabled = i >= items.length - 1;
-    $("viewerDelete").disabled = !canDelete(it);
+    /* 대기 중 사진은 아직 드라이브 파일이 없어(fileId 없음) 지울 수 없다 */
+    $("viewerDelete").disabled = isPending || !canDelete(it);
+    $("viewerDelNote").hidden = !isPending;
     $("viewer").hidden = false;
     document.body.classList.add("viewer-open");
   }

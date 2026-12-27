@@ -14,7 +14,8 @@
 // API (같은 출처 상대경로 /yeongyang/api/...)
 //   아래 API_ROUTES 표에 "메서드 경로": 함수 를 추가한다. 경로는 /yeongyang/api/ 뒤부터.
 //      POST photo/upload   {date:"261228", data:<jpeg base64>}   → 대기열에 넣기 (열쇠 없음 — 링크만 아는 사람)
-//      GET  photo/all                                            → 드라이브 「식단 사진」 폴더 전체 목록 (열쇠 없음)
+//      GET  photo/all                                            → 드라이브 「식단 사진」 폴더 전체 목록 + 대기 중 사진(pending:true) (열쇠 없음)
+//      GET  photo/pending-thumb?id=…                             → 대기 중 사진 한 장의 JPEG 바이트 (열쇠 없음, 읽기 전용)
 //      GET  photo/list?key=…                                     → 대기 사진 목록 (열쇠 필요)
 //      GET  photo/item?id=…&key=…                                → 대기 사진 한 장(base64 포함, 열쇠 필요)
 //      POST photo/done     {id, key, fileId?, replaced?}         → 대기에서 빼고 최근 목록에 남기기 (열쇠 필요)
@@ -57,6 +58,7 @@ const PHOTO_MAX_BYTES = 1500000;   // 줄인 사진 한 장 최대(약 1.5MB). D
 const PHOTO_MAX_QUEUE = 12;
 const PHOTO_DEL_MAX_QUEUE = 200;    // 삭제 대기열 최대 개수
 const PHOTO_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;   // 구글 드라이브 파일 id 모양
+const PENDING_ID_RE = /^[0-9a-f]{16}$/;          // yy_photo_upload 가 만드는 대기열 id 모양(무작위 8바이트 hex)
 
 /* ── 도우미 ── */
 function pageHeaders(extra) {
@@ -208,7 +210,10 @@ function parseDriveFolder(html) {
 
 /* 전체 사진 목록 — 드라이브 공개 폴더를 그때그때 읽어 최신 목록을 돌려준다 (열쇠 없음).
  * 삭제 대기열에 들어 있는 id(곧 휴지통으로 갈 사진)는 목록에서 빼서 화면에 바로 사라지게 한다.
- * 같은 날짜에 새 사진을 올려 fileId 가 달라지면 새 id 는 대기열에 없으니 그대로 보인다. */
+ * 같은 날짜에 새 사진을 올려 fileId 가 달라지면 새 id 는 대기열에 없으니 그대로 보인다.
+ * 2026-12-27: 업로드 대기열(아직 드라이브에 없는 사진)도 pending:true 로 함께 돌려 주고,
+ * 같은 날짜의 드라이브 사진이 있으면 옛 사진 대신 새 대기 중 사진을 보여 준다(중복 날짜 카드 방지).
+ * 대기열에서는 id·date·createdAt 만 쓰고 사진 데이터·저장 값은 싣지 않는다. */
 async function photoAll(request, env, url, callStore) {
   let html = "";
   try {
@@ -233,7 +238,62 @@ async function photoAll(request, env, url, callStore) {
   if (delIds.size) {
     items = items.filter((x) => !delIds.has(x.id));
   }
+
+  /* 업로드 대기열 — 사진 데이터 없이 메타데이터만 화면용 항목으로 바꾼다 */
+  const qr = await callStore(env, "yy_photo_list", {});
+  const queue = (qr && qr.status === 200 && Array.isArray(qr.data.items)) ? qr.data.items : [];
+  const pending = [];
+  for (const q of queue) {
+    if (!q || typeof q !== "object") continue;
+    const qid = String(q.id || "");
+    const qdate = String(q.date || "");
+    if (!PENDING_ID_RE.test(qid) || !validYymmdd(qdate)) continue;
+    pending.push({
+      id: qid,
+      name: qdate + ".jpg",
+      date: qdate,
+      pending: true,
+      thumbUrl: "/yeongyang/api/photo/pending-thumb?id=" + qid,
+      createdAt: Number(q.createdAt) || 0,
+    });
+  }
+  if (pending.length) {
+    const pendingDates = new Set(pending.map((x) => x.date));
+    items = items.filter((x) => !pendingDates.has(x.date));   // 같은 날짜 옛 드라이브 사진은 새 대기 중 사진으로 대체
+    items = items.concat(pending);
+    items.sort((a, b) => a.date === b.date ? b.name.localeCompare(a.name) : (a.date < b.date ? 1 : -1));
+  }
   return apiJson({ ok: true, count: items.length, items }, 200);
+}
+
+/* 대기 중 사진 한 장의 JPEG 바이트 — 전체 사진 보기 화면의 「반영 중」 썸네일·크게 보기가 쓴다 (열쇠 없음, 읽기 전용).
+ * 대기열 id 모양을 엄격히 검사하고(16자리 소문자 hex), 대기열에 실제로 있는 사진의 바이트만 돌려준다. 없으면 404. */
+async function photoPendingThumb(request, env, url, callStore) {
+  const id = String(url.searchParams.get("id") || "");
+  if (!PENDING_ID_RE.test(id)) return apiJson({ ok: false, error: "사진 번호가 올바르지 않아요." }, 400);
+  const r = await callStore(env, "yy_photo_item", { id });
+  const item = (r && r.status === 200 && r.data && r.data.item) ? r.data.item : null;
+  if (!item) return apiJson({ ok: false, error: "대기 중인 사진이 없어요." }, 404);
+  const data = String(item.data || "");
+  let bytes;
+  try {
+    const bin = atob(data);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } catch (e) {
+    return apiJson({ ok: false, error: "대기 중인 사진이 없어요." }, 404);
+  }
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return apiJson({ ok: false, error: "대기 중인 사진이 없어요." }, 404);
+  }
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 async function photoRecent(request, env, url, callStore) {
@@ -297,6 +357,7 @@ export const API_ROUTES = {
   "POST photo/done": photoDone,
   "GET photo/recent": photoRecent,
   "GET photo/all": photoAll,
+  "GET photo/pending-thumb": photoPendingThumb,
   "POST photo/forget": photoForget,
   "POST photo/delete": photoDelete,
   "GET photo/deletes": photoDeletes,

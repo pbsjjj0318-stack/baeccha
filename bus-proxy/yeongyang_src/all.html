@@ -27,6 +27,7 @@
 
   <footer class="foot">
     구글 드라이브 <b>「식단 사진」</b> 폴더에 있는 사진을 최신 날짜부터 보여 줘요.<br>
+    방금 올린 사진은 드라이브에 들어가기 전까지 <b>반영 중</b> 으로 먼저 보여요.<br>
     사진을 누르면 크게 볼 수 있고, 크게 본 화면에서 사진을 지울 수도 있어요.
   </footer>
 
@@ -37,6 +38,7 @@
     <div class="viewer-meta">
       <div id="viewerTitle" class="viewer-title"></div>
       <div id="viewerCount" class="viewer-count"></div>
+      <div id="viewerPending" class="viewer-pending" hidden>드라이브 반영 중 · 최대 10분</div>
     </div>
     <button id="viewerClose" class="viewer-close" type="button">✕ 닫기</button>
   </div>
@@ -49,6 +51,7 @@
   </div>
   <div class="viewer-foot">
     <button id="viewerDelete" class="btn viewer-del" type="button">🗑 이 사진 삭제</button>
+    <p id="viewerDelNote" class="viewer-del-note" hidden>반영이 끝난 뒤 지울 수 있어요</p>
   </div>
 </div>
 
