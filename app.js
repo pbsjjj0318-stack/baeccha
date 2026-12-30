@@ -3247,8 +3247,7 @@
   function ctMsgHtml() { return ct.msg ? '<p class="adminmsg">' + esc(ct.msg) + '</p>' : ''; }
   function ctBadges(m) {
     return (m.uncertain ? '<span class="ctunc">확인 필요</span>' : '') +
-      (m.isNew ? '<span class="ctnew">추가</span>' : '') +
-      (m.edited ? '<span class="ctfix">수정됨</span>' : '');
+      (m.isNew ? '<span class="ctnew">추가</span>' : '');
   }
   function ctCallHtml(m) {
     if (ct.mode) {
