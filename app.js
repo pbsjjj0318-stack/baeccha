@@ -2057,8 +2057,8 @@
   /* 관리 비밀번호를 풀면 상단 세 개의 전환 탭(📅 월배차 달력 / 🔄 변경 이력 / 🗺️ 실시간)이 뜬다.
      - 기본 화면: 📅 월배차 달력 (미니앱 work/monthly-calendar/index.html 을 그대로 옮김)
      - 📞 비상연락망은 2026-12-30 관리 탭에서 빼서 기사님 누구나 자기 폰에서 바로 여는 별도 탭(dj-baeccha)이 되었다.
-       전화번호는 공개 저장소에 두지 않는다. 폰에 보관한 contacts.enc.json(또는 평문 contacts.json)을 한 번 골라
-       이 기기(localStorage)에만 저장하고, 암호화 파일은 파일 열기 비밀번호로 풀어 보여 준다.
+       전화번호는 공개 저장소에 두지 않는다. 카톡으로 받은 contacts.json(평문)을 한 번 골라 이 기기(localStorage)에만
+       저장하면 비밀번호 없이 바로 열린다. 예전 contacts.enc.json(암호화)은 파일 열기 비밀번호로 풀어 보여 준다.
      - 나머지 관리 기능(월배차 사진·배차/식단표 수정·노선별 운행시간표·공지)은 2026-12-20 사용자 요청으로 제거했다. */
   function adminAuthed() { return ssGet(ADMIN_AUTH_KEY) === '1'; }
 
@@ -2969,9 +2969,10 @@
 
   /* ---- 📞 비상연락망 (기사님 누구나 여는 별도 탭 — 관리 비밀번호와 분리, 2026-12-30) ----
      · 전화번호는 공개 저장소에 절대 올리지 않는다 (data/contacts*.json 커밋 금지).
-     · 사용자가 폰에 보관한 contacts.enc.json(암호화) 또는 contacts.json(평문)을 파일로 한 번 골라
+     · 사용자가 카톡으로 받은 contacts.json(평문) 또는 예전 contacts.enc.json(암호화)을 파일로 한 번 골라
        이 기기(localStorage: dj_ct_saved_v1)에만 저장한다. 다음부터는 이 저장본을 바로 연다.
-     · contacts.enc.json 은 '파일 열기 비밀번호'로 풀고(keyStreamBytes), 열더라도 관리자 잠금은 풀리지 않는다.
+     · contacts.json(평문)은 비밀번호 없이 바로 등록된다 (v198, 2026-12-30).
+     · 예전 contacts.enc.json 은 '파일 열기 비밀번호'로 풀고(keyStreamBytes), 열더라도 관리자 잠금은 풀리지 않는다.
      · 파일 열기 비밀번호는 화면·소스 주석 어디에도 적지 않는다.
      · 이름·번호를 고치거나 추가·삭제한 '내역'만 따로 이 기기(localStorage: dj_admin_contacts_v1)에 남기고
        원본 저장본은 건드리지 않는다. '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
@@ -3126,7 +3127,7 @@
     if (!raw) return null;
     try {
       var d = JSON.parse(raw);
-      return (d && typeof d === 'object' && Array.isArray(d.members)) ? d : null;
+      return (d && typeof d === 'object' && (Array.isArray(d.members) || Array.isArray(d.mainContacts))) ? d : null;
     } catch (e) { return null; }
   }
   /* 이 기기에 저장된 연락처를 연다. 서버에서 받아오지 않는다 (공개 저장소에 전화번호 없음). */
@@ -3155,8 +3156,20 @@
     if (f) { try { f.click(); } catch (e) {} }
   }
   /* 고른 파일을 읽어 이 기기(localStorage)에만 저장한다.
-     · payload 가 있으면(암호화 파일) 관리 비밀번호로 풀어서 저장
-     · members 배열이 있으면(평문 JSON) 그대로 저장 */
+     · 평문 contacts.json (members / mainContacts 배열) → 비밀번호 없이 곧바로 저장 (2026-12-30, v198)
+     · payload 가 있으면(예전 암호화 contacts.enc.json) '파일 열기 비밀번호'로 풀어서 저장 */
+  function ctNormalizePlain(data) {
+    if (!data || typeof data !== 'object') return null;
+    var hasMain = Array.isArray(data.mainContacts), hasMem = Array.isArray(data.members);
+    if (!hasMain && !hasMem) return null;
+    return {
+      v: data.v || 1,
+      source: data.source || '',
+      updated: data.updated || '',
+      mainContacts: hasMain ? data.mainContacts : [],
+      members: hasMem ? data.members : []
+    };
+  }
   function ctReadFile(file) {
     if (!file) return;
     ct.error = '';
@@ -3165,27 +3178,29 @@
       var doc = null;
       try { doc = JSON.parse(String(reader.result || '')); } catch (e) { doc = null; }
       if (!doc || typeof doc !== 'object') {
-        ct.status = 'idle';
-        ct.error = '연락처 파일을 읽지 못했습니다. contacts.enc.json 또는 contacts.json 파일을 골라 주세요.';
+        ct.status = ct.data ? 'ready' : 'idle';
+        ct.error = '연락처 파일을 읽지 못했습니다. 카카오톡으로 받은 contacts.json 파일을 골라 주세요.';
         ctRender();
         return;
       }
       if (doc.payload) {
         ct.pendingDoc = doc;
-        /* 암호화 파일은 항상 '파일 열기 비밀번호'를 물어본다 (관리자 잠금과 무관) */
+        /* 예전 암호화 파일은 '파일 열기 비밀번호'를 물어본다 (관리자 잠금과 무관) */
         ct.status = 'needpw'; ct.error = ''; ctRender();
         return;
       }
-      if (!Array.isArray(doc.members)) {
-        ct.status = 'idle';
-        ct.error = '연락처 파일 형식이 아닙니다. contacts.enc.json 또는 contacts.json 파일을 골라 주세요.';
+      var plain = ctNormalizePlain(doc);
+      if (!plain) {
+        ct.status = ct.data ? 'ready' : 'idle';
+        ct.error = '연락처 파일 형식이 아닙니다. 카카오톡으로 받은 contacts.json 파일을 골라 주세요.';
         ctRender();
         return;
       }
       ct.pendingDoc = null;
-      ctSaveLocal(doc);
-      try { ssSet(CT_SS_KEY, JSON.stringify(doc)); } catch (e) {}
-      ctApply(doc);
+      ctSaveLocal(plain);
+      try { ssSet(CT_SS_KEY, JSON.stringify(plain)); } catch (e) {}
+      ctApply(plain);
+      ct.msg = 'contacts.json을 이 기기에만 저장했습니다. 다음부터는 비밀번호 없이 바로 열려요.';
       ctRender();
     };
     reader.onerror = function () {
@@ -3371,7 +3386,7 @@
     }
     return head + bar + search +
       '<div class="ctsearchres" id="ctSearchRes" hidden></div>' +
-      ctMsgHtml() + (ct.add ? ctAddFormHtml() : '') +
+      ctMsgHtml() + (ct.error ? '<p class="ctupload-err">' + esc(ct.error) + '</p>' : '') + (ct.add ? ctAddFormHtml() : '') +
       '<div class="adcard ctmaincard" id="ctMainCard"><div class="adcardhead"><b>주요 연락처</b>' +
         '<span class="adsub">' + (d.mainContacts || []).length + '곳</span></div>' + mains + '</div>' +
       '<div class="listhead" id="ctHead"></div>' +
@@ -3516,11 +3531,11 @@
         '<div class="adcard ctupload">' +
           '<div class="ctupload-ico" aria-hidden="true">📞</div>' +
           '<p class="ctupload-title">비상연락망 열기</p>' +
-          '<p class="ctupload-help">폰에 받아 둔 <b>contacts.enc.json</b> 파일을 한 번만 골라 주세요.<br>한 번 저장하면 다음부터는 이 폰에서 바로 열려요.</p>' +
+          '<p class="ctupload-help">카카오톡으로 받은 <b>contacts.json</b> 파일을 한 번만 골라 주세요.<br><b>비밀번호 없이 바로</b> 등록되고, 다음부터는 이 폰에서 바로 열려요.</p>' +
           '<div class="ctupload-badges"><span>📱 이 기기에만 저장돼요</span><span>🔒 인터넷에 안 올라가요</span></div>' +
           (ct.error ? '<p class="ctupload-err">' + esc(ct.error) + '</p>' : '') +
-          '<button type="button" class="ctact primary ctupload-btn" data-ctpick="1">📂 연락처 파일 고르기</button>' +
-          '<p class="ctupload-sub">contacts.enc.json (암호화) 또는 contacts.json</p>' +
+          '<button type="button" class="ctact primary ctupload-btn" data-ctpick="1">📂 contacts.json 파일 고르기</button>' +
+          '<p class="ctupload-sub">카카오톡으로 받은 contacts.json · 예전 contacts.enc.json은 비밀번호 필요</p>' +
           '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
         '</div>';
     } else if (ct.status === 'ready') {
@@ -3529,7 +3544,7 @@
       body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
         '<h2 class="locktitle">파일 열기 비밀번호</h2>' +
-        '<p class="locksub">암호화된 연락처 파일(contacts.enc.json)을 풀 비밀번호를 한 번 입력해 주세요</p>' +
+        '<p class="locksub">예전 암호화 파일(contacts.enc.json)이에요. 풀 비밀번호를 한 번 입력해 주세요.<br>카카오톡으로 받은 contacts.json을 고르면 비밀번호 없이 바로 열려요.</p>' +
         '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="파일 열기 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
         '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p>' +
