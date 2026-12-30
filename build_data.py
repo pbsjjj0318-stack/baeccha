@@ -41,9 +41,15 @@ NAME_FIXES = {}
 
 
 def fix_name(name):
-    """이름 하나를 교정표로 바로잡는다(뒤에 붙은 중복 구분 숫자는 보존)."""
+    """이름 하나를 교정표로 바로잡는다(뒤에 붙은 중복 구분 숫자는 보존).
+
+    교정표에 숫자까지 붙은 표기(예: '문창신3')가 그대로 있으면 그것을 먼저 쓴다.
+    (판독 오류로 숫자가 붙어 인쇄된 이름은 숫자를 떼지 않고 통째로 바꾼다.)
+    """
     if not name:
         return name
+    if name in NAME_FIXES:
+        return NAME_FIXES[name]
     core = re.sub(r"\d+$", "", name)
     tail = name[len(core):]
     return NAME_FIXES.get(core, core) + tail
