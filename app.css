@@ -474,13 +474,16 @@ body.popopen{overflow:hidden}
 .adminbadge{font-size:15px;font-weight:900;color:#0f766e;background:#e6f7f3;border:1px solid #b7e6da;border-radius:999px;padding:7px 14px}
 .adminlockbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font-size:15px;font-weight:800;color:#475569}
 
-/* 관리 탭 위쪽 전환 탭 — 📅 월배차 달력 / 📞 비상연락망 / 🔄 변경 이력 / 🗺️ 실시간
-   4개가 되어 좁은 폰(360px)에서는 2×2 두 줄, 넓은 화면(560px 이상)에서는 한 줄 4칸으로 놓인다 */
+/* 관리 탭 위쪽 전환 탭 — 📅 월배차 달력 / 🔄 변경 이력 / 🗺️ 실시간 (3개, 비상연락망은 별도 하단 탭으로 분리)
+   4개일 때는 좁은 폰(360px)에서 2×2 두 줄, 넓은 화면(560px 이상)에서는 한 줄 4칸이었다 */
 .ctabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:#e3e9f3;border-radius:16px;padding:5px;margin:0 2px 14px}
+.ctabs.ctabs3{grid-template-columns:repeat(3,1fr)}
 .ctabs .ctab{min-width:0;appearance:none;-webkit-appearance:none;border:0;background:transparent;color:#46536b;font:inherit;font-weight:900;font-size:15px;letter-spacing:-.35px;padding:11px 4px;border-radius:12px;cursor:pointer;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctabs.ctabs3 .ctab{font-size:14px;letter-spacing:-.55px;padding:11px 2px}
 .ctabs .ctab.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(16,24,40,.14)}
 @media (min-width:560px){
   .ctabs{grid-template-columns:repeat(4,1fr)}
+  .ctabs.ctabs3{grid-template-columns:repeat(3,1fr)}
 }
 
 /* ===== 관리 · 📅 월배차 달력 (work/monthly-calendar 를 관리 탭에 맞게 옮김) =====
@@ -673,7 +676,11 @@ body.popopen{overflow:hidden}
 .ctupload{padding:22px 16px 20px;text-align:center}
 .ctupload-ico{font-size:34px;line-height:1}
 .ctupload-title{margin:8px 0 6px;font-size:18px;font-weight:900;letter-spacing:-.3px;color:#0b1220}
-.ctupload-help{margin:0 0 16px;color:var(--muted);font-size:14.5px;font-weight:700;line-height:1.65;word-break:keep-all}
+.ctupload-help{margin:0 0 10px;color:var(--muted);font-size:14.5px;font-weight:700;line-height:1.65;word-break:keep-all}
+.ctupload-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 16px}
+.ctupload-badges span{font-size:12.5px;font-weight:900;color:#155e75;background:#e6f7f3;border:1px solid #b7e6da;border-radius:999px;padding:5px 11px;letter-spacing:-.2px;white-space:nowrap}
+.ctupload-badges span:last-child{color:#1d4ed8;background:#eaf1ff;border-color:var(--blue-line)}
+.ctupload-sub{margin:10px 0 0;font-size:12.5px;font-weight:700;color:#8791a3;line-height:1.45}
 .ctupload-err{margin:0 0 12px;color:#b91c1c;font-size:14px;font-weight:800;line-height:1.5;word-break:keep-all}
 .ctupload-btn{display:flex;width:100%;font-size:17px;padding:15px 12px;border-radius:15px}
 .ctfile{display:none}

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="배차시간 및 식단표">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=195">
+<link rel="stylesheet" href="app.css?v=196">
 </head>
 <body>
 
@@ -94,6 +94,12 @@
   <p class="footnote" id="menuFoot"></p>
 </main>
 
+<!-- 📞 비상연락망 — 기사님 누구나 자기 폰에서 여는 화면 (관리 비밀번호 불필요).
+     전화번호는 공개 저장소에 없다: 폰에 보관한 contacts.enc.json(또는 contacts.json)을 한 번 골라 이 기기(localStorage)에만 저장한다. -->
+<main id="viewContacts" class="view" hidden>
+  <div id="contactsBox"></div>
+</main>
+
 <main id="viewAdmin" class="view" hidden>
   <div id="adminLock" class="adminlock">
     <div class="lockcard" id="lockCard">
@@ -136,9 +142,8 @@
     <p class="alarmnote" id="alarmNote" hidden></p>
   </section>
 
-    <div class="ctabs" id="adminTabs" role="tablist" aria-label="관리 메뉴">
+    <div class="ctabs ctabs3" id="adminTabs" role="tablist" aria-label="관리 메뉴">
       <button class="ctab on" type="button" data-atab="cal" role="tab" aria-selected="true">📅 월배차 달력</button>
-      <button class="ctab" type="button" data-atab="contacts" role="tab" aria-selected="false">📞 비상연락망</button>
       <button class="ctab" type="button" data-atab="changes" role="tab" aria-selected="false">🔄 변경 이력</button>
       <button class="ctab" type="button" data-atab="live" role="tab" aria-selected="false">🗺️ 실시간</button>
     </div>
@@ -239,9 +244,6 @@
       </div>
     </div>
 
-    <!-- 📞 비상연락망 (이 기기 localStorage에만 저장 · 공개 저장소에 전화번호 없음) -->
-    <div id="adminContacts" hidden></div>
-
     <!-- 🔄 변경 이력 (data/changes.json · 운행일별로 무엇이 바뀌었는지) -->
     <div id="adminChanges" hidden></div>
 
@@ -302,6 +304,7 @@
   <button class="tab active" type="button" data-tab="mine"><span class="ti">🚌</span>내 배차</button>
   <button class="tab" type="button" data-tab="lookup"><span class="ti">🔎</span>전체 조회</button>
   <button class="tab" type="button" data-tab="menu"><span class="ti">🍚</span>주간 식단표</button>
+  <button class="tab" type="button" data-tab="contacts"><span class="ti">📞</span>비상연락망</button>
   <button class="tab" type="button" data-tab="admin"><span class="ti">⚙️</span>관리</button>
 </nav>
 
@@ -343,6 +346,6 @@
   </div>
 </div>
 
-<script src="app.js?v=195"></script>
+<script src="app.js?v=196"></script>
 </body>
 </html>

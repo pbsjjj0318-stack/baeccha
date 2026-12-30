@@ -41,7 +41,7 @@
     lookup: { date: null, route: null, shift: 'am', find: '', findDone: false, focus: null },   // find: 검색어, findDone: Enter·검색 버튼·음성으로 검색을 실행했는지, focus: 결과를 눌러 넘어온 차량 줄
     all: { date: null, route: 'all', find: '', cal: null },   // 전체시간표 화면
     menu: { data: null, raw: null, loading: false, week: 0 },  // 식단표 화면
-    admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'contacts'(비상연락망) | 'changes'(변경 이력)
+    admin: { tab: 'cal' },   // 관리 탭: 'cal'(월배차 달력) | 'changes'(변경 이력) | 'live'(실시간 버스 위치)
     changes: { data: null, loading: false },   // data/changes.json (배차 데이터 변경 이력)
     live: { route: '189-1', auto: false, loading: false, lastAt: '', err: '', info: '', cars: [],
       map: null, layer: null, mapLoading: false, mapFailed: false, mapRetry: false, timer: null, lastFetchMs: 0, _leafletP: null },
@@ -1997,6 +1997,7 @@
     $('#viewLookup').hidden = tab !== 'lookup';
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
+    $('#viewContacts').hidden = tab !== 'contacts';
     $('#viewAdmin').hidden = tab !== 'admin';
     if (tab !== 'lookup') {
       document.body.classList.remove('vehsearching');
@@ -2013,6 +2014,7 @@
     if (tab === 'mine') renderMine();
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
+    else if (tab === 'contacts') renderContacts();
     else if (tab === 'admin') renderAdmin();
     else renderAll();
     if (S.popupDate) renderDayPopup();
@@ -2022,7 +2024,8 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu' && tab !== 'admin') return;
+    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu' && tab !== 'contacts' && tab !== 'admin') return;
+    var prevTab = S.tab;
     /* 화면을 옮겨 갈 때도 지금 날짜에서 내 이름이 있는 노선·교대로 맞춰 준다 */
     if (tab === 'all') {
       ensureAll();
@@ -2040,8 +2043,9 @@
     S.tab = tab;
     storeSet('dj_tab_v1', tab);
     if (tab !== 'admin') stopLiveTimer();
-    if (tab !== 'admin') {
-      var cel = $('#adminContacts');
+    /* 비상연락망 화면을 떠나면 목록을 화면(DOM)에서 지운다 (이 기기 localStorage 저장본은 남는다) */
+    if (prevTab === 'contacts' && tab !== 'contacts') {
+      var cel = $('#contactsBox');
       if (cel && cel.innerHTML) cel.innerHTML = '';
     }
     closeDayPopup();
@@ -2050,10 +2054,11 @@
   }
 
   /* ---------------- 관리 탭 ---------------- */
-  /* 비밀번호(4186)를 풀면 상단 두 개의 전환 탭(📅 월배차 달력 / 📞 비상연락망)이 뜬다.
+  /* 관리 비밀번호를 풀면 상단 세 개의 전환 탭(📅 월배차 달력 / 🔄 변경 이력 / 🗺️ 실시간)이 뜬다.
      - 기본 화면: 📅 월배차 달력 (미니앱 work/monthly-calendar/index.html 을 그대로 옮김)
-     - 📞 비상연락망: 전화번호는 공개 저장소에 두지 않는다. 폰에 보관한 contacts.enc.json
-       (또는 평문 contacts.json)을 한 번 골라 이 기기(localStorage)에만 저장하고, 관리 비밀번호로 풀어 보여 준다.
+     - 📞 비상연락망은 2026-12-30 관리 탭에서 빼서 기사님 누구나 자기 폰에서 바로 여는 별도 탭(dj-baeccha)이 되었다.
+       전화번호는 공개 저장소에 두지 않는다. 폰에 보관한 contacts.enc.json(또는 평문 contacts.json)을 한 번 골라
+       이 기기(localStorage)에만 저장하고, 암호화 파일은 파일 열기 비밀번호로 풀어 보여 준다.
      - 나머지 관리 기능(월배차 사진·배차/식단표 수정·노선별 운행시간표·공지)은 2026-12-20 사용자 요청으로 제거했다. */
   function adminAuthed() { return ssGet(ADMIN_AUTH_KEY) === '1'; }
 
@@ -2067,12 +2072,9 @@
       stopLiveTimer();
       var err = $('#adminErr');
       if (err) err.hidden = true;
-      /* 잠긴 동안에는 비상연락망 목록을 화면(DOM)에서도 지운다 */
-      var ctBox0 = $('#adminContacts');
-      if (ctBox0 && ctBox0.innerHTML) ctBox0.innerHTML = '';
       return;
     }
-    var tab = S.admin.tab === 'contacts' ? 'contacts' : (S.admin.tab === 'changes' ? 'changes' : (S.admin.tab === 'live' ? 'live' : 'cal'));
+    var tab = S.admin.tab === 'changes' ? 'changes' : (S.admin.tab === 'live' ? 'live' : 'cal');
     var tabs = $('#adminTabs');
     if (tabs) {
       Array.prototype.forEach.call(tabs.querySelectorAll('[data-atab]'), function (b) {
@@ -2081,21 +2083,14 @@
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
     }
-    var calBox = $('#adminCal'), ctBox = $('#adminContacts'), chBox = $('#adminChanges'), lvBox = $('#adminLive');
+    var calBox = $('#adminCal'), chBox = $('#adminChanges'), lvBox = $('#adminLive');
     if (calBox) calBox.hidden = (tab !== 'cal');
-    if (ctBox) ctBox.hidden = (tab !== 'contacts');
     if (chBox) chBox.hidden = (tab !== 'changes');
     if (lvBox) lvBox.hidden = (tab !== 'live');
     if (tab !== 'live') stopLiveTimer();
-    if (tab === 'contacts') {
-      renderAdminContacts();
-    } else {
-      /* 비상연락망 화면을 떠나면 화면(DOM)에서 목록을 지운다 (자료는 잠글 때 지운다) */
-      if (ctBox && ctBox.innerHTML) ctBox.innerHTML = '';
-      if (tab === 'changes') renderAdminChanges();
-      else if (tab === 'live') { renderLive(); startLiveTimer(); }
-      else mcRender();
-    }
+    if (tab === 'changes') renderAdminChanges();
+    else if (tab === 'live') { renderLive(); startLiveTimer(); }
+    else mcRender();
   }
 
   /* ---- 🔄 변경 이력 ----
@@ -2628,15 +2623,13 @@
 
   function adminLockNow() {
     /* 잠금 해제는 sessionStorage에만 둔다 (localStorage에 저장하지 않는다).
-       잠그면 즉시 지우고, 다음에 풀 때는 다시 비밀번호(4186)를 받는다. */
+       잠그면 즉시 지우고, 다음에 풀 때는 다시 관리 비밀번호를 받는다. */
     ssSet(ADMIN_AUTH_KEY, null);
     adminPwMem = '';
     S.admin.tab = 'cal';
     mc.mode = 'cal';
     /* 실시간 화면에 떠 있던 차량 위치·목록도 바로 지운다 */
     liveClearData();
-    /* 비상연락망은 잠그면 메모리·세션·화면(DOM)에서 바로 지운다 (이 기기 localStorage 저장본은 남는다) */
-    ctClear();
     var err = $('#adminErr');
     if (err) err.hidden = true;
     renderAdmin();
@@ -2974,11 +2967,12 @@
     }
   }
 
-  /* ---- 📞 비상연락망 ----
+  /* ---- 📞 비상연락망 (기사님 누구나 여는 별도 탭 — 관리 비밀번호와 분리, 2026-12-30) ----
      · 전화번호는 공개 저장소에 절대 올리지 않는다 (data/contacts*.json 커밋 금지).
      · 사용자가 폰에 보관한 contacts.enc.json(암호화) 또는 contacts.json(평문)을 파일로 한 번 골라
        이 기기(localStorage: dj_ct_saved_v1)에만 저장한다. 다음부터는 이 저장본을 바로 연다.
-     · contacts.enc.json 은 관리 비밀번호(4186)로 풀고(keyStreamBytes), 잠그면 메모리·세션에서 지운다.
+     · contacts.enc.json 은 '파일 열기 비밀번호'로 풀고(keyStreamBytes), 열더라도 관리자 잠금은 풀리지 않는다.
+     · 파일 열기 비밀번호는 화면·소스 주석 어디에도 적지 않는다.
      · 이름·번호를 고치거나 추가·삭제한 '내역'만 따로 이 기기(localStorage: dj_admin_contacts_v1)에 남기고
        원본 저장본은 건드리지 않는다. '원본으로 복원'을 누르면 그 내역을 지워 처음 상태로 돌아간다. ---- */
   var CT_SAVE_KEY = 'dj_ct_saved_v1';        // localStorage: 이 기기에만 저장하는 연락처 원본(복호화된 목록)
@@ -3122,7 +3116,7 @@
     ssSet(CT_SS_KEY, null);
   }
   function ctRender() {
-    if (S.tab === 'admin' && S.admin.tab === 'contacts' && adminAuthed()) renderAdminContacts();
+    if (S.tab === 'contacts') renderContacts();
   }
   function ctSaveLocal(data) {
     try { window.localStorage.setItem(CT_SAVE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -3178,8 +3172,8 @@
       }
       if (doc.payload) {
         ct.pendingDoc = doc;
-        if (adminPwMem) { ctDecryptPending(adminPwMem); }
-        else { ct.status = 'needpw'; ct.error = ''; ctRender(); }
+        /* 암호화 파일은 항상 '파일 열기 비밀번호'를 물어본다 (관리자 잠금과 무관) */
+        ct.status = 'needpw'; ct.error = ''; ctRender();
         return;
       }
       if (!Array.isArray(doc.members)) {
@@ -3201,7 +3195,8 @@
     };
     reader.readAsText(file, 'utf-8');
   }
-  /* 암호화된 연락처 파일(payload)을 관리 비밀번호로 푼다 */
+  /* 암호화된 연락처 파일(payload)을 '파일 열기 비밀번호'로 푼다.
+     비밀번호가 맞는지는 복호화가 되는지로 확인한다 — 풀려도 관리자 잠금은 풀지 않는다. */
   function ctDecryptPending(pw) {
     var doc = ct.pendingDoc;
     if (!doc) { ct.status = 'idle'; ctLoad(); return false; }
@@ -3210,7 +3205,7 @@
     if (!data || !Array.isArray(data.members)) bad = true;
     if (bad) {
       ct.status = 'needpw';
-      ct.error = '비밀번호가 맞지 않습니다. 관리 비밀번호로 다시 열어 주세요.';
+      ct.error = '파일 열기 비밀번호가 맞지 않습니다. 다시 입력해 주세요.';
       ctRender();
       return false;
     }
@@ -3385,28 +3380,27 @@
       resetHtml +
       '<div class="ctreset"><button type="button" class="ctlinkbtn" data-ctpick="2">다른 연락처 파일 불러오기 (.json)</button></div>' +
       '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
-      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 이 목록은 이 기기(localStorage)에만 저장되고, 공개 저장소에는 올라가지 않습니다. 관리자 잠금을 잠그면 화면의 목록은 바로 지워집니다.</p>';
+      '<p class="adhelp">번호를 누르면 바로 전화가 걸립니다. 이 목록은 이 기기(localStorage)에만 저장되고, 공개 저장소에는 올라가지 않아요.</p>';
   }
+  /* 암호화된 연락처 파일의 '파일 열기 비밀번호' 확인 — 맞는지는 복호화로 판단한다 (관리자 잠금과 분리) */
   function ctUnlock() {
-    var inp = $('#ctPw'), v = inp ? inp.value : '';
-    if (sha256Hex(v) !== ADMIN_PW_HASH) {
-      ct.status = 'needpw';
-      ct.error = '비밀번호가 맞지 않습니다.';
-      var card = $('#adminContacts .lockcard');
-      if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
-      var err = $('#adminContacts .lockerr');
-      if (err) { err.hidden = false; err.textContent = ct.error; }
-      if (inp) { inp.value = ''; try { inp.focus(); } catch (e) {} }
+    var inp = $('#ctPw'), v = inp ? String(inp.value || '') : '';
+    if (!v) {
+      var err0 = $('#contactsBox .lockerr');
+      if (err0) { err0.hidden = false; err0.textContent = '비밀번호를 입력해 주세요.'; }
+      if (inp) { try { inp.focus(); } catch (e) {} }
       return;
     }
-    adminPwMem = v;
-    ct.error = '';
-    ctDecryptPending(v);
+    if (ctDecryptPending(v)) return;
+    var card = $('#contactsBox .lockcard');
+    if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    var inp2 = $('#ctPw');
+    if (inp2) { try { inp2.focus(); } catch (e) {} }
   }
-  function ctRefresh() { ctApply(ct.doc); renderAdminContacts(); }
+  function ctRefresh() { ctApply(ct.doc); renderContacts(); }
 
   function ctSaveEdit() {
-    var form = document.querySelector('#adminContacts .ctform');
+    var form = document.querySelector('#contactsBox .ctform');
     if (!form) return;
     var id = form.getAttribute('data-ctform') || '';
     var kind = form.getAttribute('data-ctform-kind') === 'main' ? 'main' : 'member';
@@ -3444,7 +3438,7 @@
   }
 
   function ctAddSave() {
-    var card = $('#adminContacts .ctaddcard');
+    var card = $('#contactsBox .ctaddcard');
     if (!card) return;
     var kind = (ct.add && ct.add.kind) === 'main' ? 'main' : 'member';
     var name = String((card.querySelector('[data-cta-name]') || {}).value || '').replace(/\s+/g, ' ').trim();
@@ -3498,7 +3492,7 @@
   function ctKindSwitch(kind) {
     if (!ct.add) return;
     ct.add.kind = kind === 'main' ? 'main' : 'member';
-    var card = $('#adminContacts .ctaddcard');
+    var card = $('#contactsBox .ctaddcard');
     if (!card) return;
     var chips = card.querySelectorAll('[data-ctkind]');
     for (var i = 0; i < chips.length; i++) {
@@ -3513,8 +3507,8 @@
     if (uw) uw.hidden = isMain;
   }
 
-  function renderAdminContacts() {
-    var box = $('#adminContacts');
+  function renderContacts() {
+    var box = $('#contactsBox');
     if (!box) return;
     if (ct.status === 'idle' && ctLocalData()) { ctLoad(); return; }
     var body;
@@ -3522,10 +3516,12 @@
       body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="adcard ctupload">' +
           '<div class="ctupload-ico" aria-hidden="true">📞</div>' +
-          '<p class="ctupload-title">이 기기에만 저장하는 비상연락망</p>' +
-          '<p class="ctupload-help">공개 저장소에는 전화번호를 올리지 않아요. 폰에 보관한 <b>contacts.enc.json</b> 파일을 한 번만 골라 주시면 이 기기(<b>localStorage</b>)에만 저장되고 다음부터 바로 열립니다.</p>' +
+          '<p class="ctupload-title">비상연락망 열기</p>' +
+          '<p class="ctupload-help">폰에 받아 둔 <b>contacts.enc.json</b> 파일을 한 번만 골라 주세요.<br>한 번 저장하면 다음부터는 이 폰에서 바로 열려요.</p>' +
+          '<div class="ctupload-badges"><span>📱 이 기기에만 저장돼요</span><span>🔒 인터넷에 안 올라가요</span></div>' +
           (ct.error ? '<p class="ctupload-err">' + esc(ct.error) + '</p>' : '') +
-          '<button type="button" class="ctact primary ctupload-btn" data-ctpick="1">📂 연락처 파일 불러오기 (.json)</button>' +
+          '<button type="button" class="ctact primary ctupload-btn" data-ctpick="1">📂 연락처 파일 고르기</button>' +
+          '<p class="ctupload-sub">contacts.enc.json (암호화) 또는 contacts.json</p>' +
           '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
         '</div>';
     } else if (ct.status === 'ready') {
@@ -3533,11 +3529,14 @@
     } else if (ct.status === 'needpw') {
       body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="lockcard ctlockcard"><div class="lockico" aria-hidden="true">🔒</div>' +
-        '<h2 class="locktitle">비밀번호 확인</h2>' +
-        '<p class="locksub">연락처 파일을 풀려면 관리 비밀번호를 한 번 더 입력해 주세요</p>' +
-        '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="관리자 비밀번호">' +
+        '<h2 class="locktitle">파일 열기 비밀번호</h2>' +
+        '<p class="locksub">암호화된 연락처 파일(contacts.enc.json)을 풀 비밀번호를 한 번 입력해 주세요</p>' +
+        '<input id="ctPw" class="lockinput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-label="파일 열기 비밀번호">' +
         '<button id="ctGo" class="lockbtn" type="button" data-ctopen="1">열기</button>' +
-        '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p></div>';
+        '<p class="lockerr"' + (ct.error ? '' : ' hidden') + '>' + esc(ct.error || '') + '</p>' +
+        '<button type="button" class="ctlinkbtn" data-ctpick="3">다른 파일 고르기</button>' +
+        '<input type="file" id="ctFile" class="ctfile" accept=".json,application/json" hidden>' +
+        '</div>';
     } else {
       body = '<div class="adtochead">📞 비상연락망 <span class="adtocpriv">이 기기에만</span></div>' +
         '<div class="loading">비상연락망을 여는 중…</div>';
@@ -3547,7 +3546,7 @@
       var f = $('#ctFind');
       if (f && ct.q) f.value = ct.q;
       ctPushList();
-      var ef = document.querySelector('#adminContacts [data-ctf-name]');
+      var ef = document.querySelector('#contactsBox [data-ctf-name]');
       if (ef) {
         try {
           ef.focus();
@@ -3883,7 +3882,7 @@
       var b = e.target && e.target.closest ? e.target.closest('[data-atab]') : null;
       if (!b) return;
       var k = b.getAttribute('data-atab');
-      if (k !== 'cal' && k !== 'contacts' && k !== 'changes' && k !== 'live') return;
+      if (k !== 'cal' && k !== 'changes' && k !== 'live') return;
       if (S.admin.tab === k) return;
       S.admin.tab = k;
       renderAdmin();
@@ -3963,47 +3962,52 @@
     });
 
     /* 비상연락망 */
-    $('#adminContacts').addEventListener('click', function (e) {
+    $('#contactsBox').addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('[data-ctpick]')) { ctPickFile(); return; }
       if (t.closest('[data-ctopen]')) { ctUnlock(); return; }
-      if (t.closest('[data-ctaddopen]')) { ct.add = { kind: 'member' }; ct.edit = null; ct.del = null; ct.reset = false; ct.msg = ''; renderAdminContacts(); return; }
-      if (t.closest('[data-ctaddcancel]')) { ct.add = null; renderAdminContacts(); return; }
+      if (t.closest('[data-ctaddopen]')) { ct.add = { kind: 'member' }; ct.edit = null; ct.del = null; ct.reset = false; ct.msg = ''; renderContacts(); return; }
+      if (t.closest('[data-ctaddcancel]')) { ct.add = null; renderContacts(); return; }
       var kindBtn = t.closest('[data-ctkind]');
       if (kindBtn) { ctKindSwitch(kindBtn.getAttribute('data-ctkind')); return; }
       if (t.closest('[data-ctaddsave]')) { ctAddSave(); return; }
-      if (t.closest('[data-ctmode]')) { ct.mode = !ct.mode; ct.edit = null; ct.del = null; renderAdminContacts(); return; }
+      if (t.closest('[data-ctmode]')) { ct.mode = !ct.mode; ct.edit = null; ct.del = null; renderContacts(); return; }
       var edBtn = t.closest('[data-ctedit]');
-      if (edBtn) { ct.edit = edBtn.getAttribute('data-ctedit'); ct.del = null; ct.msg = ''; renderAdminContacts(); return; }
-      if (t.closest('[data-ctcancel]')) { ct.edit = null; renderAdminContacts(); return; }
+      if (edBtn) { ct.edit = edBtn.getAttribute('data-ctedit'); ct.del = null; ct.msg = ''; renderContacts(); return; }
+      if (t.closest('[data-ctcancel]')) { ct.edit = null; renderContacts(); return; }
       if (t.closest('[data-ctsave]')) { ctSaveEdit(); return; }
       var delBtn = t.closest('[data-ctdelkey]');
-      if (delBtn) { ct.del = delBtn.getAttribute('data-ctdelkey'); ct.edit = null; renderAdminContacts(); return; }
-      if (t.closest('[data-ctdelno]')) { ct.del = null; renderAdminContacts(); return; }
+      if (delBtn) { ct.del = delBtn.getAttribute('data-ctdelkey'); ct.edit = null; renderContacts(); return; }
+      if (t.closest('[data-ctdelno]')) { ct.del = null; renderContacts(); return; }
       var delOk = t.closest('[data-ctdelok]');
       if (delOk) { ctDoDelete(delOk.getAttribute('data-ctdelok')); return; }
-      if (t.closest('[data-ctreset]')) { ct.reset = true; ct.msg = ''; renderAdminContacts(); return; }
-      if (t.closest('[data-ctresetno]')) { ct.reset = false; renderAdminContacts(); return; }
+      if (t.closest('[data-ctreset]')) { ct.reset = true; ct.msg = ''; renderContacts(); return; }
+      if (t.closest('[data-ctresetno]')) { ct.reset = false; renderContacts(); return; }
       if (t.closest('[data-ctresetok]')) { ctRestoreAll(); return; }
     });
-    $('#adminContacts').addEventListener('input', function (e) {
+    $('#contactsBox').addEventListener('input', function (e) {
       var t = e.target;
       if (!t) return;
+      if (t.id === 'ctPw') {
+        var pwErr = document.querySelector('#contactsBox .lockerr');
+        if (pwErr) pwErr.hidden = true;
+        return;
+      }
       if (t.id === 'ctFind') { ct.q = t.value || ''; ctPushList(); return; }
       /* 번호를 고치면 '확인 필요' 표시를 저절로 풀어 준다 (직접 누른 경우는 그대로 둔다) */
       if (t.hasAttribute && t.hasAttribute('data-ctf-phone')) {
-        var cb = document.querySelector('#adminContacts [data-ctf-unc]');
+        var cb = document.querySelector('#contactsBox [data-ctf-unc]');
         if (cb && cb.checked && !cb.getAttribute('data-touched')) {
           cb.checked = false;
-          var ft = document.querySelector('#adminContacts .ctform');
+          var ft = document.querySelector('#contactsBox .ctform');
           var hint = ft && ft.querySelector('.ctfhint');
           if (hint) { hint.hidden = false; hint.textContent = '번호를 고쳐서 \'확인 필요\' 표시를 풀었습니다.'; }
         }
       }
       if (t.hasAttribute && t.hasAttribute('data-ctf-unc')) t.setAttribute('data-touched', '1');
     });
-    $('#adminContacts').addEventListener('change', function (e) {
+    $('#contactsBox').addEventListener('change', function (e) {
       var t = e.target;
       if (t && t.id === 'ctFile') {
         var file = t.files && t.files[0];
@@ -4013,17 +4017,17 @@
       }
       if (!t || !t.hasAttribute || !t.hasAttribute('data-ctf-unc')) return;
       t.setAttribute('data-touched', '1');
-      var ft = document.querySelector('#adminContacts .ctform');
+      var ft = document.querySelector('#contactsBox .ctform');
       var hint = ft && ft.querySelector('.ctfhint');
       if (hint) hint.hidden = true;
     });
-    $('#adminContacts').addEventListener('search', function (e) {
+    $('#contactsBox').addEventListener('search', function (e) {
       var t = e.target;
       if (!t || t.id !== 'ctFind') return;
       ct.q = t.value || '';
       ctPushList();
     });
-    $('#adminContacts').addEventListener('keydown', function (e) {
+    $('#contactsBox').addEventListener('keydown', function (e) {
       var t = e.target;
       if (!t) return;
       if (t.id === 'ctPw') {
@@ -4347,7 +4351,7 @@
       authed: adminAuthed,
       unlock: function (pw) { var i = $('#adminPw'); if (i) i.value = String(pw == null ? '' : pw); return adminTryUnlock(); },
       lock: adminLockNow,
-      tab: function (k) { S.admin.tab = (k === 'contacts' || k === 'changes' || k === 'live') ? k : 'cal'; renderAdmin(); return S.admin.tab; },
+      tab: function (k) { S.admin.tab = (k === 'changes' || k === 'live') ? k : 'cal'; renderAdmin(); return S.admin.tab; },
       render: renderAdmin,
       overrides: overridesAll,
       notices: noticesAll,
@@ -4373,7 +4377,6 @@
       state: function () { return S.alarm; },
       on: alarmOn,
       off: alarmOff,
-      test: alarmTestSend,
       saveLead: alarmLeadSave,
       render: renderAlarm,
       supported: alarmSupported
