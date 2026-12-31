@@ -109,6 +109,7 @@ export async function handleContacts(request, env, url, callStore) {
       return ctSendFile(env, headers, callStore);
     }
 
+    if (path !== "/contacts/store") return ctJson({ ok: false, error: "알 수 없는 경로입니다." }, 404, headers);
     if (request.method !== "POST") return ctJson({ ok: false, error: "POST only" }, 405, headers);
     let body = null;
     try { body = await request.json(); } catch (e) { body = null; }
