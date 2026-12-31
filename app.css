@@ -258,6 +258,10 @@ body.kbopen #viewLookup{padding-bottom:10px}
 }
 .tab .ti{font-size:19px;line-height:1}
 .tab.active{color:var(--blue);background:#f2f7ff}
+/* 6개 탭(📥 파일 요청 추가, 2026-12-31 시안) — 360px 폰에서도 한 줄에 들어오게 조금씩 좁힌다 */
+.tabbar.six{gap:2px;padding-left:4px;padding-right:4px}
+.tabbar.six .tab{font-size:11px;letter-spacing:-.5px;padding:6px 0;gap:2px}
+.tabbar.six .tab .ti{font-size:18px}
 
 /* ===== 이름 시트 ===== */
 .sheetwrap{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center}
@@ -687,6 +691,10 @@ body.popopen{overflow:hidden}
 
 /* 비상연락망 목록 */
 .ctlockcard{margin:10px auto 0;max-width:340px}
+/* 📥 파일 요청 화면 (2026-12-31 시안) — .lockcard 모양을 그대로 쓰고 안내 문구만 더한다 */
+.creqcard{margin:10px auto 0;max-width:360px}
+.creqcard .lockbtn[disabled]{opacity:.6}
+.creqnote{margin:14px 0 0;color:#8791a3;font-size:13.5px;font-weight:700;line-height:1.6;word-break:keep-all}
 .ctfixed{font-size:11.5px;font-weight:900;color:#155e75;background:#e0f2fe;border:1px solid #bae6fd;border-radius:999px;padding:2px 9px;letter-spacing:0}
 .ctbar{display:flex;gap:8px;margin:0 0 12px}
 .ctact{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 10px;font-size:15.5px;font-weight:900;color:#33405a;letter-spacing:-.2px;box-shadow:0 1px 2px rgba(16,24,40,.04);cursor:pointer;font-family:inherit}

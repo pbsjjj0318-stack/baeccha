@@ -1,6 +1,6 @@
 /* 대진여객 배차 — 오프라인에서도 열리도록 최소 캐시만 둡니다. (네트워크 우선) */
-var CACHE = 'dj-baeccha-v198';
-var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=198', 'app.js?v=198', 'manifest.json',
+var CACHE = 'dj-baeccha-v199';
+var ASSETS = ['./', 'index.html', 'install.html', 'app.css?v=199', 'app.js?v=199', 'manifest.json',
   'data/monthly-2026-12.json', 'data/monthly-2027-01.json',
   'data/vehicle-class.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
@@ -28,6 +28,8 @@ self.addEventListener('fetch', function (e) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
+  /* 비상연락망 API(/contacts/*)는 캐시에 넣지도, 캐시에서 꺼내지도 않는다 — 늘 서버에서 바로 받는다 */
+  if (url.pathname.indexOf('/contacts/') >= 0) return;
 
   e.respondWith(
     fetch(req, { cache: 'no-store' }).then(function (res) {
