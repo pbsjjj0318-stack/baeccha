@@ -1998,7 +1998,6 @@
     $('#viewAll').hidden = tab !== 'all';
     $('#viewMenu').hidden = tab !== 'menu';
     $('#viewContacts').hidden = tab !== 'contacts';
-    $('#viewContactReq').hidden = tab !== 'contactreq';
     $('#viewAdmin').hidden = tab !== 'admin';
     if (tab !== 'lookup') {
       document.body.classList.remove('vehsearching');
@@ -2016,7 +2015,6 @@
     else if (tab === 'lookup') renderLookup();
     else if (tab === 'menu') { if (!S.menu.data) loadMenu().then(function () { if (S.tab === 'menu') renderMenu(); }); renderMenu(); }
     else if (tab === 'contacts') renderContacts();
-    else if (tab === 'contactreq') renderContactReq();
     else if (tab === 'admin') renderAdmin();
     else renderAll();
     if (S.popupDate) renderDayPopup();
@@ -2026,7 +2024,7 @@
   }
 
   function setTab(tab) {
-    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu' && tab !== 'contacts' && tab !== 'contactreq' && tab !== 'admin') return;
+    if (tab !== 'mine' && tab !== 'lookup' && tab !== 'all' && tab !== 'menu' && tab !== 'contacts' && tab !== 'admin') return;
     var prevTab = S.tab;
     /* 화면을 옮겨 갈 때도 지금 날짜에서 내 이름이 있는 노선·교대로 맞춰 준다 */
     if (tab === 'all') {
@@ -2052,8 +2050,6 @@
       if (cel && cel.innerHTML) cel.innerHTML = '';
       if (ct.status === 'fetchfail') { ct.status = 'idle'; ct.error = ''; }
     }
-    /* 파일 요청 화면을 떠나면 오류 문구를 지운다 */
-    if (prevTab === 'contactreq' && tab !== 'contactreq') { cr.err = ''; }
     closeDayPopup();
     render();
     window.scrollTo(0, 0);
@@ -3627,61 +3623,6 @@
     }
   }
 
-  /* ---------------- 📥 파일 요청 (2026-12-31 — 비번 없이 바로 받기) ----------------
-     버튼 하나([📥 비상연락망 받기])로 bus-proxy 워커(GET /contacts/file, 비번 없음)에서 비상연락망
-     contacts.json 을 받아 '📞 비상연락망' 탭이 쓰는 자리(localStorage dj_ct_saved_v1)에 그대로 저장하고
-     바로 그 탭으로 넘어가 목록을 연다.
-     이미 이 폰에 저장돼 있으면 이 탭에 들어오자마자 📞 비상연락망 목록을 보여 준다. */
-  var cr = { busy: false, err: '' };
-
-  function crFailMsg(status, j) {
-    if (!status) return '인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
-    if (status === 503) return (j && j.error) || '아직 받을 수 있는 비상연락망 파일이 없어요. 잠시 뒤 다시 시도해 주세요.';
-    return (j && j.error) || '지금은 받을 수 없어요. 잠시 뒤 다시 시도해 주세요.';
-  }
-
-  function crDownload() {
-    if (cr.busy) return;
-    cr.busy = true; cr.err = '';
-    renderContactReq();
-    ctFetchRemote().then(function (res) {
-      cr.busy = false;
-      if (res.status === 200 && res.j.ok && res.j.data) {
-        if (!ctStoreFetched(res.j.data, '비상연락망을 이 폰에 받아 저장했어요. 다음부터는 비상연락망을 누르면 바로 열려요.')) {
-          cr.err = '받은 파일을 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-          renderContactReq();
-          return;
-        }
-        cr.err = '';
-        setTab('contacts');
-        return;
-      }
-      cr.err = crFailMsg(res.status, res.j);
-      renderContactReq();
-    }).catch(function () {
-      cr.busy = false;
-      cr.err = crFailMsg(0, null);
-      renderContactReq();
-    });
-  }
-
-  function renderContactReq() {
-    var box = $('#contactReqBox');
-    if (!box) return;
-    /* 이미 이 폰에 저장돼 있으면 바로 비상연락망 목록을 보여 준다 */
-    if (ctLocalData()) { if (S.tab !== 'contacts') setTab('contacts'); return; }
-    var head = '<div class="adtochead">📥 파일 요청 <span class="adtocpriv">이 기기에만</span></div>';
-    var body = '<div class="lockcard creqcard">' +
-      '<div class="lockico" aria-hidden="true">📥</div>' +
-      '<h2 class="locktitle">비상연락망 받기</h2>' +
-      '<p class="locksub">버튼 하나만 누르면 비상연락망을 이 폰에 내려받아 저장해요.</p>' +
-      '<button id="crGo" class="lockbtn" type="button" data-creqgo="1"' + (cr.busy ? ' disabled' : '') + '>' + (cr.busy ? '받는 중…' : '📥 비상연락망 받기') + '</button>' +
-      '<p class="lockerr"' + (cr.err ? '' : ' hidden') + '>' + esc(cr.err || '') + '</p>' +
-      '<p class="creqnote">받은 연락처는 이 폰에만 저장되고, 공개 저장소에는 올라가지 않아요.<br>비상연락망 탭을 열면 저장된 파일이 없을 때 저절로 받아요.</p>' +
-      '</div>';
-    box.innerHTML = head + body;
-  }
-
   /* ---------------- 이벤트 ---------------- */
   function wire() {
     $('#personBtn').addEventListener('click', function () { openSheet(); });
@@ -4165,16 +4106,6 @@
       if (t.hasAttribute && (t.hasAttribute('data-cta-name') || t.hasAttribute('data-cta-phone'))) { e.preventDefault(); ctAddSave(); }
     });
 
-    /* 📥 파일 요청 화면 — 버튼 하나로 비번 없이 받기 (2026-12-31) */
-    var crBox = $('#contactReqBox');
-    if (crBox) {
-      crBox.addEventListener('click', function (e) {
-        var t = e.target;
-        if (!t || !t.closest) return;
-        if (t.closest('[data-creqgo]')) { crDownload(); return; }
-      });
-    }
-
   }
 
   /* ---------------- 출발 전 알람 (2026-12-27, v190) ----------------
@@ -4516,10 +4447,6 @@
       saveLead: alarmLeadSave,
       render: renderAlarm,
       supported: alarmSupported
-    },
-    contactReq: {
-      state: function () { return { busy: cr.busy, err: cr.err }; },
-      render: renderContactReq
     }
   };
 
