@@ -127,6 +127,34 @@ https://bus-proxy.pbsjjj0318.workers.dev/alarm-test/
 | `GET /yeongyang/api/photo/deletes?key=…` | 삭제 대기 중인 사진 목록 (열쇠 필요) |
 | `POST /yeongyang/api/photo/deletes/done` | `{id, key}` 처리한 삭제 항목을 대기열에서 빼기 (열쇠 필요) |
 
+## 비상연락망 파일 요청 (`/contacts/*`) — 2026-12-31 추가
+
+배차 앱에 붙는 「📥 파일 요청」 탭이 부르는 API. 동료 기사가 4자리 비밀번호를 넣으면
+비상연락망 `contacts.json` 을 내려받아 그 기기(`localStorage: dj_ct_saved_v1`)에만 저장하고 `📞 비상연락망` 탭에서 바로 본다.
+
+- 연락처 데이터(전화번호)는 **공개 저장소에 두지 않는다** — Durable Object `PushStore`(`ct_data`)에만 저장한다.
+- 비밀번호 원문은 코드에 없다. `contacts.js` 에는 SHA-256 해시만 두고, 원문은 워크스페이스에만 둔다.
+- 실패 횟수 제한: 같은 IP 로 10분에 5번 틀리면 그 IP 는 10분 동안 429. 맞히면 실패 기록을 지운다.
+- 코드: `contacts.js` (`handleContacts` — API, `contactsStoreAction` — DO 저장 `ct_*` 동작).
+
+| 경로 | 하는 일 |
+|---|---|
+| `POST /contacts/store` | `{key, data}` 관리용(영양실 열쇠 `keyOk`). `data` = contacts.json 문자열 또는 객체. 열쇠가 틀리면 401 |
+| `POST /contacts/get` | `{pw}` 해시가 맞으면 200 `{ok:true, data:{…contacts.json…}, meta}`, 틀리면 403, 많이 틀리면 429, 저장된 파일이 없으면 503 |
+| `GET /contacts/status` | 저장 여부만 `{ok, stored, meta:{updated, members, mainContacts, bytes, savedAt}}` (전화번호 없음) |
+
+### 「📥 파일 요청」 탭 미리보기 (`/contacts-test/`)
+
+라이브 Pages 에 올리기 전에 폰에서 시안을 보는 주소:
+
+```
+https://bus-proxy.pbsjjj0318.workers.dev/contacts-test/
+```
+
+- `v198` 앱 사본 + `📥 파일 요청` 탭(6번째 탭) + 비상연락망 머리말 `N곳 고침` 배지 제거 시안을 `contacts_preview_assets.js` 로 묶어 이 경로에서만 내보낸다.
+- 원본은 워크스페이스 `work/baeccha-contacts-req-preview/` 에 두고, 고친 뒤 `python3 tests/baeccha_build_contacts_preview_assets.py` 로 다시 만든다.
+- 데이터·아이콘(`/contacts-test/data/...` 등)은 Pages 에서 그대로 가져온다.
+
 ## 배포
 
 Cloudflare Workers → **From Git repository** 로 이 저장소를 연결하면 `wrangler.toml` 설정으로 그대로 배포된다.

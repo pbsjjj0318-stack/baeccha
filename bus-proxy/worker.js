@@ -12,10 +12,15 @@
 // - /alarm-test/ = 알림 UI 미리보기(라이브 Pages 에는 올리지 않는다). v190 앱 파일을 여기서만 내보낸다.
 
 import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW, PREVIEW_INTENT, PREVIEW_DIAG } from "./preview_assets.js";
+// 미리보기(파일 요청 탭 시안, 2026-12-31) — /contacts-test/ 에서만 내보낸다. 라이브 Pages 는 건드리지 않는다.
+import { CREQ_INDEX, CREQ_CSS, CREQ_JS, CREQ_SW } from "./contacts_preview_assets.js";
 // 영양실 통합 관리(2026-12-27) — /yeongyang/ 화면과 API. 자세한 것은 yeongyang.js 맨 위 주석.
 import { YEONGYANG_PREFIX, handleYeongyang, yeongyangStoreAction, keyOk } from "./yeongyang.js";
+// 비상연락망 파일 요청(2026-12-31) — /contacts/* API 와 DO 저장(ct_ 동작). 자세한 것은 contacts.js 맨 위 주석.
+import { handleContacts, contactsStoreAction } from "./contacts.js";
 
 const PREVIEW_PREFIX = "/alarm-test/";
+const CREQ_PREFIX = "/contacts-test/";   // 「📥 파일 요청」 탭 미리보기(라이브 반영 전 확인용)
 
 const ALLOWED_ORIGINS = new Set([
   "https://pbsjjj0318-stack.github.io",
@@ -393,6 +398,9 @@ export class PushStore {
     /* 영양실 통합 관리(yeongyang.js) 저장 동작 — action 이름이 "yy_" 로 시작하면 여기서 처리 */
     const yy = await yeongyangStoreAction(action, body, st, jsonRes);
     if (yy) return yy;
+    /* 비상연락망 파일 요청(contacts.js) 저장 동작 — action 이름이 "ct_" 로 시작하면 여기서 처리 */
+    const ct = await contactsStoreAction(action, body, st, jsonRes);
+    if (ct) return ct;
     return jsonRes({ error: "unknown action" }, 404);
   }
 }
@@ -495,6 +503,30 @@ async function handlePreview(request, url) {
   if (rel === "app.js") return new Response(PREVIEW_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } });
   if (rel === "app.css") return new Response(PREVIEW_CSS, { headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" } });
   if (rel === "sw.js") return new Response(PREVIEW_SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
+  const pass = /^(data|icons|assets)\//.test(rel) || rel === "manifest.json" || rel === "install.html";
+  if (!pass || rel.indexOf("..") >= 0) return new Response("not found", { status: 404 });
+  try {
+    const r = await fetch(DATA_BASE + rel, { cf: { cacheEverything: true, cacheTtl: 300 } });
+    if (!r.ok) return new Response("not found", { status: r.status });
+    const h = new Headers(r.headers);
+    h.set("Cache-Control", "no-cache");
+    return new Response(r.body, { status: 200, headers: h });
+  } catch (e) {
+    return new Response("upstream error", { status: 502 });
+  }
+}
+
+/* ── /contacts-test/ 미리보기 — 「📥 파일 요청」 탭·비밀번호 화면 시안 (2026-12-31).
+   라이브 Pages(pbsjjj0318-stack.github.io/baeccha/)는 건드리지 않고, v198 앱 사본 + 새 탭을 여기서만 내보낸다.
+   소스: work/baeccha-contacts-req-preview/ → tests/baeccha_build_contacts_preview_assets.py → contacts_preview_assets.js */
+async function handleContactsPreview(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
+  const rel = decodeURIComponent(url.pathname.slice(CREQ_PREFIX.length) || "index.html");
+  const txt = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" };
+  if (rel === "" || rel === "index.html") return new Response(CREQ_INDEX, { headers: txt });
+  if (rel === "app.js") return new Response(CREQ_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } });
+  if (rel === "app.css") return new Response(CREQ_CSS, { headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" } });
+  if (rel === "sw.js") return new Response(CREQ_SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
   const pass = /^(data|icons|assets)\//.test(rel) || rel === "manifest.json" || rel === "install.html";
   if (!pass || rel.indexOf("..") >= 0) return new Response("not found", { status: 404 });
   try {
@@ -661,6 +693,17 @@ export default {
     if (url.pathname === "/alarm-test" || url.pathname.startsWith(PREVIEW_PREFIX)) {
       if (url.pathname === "/alarm-test") return Response.redirect(url.origin + PREVIEW_PREFIX, 302);
       return handlePreview(request, url);
+    }
+
+    /* 비상연락망 파일 요청 미리보기 — /contacts-test/ */
+    if (url.pathname === "/contacts-test" || url.pathname.startsWith(CREQ_PREFIX)) {
+      if (url.pathname === "/contacts-test") return Response.redirect(url.origin + CREQ_PREFIX, 302);
+      return handleContactsPreview(request, url);
+    }
+
+    /* 비상연락망 파일 요청 API — /contacts/store · /contacts/get · /contacts/status */
+    if (url.pathname === "/contacts" || url.pathname.startsWith("/contacts/")) {
+      return handleContacts(request, env, url, callStore);
     }
 
     if (url.pathname === "/push" || url.pathname.startsWith("/push/")) {
