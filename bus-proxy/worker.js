@@ -12,11 +12,11 @@
 // - /alarm-test/ = 알림 UI 미리보기(라이브 Pages 에는 올리지 않는다). v190 앱 파일을 여기서만 내보낸다.
 
 import { PREVIEW_INDEX, PREVIEW_CSS, PREVIEW_JS, PREVIEW_SW, PREVIEW_INTENT, PREVIEW_DIAG } from "./preview_assets.js";
-// 미리보기(파일 요청 탭 시안, 2026-12-31) — /contacts-test/ 에서만 내보낸다. 라이브 Pages 는 건드리지 않는다.
+// 미리보기(비상연락망 자동 받기·파일 요청 탭 시안, 2026-12-31) — /contacts-test/ 에서만 내보낸다. 라이브 Pages 는 건드리지 않는다.
 import { CREQ_INDEX, CREQ_CSS, CREQ_JS, CREQ_SW } from "./contacts_preview_assets.js";
 // 영양실 통합 관리(2026-12-27) — /yeongyang/ 화면과 API. 자세한 것은 yeongyang.js 맨 위 주석.
 import { YEONGYANG_PREFIX, handleYeongyang, yeongyangStoreAction, keyOk } from "./yeongyang.js";
-// 비상연락망 파일 요청(2026-12-31) — /contacts/* API 와 DO 저장(ct_ 동작). 자세한 것은 contacts.js 맨 위 주석.
+// 비상연락망 파일 받기(2026-12-31, 비번 게이트 제거) — /contacts/* API 와 DO 저장(ct_ 동작). 자세한 것은 contacts.js 맨 위 주석.
 import { handleContacts, contactsStoreAction } from "./contacts.js";
 
 const PREVIEW_PREFIX = "/alarm-test/";
@@ -516,8 +516,7 @@ async function handlePreview(request, url) {
   }
 }
 
-/* ── /contacts-test/ 미리보기 — 「📥 파일 요청」 탭·비밀번호 화면 시안 (2026-12-31).
-   라이브 Pages(pbsjjj0318-stack.github.io/baeccha/)는 건드리지 않고, v198 앱 사본 + 새 탭을 여기서만 내보낸다.
+/* ── /contacts-test/ 미리보기 — 비상연락망 자동 받기·「📥 파일 요청」 탭 시안 (2026-12-31, 비번 없음).
    소스: work/baeccha-contacts-req-preview/ → tests/baeccha_build_contacts_preview_assets.py → contacts_preview_assets.js */
 async function handleContactsPreview(request, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("GET only", { status: 405 });
@@ -701,7 +700,7 @@ export default {
       return handleContactsPreview(request, url);
     }
 
-    /* 비상연락망 파일 요청 API — /contacts/store · /contacts/get · /contacts/status */
+    /* 비상연락망 파일 API — /contacts/file(비번 없음) · /contacts/store(열쇠) · /contacts/status */
     if (url.pathname === "/contacts" || url.pathname.startsWith("/contacts/")) {
       return handleContacts(request, env, url, callStore);
     }
